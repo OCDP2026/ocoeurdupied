@@ -1,10 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Footprints, Heart, Sparkles } from "lucide-react";
+import { Footprints, Heart, Sparkles, Stethoscope, HeartPulse, Home } from "lucide-react";
 import { ContactBand } from "@/components/site-shell";
-import { careItems, pageMeta } from "@/lib/site-content";
+import { careItems, careCoverage, commitment, expertiseItems, pageMeta, specializations } from "@/lib/site-content";
 
-export const Route = createFileRoute("/soins")({ head: () => pageMeta("Les soins — Ô Cœur du Pied", "Pédicure médicale, soins adaptés et prévention : découvrez l’attention portée à la santé de vos pieds chez Ô Cœur du Pied."), component: Soins });
+export const Route = createFileRoute("/soins")({ head: () => pageMeta("Les soins — Ô Cœur du Pied", "Pédicure médicale avancée, pieds sensibles et à risques, soins réparateurs et confort à domicile : les domaines d’expertise d’Ô Cœur du Pied à Bruxelles et dans le Brabant flamand."), component: Soins });
 function Soins() {
   const icons = [Footprints, Heart, Sparkles];
-  return <main><section className="page-intro"><div className="site-width"><p className="eyebrow">Les soins</p><h1>La santé de vos pieds,<br />à chaque étape.</h1><p className="section-description">Une prise en charge personnalisée commence par l’écoute de vos besoins.</p></div></section><section className="site-width section-space">{careItems.map((care, index) => { const Icon = icons[index] ?? Footprints; return <article key={care.title} className="detail-row"><span className="care-icon"><Icon /></span><div><h2>{care.title}</h2><p>{care.detail}</p></div></article>; })}<p className="section-description mt-8">Ces informations sont générales et ne remplacent pas un diagnostic médical. En cas de douleur importante, de plaie ou de signe d’infection, demandez un avis médical.</p></section><ContactBand /></main>;
+  const expertiseIcons = [Stethoscope, HeartPulse, Sparkles, Home];
+  return <main>
+    <section className="page-intro"><div className="site-width"><p className="eyebrow">Les soins</p><h1>La santé de vos pieds,<br />à chaque étape.</h1><p className="section-description">{careCoverage}</p></div></section>
+    <section className="site-width section-space">{careItems.map((care, index) => { const Icon = icons[index] ?? Footprints; return <article key={care.title} className="detail-row"><span className="care-icon"><Icon /></span><div><h2>{care.title}</h2><p>{care.detail}</p></div></article>; })}<p className="section-description mt-8">Ces informations sont générales et ne remplacent pas un diagnostic médical. En cas de douleur importante, de plaie ou de signe d’infection, demandez un avis médical.</p></section>
+    <section className="approach-band section-space"><div className="site-width"><p className="eyebrow">Domaines d’expertise</p><h2 className="section-title">Des soins ciblés,<br />une précision à chaque geste.</h2><div className="expertise-grid">{expertiseItems.map((item, index) => { const Icon = expertiseIcons[index] ?? Stethoscope; return <article className="expertise-card" key={item.title}><span className="care-icon"><Icon /></span><h3>{item.title}</h3><p>{item.text}</p></article>; })}</div><div className="spec-wrap"><p className="eyebrow">Spécialisations</p><div className="spec-list">{specializations.map((name) => <span className="spec-item" key={name}>{name}</span>)}</div></div><p className="pull-quote">{commitment}</p></div></section>
+    <ContactBand />
+  </main>;
 }
