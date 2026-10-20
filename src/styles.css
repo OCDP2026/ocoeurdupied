@@ -246,7 +246,7 @@
   .desktop-nav { display: none; }
   .mobile-toggle { display: inline-flex; }
   .mobile-nav { position: absolute; top: 83px; left: 0; right: 0; background: var(--background); padding: 24px; z-index: 30; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 13px; }
-  .medical-hero { height: 590px; }
+  .medical-hero { min-height: 590px; }
   .hero-photo { object-position: 63% center; }
   .hero-shade { background: var(--hero-wash-mobile); }
   .hero-content { padding-top: 57px; }
