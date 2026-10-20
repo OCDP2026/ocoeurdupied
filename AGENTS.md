@@ -8,3 +8,9 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+## Application rules
+- Use the root route for the shared header and footer, with separate French content routes for care, approach and contact, so each page has its own URL and metadata.
+- Keep shared care descriptions and metadata helpers in a browser-safe content module, so pages remain consistent without a server dependency.
+- Store all visual tokens and reusable page styles in the global stylesheet, and use the medical Button variants for calls to action.
+- Only display verified business contact details; use the supplied public business page when direct contact details are unavailable.

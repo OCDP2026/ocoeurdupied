@@ -1,0 +1,9 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { ArrowUpRight, CalendarDays, MessageCircle, ShieldCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { pageMeta } from "@/lib/site-content";
+
+export const Route = createFileRoute("/contact")({ head: () => pageMeta("Contact & rendez-vous — Ô Cœur du Pied", "Retrouvez Ô Cœur du Pied sur sa page Google pour consulter les coordonnées et préparer votre rendez-vous de pédicure médicale."), component: Contact });
+function Contact() {
+  return <main><section className="page-intro"><div className="site-width"><p className="eyebrow">Contact & rendez-vous</p><h1>Un premier pas<br />pour prendre soin de vous.</h1><p className="section-description">Retrouvez les informations de contact de Ô Cœur du Pied sur ma page Google.</p></div></section><section className="site-width section-space contact-layout"><div><h2 className="section-title">Parlons de vos besoins.</h2><p className="section-description">Pour me contacter et convenir d’un rendez-vous, consultez les coordonnées disponibles sur ma page actuelle.</p><Button variant="medical" size="medical" asChild className="mt-7"><a href="https://share.google/wqZiQa7VoYQXDxTXB" target="_blank" rel="noopener noreferrer">Consulter ma page Google<ArrowUpRight /></a></Button></div><div><div className="contact-step"><CalendarDays size={24} /><div><h3>Préparer votre rendez-vous</h3><p>Précisez le motif de votre visite et les éventuelles gênes ressenties.</p></div></div><div className="contact-step"><MessageCircle size={24} /><div><h3>Partager les informations utiles</h3><p>Signalez les antécédents et traitements susceptibles d’avoir une incidence sur le soin de vos pieds.</p></div></div><div className="contact-step"><ShieldCheck size={24} /><div><h3>En cas d’urgence</h3><p>En cas de douleur importante, de plaie ou de signe d’infection, contactez un médecin.</p></div></div></div></section></main>;
+}
