@@ -164,10 +164,10 @@
 .nav-link:hover, .nav-link[data-status="active"] { color: var(--primary); }
 .nav-link[data-status="active"] { box-shadow: 0 2px var(--primary); }
 .mobile-toggle { display: none; }
-.medical-hero { height: 620px; position: relative; overflow: hidden; background: var(--muted); }
+.medical-hero { min-height: 620px; position: relative; overflow: hidden; background: var(--muted); }
 .hero-photo { position: absolute; width: 100%; height: 100%; object-fit: cover; object-position: center 53%; }
 .hero-shade { position: absolute; inset: 0; background: var(--hero-wash); }
-.hero-content { position: relative; padding-top: 78px; }
+.hero-content { position: relative; padding-top: 78px; padding-bottom: 64px; }
 .eyebrow { display: flex; align-items: center; gap: 10px; color: var(--primary); font-size: 10px; font-weight: 650; letter-spacing: 2px; text-transform: uppercase; }
 .eyebrow::before { content: ""; width: 26px; height: 1px; background: var(--primary); }
 .hero-title { font-size: 76px; line-height: 1.08; font-weight: 450; margin: 24px 0 20px; letter-spacing: 0; }
