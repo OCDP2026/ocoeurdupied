@@ -1,0 +1,10 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { HeartHandshake, ShieldCheck, Footprints } from "lucide-react";
+import { ContactBand } from "@/components/site-shell";
+import { pageMeta } from "@/lib/site-content";
+import carePhoto from "@/assets/pedicure-care.jpg";
+
+export const Route = createFileRoute("/approche")({ head: () => pageMeta("Mon approche — Ô Cœur du Pied", "Une approche professionnelle et attentive de la pédicure médicale : écoute, soin personnalisé et conseils au quotidien."), component: Approche });
+function Approche() {
+  return <main><section className="page-intro"><div className="site-width"><p className="eyebrow">Mon approche</p><h1>Le soin commence<br />par l’écoute.</h1><p className="section-description">Ô Cœur du Pied · Pédicure médicale spécialisée</p></div></section><section className="site-width section-space"><div className="approach-layout"><div className="approach-copy"><h2 className="section-title">Vos pieds vous accompagnent.<br />Ils méritent toute mon attention.</h2><p>À travers Ô Cœur du Pied, je souhaite placer votre confort et vos besoins au centre de chaque rendez-vous. Mon activité de pédicure médicale spécialisée s’inscrit dans une approche sérieuse, attentive et personnalisée.</p><p>Un temps d’échange permet de mieux comprendre votre demande, puis de vous proposer un soin adapté et des conseils pour le quotidien.</p></div><img src={carePhoto} className="approach-photo" alt="Observation du pied avec des gants médicaux" width={1920} height={1152} /></div><div className="care-grid mt-14">{[{ Icon: HeartHandshake, title: "Vous écouter", text: "Comprendre votre gêne, vos habitudes et vos attentes avant le soin." }, { Icon: ShieldCheck, title: "Soigner avec attention", text: "Porter une attention précise aux gestes et aux besoins de vos pieds." }, { Icon: Footprints, title: "Vous accompagner", text: "Partager des conseils adaptés pour prolonger l’attention entre les rendez-vous." }].map(({ Icon, title, text }) => <article className="care-card" key={title}><span className="care-icon"><Icon /></span><h3>{title}</h3><p>{text}</p></article>)}</div></section><ContactBand /></main>;
+}
