@@ -231,6 +231,18 @@
 .mode-card p { font-size: 13px; line-height: 1.8; color: var(--muted-foreground); margin-top: 8px; }
 .pull-quote { border-left: 2px solid var(--primary); padding-left: 22px; margin-top: 32px; font-size: 15px; line-height: 1.9; max-width: 720px; }
 .mt-14 { margin-top: 56px; }
+.step-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 22px; margin-top: 34px; }
+.step-card { border: 1px solid var(--border); border-radius: 6px; padding: 26px; background: var(--background); }
+.step-num { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; background: var(--secondary); color: var(--primary); font-size: 13px; font-weight: 650; margin-bottom: 16px; }
+.step-card h3 { font-size: 16px; font-weight: 600; margin-bottom: 10px; }
+.step-card p { font-size: 12.5px; line-height: 1.85; color: var(--muted-foreground); }
+.tech-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(430px, 1fr)); gap: 22px; margin-top: 34px; }
+.tech-card { border: 1px solid var(--border); border-radius: 6px; padding: 26px; background: var(--background); }
+.tech-duration { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--border); background: var(--muted); border-radius: 999px; padding: 5px 12px; font-size: 11px; font-weight: 600; color: var(--primary); }
+.tech-card h3 { font-size: 17px; font-weight: 550; margin-top: 14px; }
+.tech-card p { font-size: 12.5px; line-height: 1.9; color: var(--muted-foreground); margin-top: 10px; }
+.tech-note { margin-top: 26px; font-size: 12px; line-height: 1.85; color: var(--muted-foreground); max-width: 780px; }
+@media (max-width: 1000px) { .step-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 1000px) {
   .site-width { width: calc(100% - 56px); }
   .desktop-nav { gap: 18px; }
@@ -261,7 +273,7 @@
   .section-space { padding-block: 50px; }
   .section-heading { align-items: flex-start; flex-direction: column; gap: 12px; }
   .section-title { font-size: 30px; }
-  .care-grid, .approach-layout, .contact-layout, .expertise-grid, .mode-grid { grid-template-columns: 1fr; gap: 20px; }
+  .care-grid, .approach-layout, .contact-layout, .expertise-grid, .mode-grid, .step-grid, .tech-grid { grid-template-columns: 1fr; gap: 20px; }
   .care-card { padding: 27px; }
   .approach-photo { height: 280px; }
   .contact-band .site-width, .footer-top { flex-direction: column; align-items: flex-start; }

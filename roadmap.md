@@ -2,8 +2,10 @@
 - [x] Consulter le lien Google fourni et intégrer les informations vérifiées (annuaire et Doctoranytime ; contenu Google inaccessible).
 - [x] Créer un site professionnel clair, blanc et vert, avec pages de soins et contact.
 - [x] Vérifier la navigation et l’affichage sur ordinateur et téléphone.
-- [x] Intégrer le texte de présentation : diplôme, rigueur clinique (hygiène et stérilisation), écoute, intervention sur-mesure.
+- [x] Intégrer le texte de présentation : diplôme, rigueur (hygiène et stérilisation), écoute, intervention sur-mesure.
 - [x] Intégrer les 4 domaines d’expertise (pédicurie avancée, pieds sensibles & à risques, soins réparateurs, confort à domicile).
-- [x] Intégrer les spécialisations (enfant et adulte, ongles incarnés, orthonyxie, orthoplastie, pied du sportif, pied gériatrique).
+- [x] Intégrer les spécialisations (enfant et adulte, ongles incarnés, pied diabétique, orthonyxie, orthoplastie, pied du sportif, pied gériatrique).
 - [x] Indiquer le cabinet et les déplacements à domicile (Bruxelles & Brabant flamand).
-- [ ] Faire relire les textes proposés par la propriétaire (notamment les formulations inventées pour les cartes).
+- [x] Faire relire les textes proposés par la propriétaire : les formulations des cartes « Mon approche » et « Au cabinet » sont validées.
+- [x] Intégrer le détail des prestations du document Google (déroulé de la séance, 8 prestations et durées, suppléments, stationnement).
+- [ ] Faire relire par la propriétaire les formulations rédigées pour les nouvelles sections (déroulé de la séance, prestations, note « à domicile »).
