@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { Footprints, Heart, Menu, X, ArrowUpRight, CalendarDays } from "lucide-react";
+import { Menu, X, ArrowUpRight, CalendarDays } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import logoAsset from "@/assets/logo.png.asset.json";
 
 export function Brand() {
-  return <Link to="/" className="brand" aria-label="Ô Cœur du Pied — Accueil"><span className="brand-mark"><Footprints /><Heart /></span><span><span className="brand-name">Ô Cœur du Pied</span><span className="brand-caption block">Pédicure médicale spécialisée</span></span></Link>;
+  return <Link to="/" className="brand" aria-label="Ô Cœur du Pied — Accueil"><span className="brand-mark"><img src={logoAsset.url} alt="" width={40} height={48} /></span><span><span className="brand-name">Ô Cœur du Pied</span><span className="brand-caption block">Pédicure médicale spécialisée</span></span></Link>;
 }
 
 export function SiteHeader() {
