@@ -8,4 +8,6 @@
 - [x] Indiquer le cabinet et les déplacements à domicile (Bruxelles & Brabant flamand).
 - [x] Faire relire les textes proposés par la propriétaire : les formulations des cartes « Mon approche » et « Au cabinet » sont validées.
 - [x] Intégrer le détail des prestations du document Google (déroulé de la séance, 8 prestations et durées, suppléments, stationnement).
-- [ ] Faire relire par la propriétaire les formulations rédigées pour les nouvelles sections (déroulé de la séance, prestations, note « à domicile »).
+- [ ] Faire relire par la propriétaire les formulations rédigées pour les nouvelles sections (déroulé de la séance, prestations, note « à domicile », descriptions des spécialisations).
+- [x] Intégrer le logo (en-tête, pied de page, favicon) à partir du fichier fourni sur Google Drive.
+- [x] Rendre les spécialisations cliquables sur « Les soins », avec une description pour chacune.

@@ -154,9 +154,8 @@
 .brand { display: flex; align-items: center; gap: 12px; }
 .brand-name { font-size: 24px; font-weight: 650; line-height: 1.25; }
 .brand-caption { font-size: 9px; letter-spacing: 1.9px; margin-top: 4px; text-transform: uppercase; color: var(--muted-foreground); }
-.brand-mark { width: 40px; height: 48px; position: relative; color: var(--primary); }
-.brand-mark > svg:first-child { width: 34px; height: 45px; stroke-width: 1.25; }
-.brand-mark > svg:last-child { position: absolute; right: 0; top: 1px; width: 17px; height: 17px; stroke-width: 1.5; fill: var(--background); }
+.brand-mark { width: 40px; height: 48px; display: flex; align-items: center; }
+.brand-mark img { width: 100%; height: 100%; object-fit: contain; }
 .site-header { height: 104px; border-bottom: 1px solid var(--border); background: var(--background); }
 .header-inner { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .desktop-nav { display: flex; align-items: center; gap: 31px; }
@@ -224,6 +223,11 @@
 .spec-list { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 .spec-item { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--border); background: var(--background); border-radius: 999px; padding: 9px 16px; font-size: 12px; font-weight: 550; color: var(--accent-foreground); }
 .spec-item svg { color: var(--primary); width: 14px; height: 14px; }
+.spec-toggle { cursor: pointer; font-family: inherit; transition: border-color .2s, color .2s; }
+.spec-toggle:hover, .spec-toggle[aria-expanded="true"] { border-color: var(--primary); color: var(--primary); }
+.spec-detail { margin-top: 20px; border-left: 2px solid var(--primary); padding-left: 18px; max-width: 560px; }
+.spec-detail h3 { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+.spec-detail p { color: var(--muted-foreground); font-size: 12.5px; line-height: 1.85; }
 .mode-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; margin-top: 26px; }
 .mode-card { display: flex; gap: 16px; border: 1px solid var(--border); border-radius: 6px; padding: 24px; background: var(--background); }
 .mode-card > svg { color: var(--primary); flex-shrink: 0; }
