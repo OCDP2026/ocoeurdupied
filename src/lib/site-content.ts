@@ -27,6 +27,16 @@ export const expertiseItems = [
 
 export const specializations = ["Enfant et adulte", "Ongles incarnés", "Pied diabétique", "Orthonyxie", "Orthoplastie", "Pied du sportif", "Pied gériatrique"];
 
+export const specializationDetails = [
+  { name: "Enfant et adulte", text: "Des soins adaptés à chaque âge : ongles fragiles de l’enfant, pieds sollicités par le sport ou le travail à l’âge adulte. Le geste et les conseils s’ajustent à votre situation." },
+  { name: "Ongles incarnés", text: "Prise en charge de l’ongle incarné douloureux ou enflammé : dégagement minutieux des sillons, fraisage adapté, pansement si nécessaire, et conseils pour prévenir les récidives." },
+  { name: "Pied diabétique", text: "Dépistage et suivi des pieds à risque : évaluation de la sensibilité et de la circulation, soins préventifs rigoureux et éducation thérapeutique pour préserver votre autonomie." },
+  { name: "Orthonyxie", text: "Pose et suivi d’un dispositif correcteur qui modifie progressivement la courbure de l’ongle, afin de contrôler les récidives d’ongles incarnés. Réalisé sur indication préalable de la praticienne." },
+  { name: "Orthoplastie", text: "Correction en douceur des déformations unguéales au moyen de modèles anatomiques posés sur l’ongle, pour redresser celui-ci et soulager les zones de pression." },
+  { name: "Pied du sportif", text: "Soins ciblés pour le pied soumis à l’effort : cors, durillons, ongles abîmés ou épaissis, ampoules. Un entretien régulier qui participe à votre confort et à votre pratique." },
+  { name: "Pied gériatrique", text: "Un entretien attentif des pieds fragiles liés à l’âge : ongles épais, peau sèche, zones de pression. Prévention des plaies, au cabinet ou à domicile." },
+];
+
 export const sessionSteps = [
   { title: "Anamnèse & examen clinique", text: "Lors d’une première prise en charge, un entretien complet permet de tenir compte de vos antécédents, de vos pathologies et de vos traitements, puis d’identifier précisément vos plaintes pour élaborer un plan de soin adapté." },
   { title: "Soin des ongles", text: "Coupe adaptée, fraisage des ongles épais et nettoyage minutieux des sillons, afin de prévenir les ongles incarnés." },
