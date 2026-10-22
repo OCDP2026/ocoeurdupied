@@ -13,6 +13,15 @@ export const commitment = "Qu’il s’agisse d’une urgence douloureuse, d’u
 
 export const careCoverage = "Soins de pédicurie médicale spécialisée au cabinet et à domicile (Bruxelles & Brabant flamand).";
 
+export const teamIntroText = "Pédicure médicale spécialisée diplômée, je prends en charge la santé de vos pieds au cabinet comme à domicile, dans le respect strict des protocoles d’hygiène et de stérilisation. Chaque prise en charge est adaptée à votre situation, avec une écoute attentive et une intervention sur-mesure.";
+
+export const teamQuote = "Prendre soin de vos pieds, c’est d’abord prendre le temps de vous écouter.";
+
+export const teamMembers = [
+  { name: "Peggy", initial: "P" },
+  { name: "Lucie", initial: "L" },
+];
+
 export const serviceModes = [
   { title: "Au cabinet", text: "Un espace de soin dédié, dans le respect strict des protocoles d’hygiène et de stérilisation." },
   { title: "À domicile", text: "Une prestation ponctuelle et parfaitement équipée, à Bruxelles et dans le Brabant flamand." },

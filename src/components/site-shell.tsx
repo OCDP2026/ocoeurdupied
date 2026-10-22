@@ -10,7 +10,7 @@ export function Brand() {
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
-  const links = <><Link to="/" className="nav-link" onClick={() => setOpen(false)}>Accueil</Link><Link to="/soins" className="nav-link" onClick={() => setOpen(false)}>Les soins</Link><Link to="/approche" className="nav-link" onClick={() => setOpen(false)}>Mon approche</Link><Link to="/contact" className="nav-link" onClick={() => setOpen(false)}>Contact</Link></>;
+  const links = <><Link to="/" className="nav-link" onClick={() => setOpen(false)}>Accueil</Link><Link to="/soins" className="nav-link" onClick={() => setOpen(false)}>Les soins</Link><Link to="/approche" className="nav-link" onClick={() => setOpen(false)}>Mon approche</Link><Link to="/equipe" className="nav-link" onClick={() => setOpen(false)}>L’équipe</Link><Link to="/contact" className="nav-link" onClick={() => setOpen(false)}>Contact</Link></>;
   return <header className="site-header"><div className="site-width header-inner"><Brand /><nav className="desktop-nav" aria-label="Navigation principale">{links}<Button variant="medical" size="medical" asChild><Link to="/contact"><CalendarDays />Prendre rendez-vous</Link></Button></nav><Button className="mobile-toggle" variant="ghost" size="icon" aria-label={open ? "Fermer le menu" : "Ouvrir le menu"} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</Button></div>{open && <nav className="mobile-nav" aria-label="Navigation mobile">{links}<Button variant="medical" size="medical" asChild><Link to="/contact" onClick={() => setOpen(false)}><CalendarDays />Prendre rendez-vous</Link></Button></nav>}</header>;
 }
 
@@ -19,5 +19,5 @@ export function ContactBand() {
 }
 
 export function SiteFooter() {
-  return <footer className="site-footer site-width"><div className="footer-top"><Brand /><nav className="footer-nav" aria-label="Navigation de pied de page"><Link to="/soins">Les soins</Link><Link to="/approche">Mon approche</Link><Link to="/contact">Contact</Link><a href="https://share.google/wqZiQa7VoYQXDxTXB" target="_blank" rel="noopener noreferrer">Ma page Google ↗</a></nav></div><div className="footer-bottom"><span>© {new Date().getFullYear()} Ô Cœur du Pied. Tous droits réservés.</span><span>Pédicure médicale spécialisée · La santé de vos pieds au cœur de mon attention.</span></div></footer>;
+  return <footer className="site-footer site-width"><div className="footer-top"><Brand /><nav className="footer-nav" aria-label="Navigation de pied de page"><Link to="/soins">Les soins</Link><Link to="/approche">Mon approche</Link><Link to="/equipe">L’équipe</Link><Link to="/contact">Contact</Link><a href="https://share.google/wqZiQa7VoYQXDxTXB" target="_blank" rel="noopener noreferrer">Ma page Google ↗</a></nav></div><div className="footer-bottom"><span>© {new Date().getFullYear()} Ô Cœur du Pied. Tous droits réservés.</span><span>Pédicure médicale spécialisée · La santé de vos pieds au cœur de mon attention.</span></div></footer>;
 }
