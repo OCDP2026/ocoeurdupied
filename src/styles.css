@@ -251,8 +251,14 @@
 .team-monogram { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 50%; background: var(--secondary); color: var(--primary); font-size: 22px; font-weight: 650; }
 .team-card h3 { font-size: 21px; font-weight: 550; margin-top: 20px; }
 .team-role { font-size: 10.5px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--muted-foreground); margin-top: 6px !important; }
-.team-card > p { margin-top: 16px; font-size: 12.5px; line-height: 1.9; color: var(--muted-foreground); }
-.team-quote { margin-top: 18px; border-left: 2px solid var(--primary); padding-left: 14px; font-size: 13px; line-height: 1.8; color: var(--foreground); }
+.team-dynamic { margin-top: 48px; }
+.team-dynamic h2 { font-size: 20px; font-weight: 550; }
+.team-dynamic > p { margin-top: 10px; font-size: 13px; line-height: 1.9; color: var(--muted-foreground); max-width: 720px; }
+.team-pillars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-top: 28px; }
+.team-pillar { border-left: 2px solid var(--secondary); padding-left: 16px; }
+.team-pillar h3 { font-size: 14px; font-weight: 600; color: var(--primary); }
+.team-pillar p { margin-top: 8px; font-size: 12.5px; line-height: 1.8; color: var(--muted-foreground); }
+.team-quote { margin-top: 28px; border-left: 2px solid var(--primary); padding-left: 14px; font-size: 13px; line-height: 1.8; color: var(--foreground); max-width: 720px; }
 @media (max-width: 1000px) { .step-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 1000px) {
   .site-width { width: calc(100% - 56px); }
