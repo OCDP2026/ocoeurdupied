@@ -13,7 +13,16 @@ export const commitment = "Qu’il s’agisse d’une urgence douloureuse, d’u
 
 export const careCoverage = "Soins de pédicurie médicale spécialisée au cabinet et à domicile (Bruxelles & Brabant flamand).";
 
-export const teamIntroText = "Pédicure médicale spécialisée diplômée, je prends en charge la santé de vos pieds au cabinet comme à domicile, dans le respect strict des protocoles d’hygiène et de stérilisation. Chaque prise en charge est adaptée à votre situation, avec une écoute attentive et une intervention sur-mesure.";
+export const teamPresentation = "Ô Cœur du Pied, c’est avant tout une équipe : Peggy et Lucie, deux pédicures médicales spécialisées diplômées qui unissent leurs compétences au service de la santé de vos pieds.";
+
+export const teamDynamicText = "Notre dynamique de soin s’appuie sur quatre piliers, communs à chacune des consultations du cabinet.";
+
+export const teamPillars = [
+  { title: "Rigueur", text: "Des protocoles d’hygiène et de stérilisation stricts, observés lors de chaque séance." },
+  { title: "Écoute", text: "Chaque situation est écoutée et comprise avant d’être soignée." },
+  { title: "Suivi", text: "La prise en charge s’ajuste dans la durée, de rendez-vous en rendez-vous." },
+  { title: "Professionnalisme", text: "Une intervention sur-mesure, au cabinet comme à domicile." },
+];
 
 export const teamQuote = "Prendre soin de vos pieds, c’est d’abord prendre le temps de vous écouter.";
 
