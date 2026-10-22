@@ -11,3 +11,5 @@
 - [ ] Faire relire par la propriétaire les formulations rédigées pour les nouvelles sections (déroulé de la séance, prestations, note « à domicile », descriptions des spécialisations).
 - [x] Intégrer le logo (en-tête, pied de page, favicon) à partir du fichier fourni sur Google Drive.
 - [x] Rendre les spécialisations cliquables sur « Les soins », avec une description pour chacune.
+- [x] Créer la page « L’équipe » (Peggy & Lucie) : texte de présentation et citation strictement identiques pour les deux praticiennes.
+- [ ] Faire relire par la propriétaire le texte de présentation et la citation de la page « L’équipe » (rédigés par l’IA).
