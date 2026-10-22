@@ -290,7 +290,7 @@
   .section-space { padding-block: 50px; }
   .section-heading { align-items: flex-start; flex-direction: column; gap: 12px; }
   .section-title { font-size: 30px; }
-  .care-grid, .approach-layout, .contact-layout, .expertise-grid, .mode-grid, .step-grid, .tech-grid, .team-grid { grid-template-columns: 1fr; gap: 20px; }
+  .care-grid, .approach-layout, .contact-layout, .expertise-grid, .mode-grid, .step-grid, .tech-grid, .team-grid, .team-pillars { grid-template-columns: 1fr; gap: 20px; }
   .care-card { padding: 27px; }
   .approach-photo { height: 280px; }
   .contact-band .site-width, .footer-top { flex-direction: column; align-items: flex-start; }
