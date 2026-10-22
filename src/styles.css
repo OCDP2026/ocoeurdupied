@@ -246,6 +246,13 @@
 .tech-card h3 { font-size: 17px; font-weight: 550; margin-top: 14px; }
 .tech-card p { font-size: 12.5px; line-height: 1.9; color: var(--muted-foreground); margin-top: 10px; }
 .tech-note { margin-top: 26px; font-size: 12px; line-height: 1.85; color: var(--muted-foreground); max-width: 780px; }
+.team-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; margin-top: 34px; }
+.team-card { border: 1px solid var(--border); border-radius: 6px; padding: 32px; background: var(--background); }
+.team-monogram { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 50%; background: var(--secondary); color: var(--primary); font-size: 22px; font-weight: 650; }
+.team-card h3 { font-size: 21px; font-weight: 550; margin-top: 20px; }
+.team-role { font-size: 10.5px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--muted-foreground); margin-top: 6px !important; }
+.team-card > p { margin-top: 16px; font-size: 12.5px; line-height: 1.9; color: var(--muted-foreground); }
+.team-quote { margin-top: 18px; border-left: 2px solid var(--primary); padding-left: 14px; font-size: 13px; line-height: 1.8; color: var(--foreground); }
 @media (max-width: 1000px) { .step-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 1000px) {
   .site-width { width: calc(100% - 56px); }
@@ -277,7 +284,7 @@
   .section-space { padding-block: 50px; }
   .section-heading { align-items: flex-start; flex-direction: column; gap: 12px; }
   .section-title { font-size: 30px; }
-  .care-grid, .approach-layout, .contact-layout, .expertise-grid, .mode-grid, .step-grid, .tech-grid { grid-template-columns: 1fr; gap: 20px; }
+  .care-grid, .approach-layout, .contact-layout, .expertise-grid, .mode-grid, .step-grid, .tech-grid, .team-grid { grid-template-columns: 1fr; gap: 20px; }
   .care-card { padding: 27px; }
   .approach-photo { height: 280px; }
   .contact-band .site-width, .footer-top { flex-direction: column; align-items: flex-start; }

@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApprocheRouteImport } from './routes/approche'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as EquipeRouteImport } from './routes/equipe'
 import { Route as SoinsRouteImport } from './routes/soins'
 
 const IndexRoute = IndexRouteImport.update({
@@ -29,6 +30,11 @@ const ContactRoute = ContactRouteImport.update({
   path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EquipeRoute = EquipeRouteImport.update({
+  id: '/equipe',
+  path: '/equipe',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SoinsRoute = SoinsRouteImport.update({
   id: '/soins',
   path: '/soins',
@@ -39,12 +45,14 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/approche': typeof ApprocheRoute
   '/contact': typeof ContactRoute
+  '/equipe': typeof EquipeRoute
   '/soins': typeof SoinsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/approche': typeof ApprocheRoute
   '/contact': typeof ContactRoute
+  '/equipe': typeof EquipeRoute
   '/soins': typeof SoinsRoute
 }
 export interface FileRoutesById {
@@ -52,20 +60,22 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/approche': typeof ApprocheRoute
   '/contact': typeof ContactRoute
+  '/equipe': typeof EquipeRoute
   '/soins': typeof SoinsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/approche' | '/contact' | '/soins'
+  fullPaths: '/' | '/approche' | '/contact' | '/equipe' | '/soins'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/approche' | '/contact' | '/soins'
-  id: '__root__' | '/' | '/approche' | '/contact' | '/soins'
+  to: '/' | '/approche' | '/contact' | '/equipe' | '/soins'
+  id: '__root__' | '/' | '/approche' | '/contact' | '/equipe' | '/soins'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ApprocheRoute: typeof ApprocheRoute
   ContactRoute: typeof ContactRoute
+  EquipeRoute: typeof EquipeRoute
   SoinsRoute: typeof SoinsRoute
 }
 
@@ -92,6 +102,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContactRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/equipe': {
+      id: '/equipe'
+      path: '/equipe'
+      fullPath: '/equipe'
+      preLoaderRoute: typeof EquipeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/soins': {
       id: '/soins'
       path: '/soins'
@@ -106,6 +123,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ApprocheRoute: ApprocheRoute,
   ContactRoute: ContactRoute,
+  EquipeRoute: EquipeRoute,
   SoinsRoute: SoinsRoute,
 }
 export const routeTree = rootRouteImport
