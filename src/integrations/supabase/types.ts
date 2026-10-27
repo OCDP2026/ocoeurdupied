@@ -14,16 +14,123 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      bookings: {
+        Row: {
+          address: string
+          birth_date: string
+          calendar_event_id: string | null
+          care: string
+          created_at: string
+          email: string | null
+          ends_at: string
+          first_name: string
+          id: string
+          last_name: string
+          location: string
+          notes: string | null
+          phone: string
+          practitioner: string
+          referral: string
+          referral_other: string | null
+          starts_at: string
+        }
+        Insert: {
+          address: string
+          birth_date: string
+          calendar_event_id?: string | null
+          care: string
+          created_at?: string
+          email?: string | null
+          ends_at: string
+          first_name: string
+          id?: string
+          last_name: string
+          location: string
+          notes?: string | null
+          phone: string
+          practitioner: string
+          referral: string
+          referral_other?: string | null
+          starts_at: string
+        }
+        Update: {
+          address?: string
+          birth_date?: string
+          calendar_event_id?: string | null
+          care?: string
+          created_at?: string
+          email?: string | null
+          ends_at?: string
+          first_name?: string
+          id?: string
+          last_name?: string
+          location?: string
+          notes?: string | null
+          phone?: string
+          practitioner?: string
+          referral?: string
+          referral_other?: string | null
+          starts_at?: string
+        }
+        Relationships: []
+      }
+      opening_hours: {
+        Row: {
+          close_time: string
+          is_open: boolean
+          open_time: string
+          updated_at: string
+          weekday: number
+        }
+        Insert: {
+          close_time?: string
+          is_open?: boolean
+          open_time?: string
+          updated_at?: string
+          weekday: number
+        }
+        Update: {
+          close_time?: string
+          is_open?: boolean
+          open_time?: string
+          updated_at?: string
+          weekday?: number
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +257,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin"],
+    },
   },
 } as const
