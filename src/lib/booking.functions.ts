@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
-  BASE_CARE, brusselsToUtc, careDuration, careExtras, computeSlots, eventBlocks, formatDateLong, formatTime,
+  BASE_CARE, brusselsToUtc, careDuration, parseYmd, careExtras, computeSlots, eventBlocks, formatDateLong, formatTime,
   practitioners, referralOptions, timeToMinutes, type Interval, type PractitionerId,
 } from "./booking-rules";
 
@@ -27,7 +27,7 @@ const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 async function freeSlots(date: string, practitioner: PractitionerId, duration: number) {
   const hours = await openingHours();
-  const [y, m, d] = date.split("-").map(Number);
+  const [y, m, d] = parseYmd(date);
   const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
   const h = hours.find((x) => x.weekday === weekday);
   if (!h?.is_open) return [];

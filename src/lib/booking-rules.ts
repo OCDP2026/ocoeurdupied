@@ -61,7 +61,7 @@ function offsetMinutes(utcMs: number) {
 
 /** "2026-11-03" + minutes since midnight (Brussels) -> UTC ms */
 export function brusselsToUtc(date: string, minutes: number) {
-  const [y, m, d] = date.split("-").map(Number);
+  const [y, m, d] = parseYmd(date);
   const guess = Date.UTC(y, m - 1, d, 0, minutes);
   let ms = guess - offsetMinutes(guess) * 60000;
   ms = guess - offsetMinutes(ms) * 60000;
@@ -69,7 +69,7 @@ export function brusselsToUtc(date: string, minutes: number) {
 }
 
 export function timeToMinutes(t: string) {
-  const [h, m] = t.split(":").map(Number);
+  const [h = 0, m = 0] = t.split(":").map(Number);
   return h * 60 + m;
 }
 
@@ -88,8 +88,14 @@ export function upcomingDates(now: number, days = BOOKING_WINDOW_DAYS) {
   for (let i = 0; i < days; i++) {
     const date = fmt.format(new Date(now + i * 86400000));
     if (out.some((o) => o.date === date)) continue;
-    const [y, m, d] = date.split("-").map(Number);
+    const [y, m, d] = parseYmd(date);
     out.push({ date, weekday: new Date(Date.UTC(y, m - 1, d)).getUTCDay() });
   }
   return out;
+}
+
+/** "YYYY-MM-DD" -> [year, month, day] as numbers. */
+export function parseYmd(date: string): [number, number, number] {
+  const [y = 1970, m = 1, d = 1] = date.split("-").map(Number);
+  return [y, m, d];
 }
