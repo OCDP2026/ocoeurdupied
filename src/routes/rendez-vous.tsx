@@ -5,7 +5,7 @@ import { CalendarCheck, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { pageMeta } from "@/lib/site-content";
 import { createBooking, getOpenWeekdays, getSlots } from "@/lib/booking.functions";
-import { BASE_CARE, careDuration, careExtras, formatTime, practitioners, referralOptions, upcomingDates, type PractitionerId } from "@/lib/booking-rules";
+import { BASE_CARE, careDuration, careExtras, formatTime, parseYmd, practitioners, referralOptions, upcomingDates, type PractitionerId } from "@/lib/booking-rules";
 
 export const Route = createFileRoute("/rendez-vous")({
   head: () => pageMeta("Prendre rendez-vous en ligne — Ô Cœur du Pied", "Réservez votre soin de pédicure médicale en ligne : choisissez votre praticienne et un créneau libre, au cabinet à Meise ou à domicile."),
@@ -75,7 +75,7 @@ function Booking() {
       </fieldset>
 
       {practitioner && <fieldset className="booking-step"><legend>3. Date et heure</legend>
-        <div className="booking-dates">{dates.map((d) => { const [y, m, dd] = d.date.split("-").map(Number); return <button type="button" key={d.date} className="booking-chip" aria-pressed={date === d.date} onClick={() => setDate(d.date)}>{dayFmt.format(new Date(Date.UTC(y, m - 1, dd)))}</button>; })}</div>
+        <div className="booking-dates">{dates.map((d) => { const [y, m, dd] = parseYmd(d.date); return <button type="button" key={d.date} className="booking-chip" aria-pressed={date === d.date} onClick={() => setDate(d.date)}>{dayFmt.format(new Date(Date.UTC(y, m - 1, dd)))}</button>; })}</div>
         {date && (slots === null ? <p className="booking-hint"><Loader2 className="inline animate-spin" size={16} /> Recherche des créneaux libres…</p>
           : slotError ? <p className="booking-error">{slotError}</p>
           : slots.length === 0 ? <p className="booking-hint">Aucun créneau libre ce jour-là. Essayez une autre date.</p>

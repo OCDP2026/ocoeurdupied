@@ -303,3 +303,20 @@
   .detail-row .care-icon { width: 43px; height: 43px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+.booking-form { display: grid; gap: 28px; max-width: 860px; }
+.booking-step { border: 1px solid var(--border); border-radius: calc(var(--radius) * 2); background: var(--card); padding: 24px; display: grid; gap: 14px; }
+.booking-step legend { font-weight: 700; font-size: 18px; padding: 0 6px; color: var(--primary); }
+.booking-choices, .booking-dates, .booking-slots { display: flex; flex-wrap: wrap; gap: 8px; }
+.booking-chip { border: 1px solid var(--border); border-radius: 999px; padding: 8px 16px; background: var(--background); font-size: 14px; transition: all .15s; text-transform: capitalize; }
+.booking-chip:hover { border-color: var(--primary); }
+.booking-chip[aria-pressed="true"] { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+.booking-checks { display: grid; gap: 8px; font-size: 15px; }
+.booking-checks label { display: flex; gap: 10px; align-items: center; }
+.booking-checks span { color: var(--muted-foreground); font-size: 13px; }
+.booking-hint { color: var(--muted-foreground); font-size: 14px; }
+.booking-error { color: var(--destructive); font-size: 14px; }
+.booking-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.booking-fields label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
+.booking-fields .wide { grid-column: 1 / -1; }
+.booking-fields input, .booking-fields select, .booking-fields textarea { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; background: var(--background); font-weight: 400; }
+@media (max-width: 640px) { .booking-fields { grid-template-columns: 1fr; } }
