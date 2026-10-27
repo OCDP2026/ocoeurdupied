@@ -13,3 +13,4 @@
 - [x] Rendre les spécialisations cliquables sur « Les soins », avec une description pour chacune.
 - [x] Créer la page « L’équipe » (Peggy & Lucie) : texte de présentation et citation strictement identiques pour les deux praticiennes.
 - [ ] Faire relire par la propriétaire le texte de présentation et la citation de la page « L’équipe » (rédigés par l’IA).
+- [ ] Prise de RDV en ligne : choix praticienne, créneaux libres seulement (lun–ven 9h–18h) — en attente du choix d'agenda (TimeTree sans accès extérieur)
