@@ -4,9 +4,10 @@ import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
-  BASE_CARE, brusselsToUtc, careDuration, parseYmd, careExtras, computeSlots, eventBlocks, formatDateLong, formatTime,
-  practitioners, referralOptions, timeToMinutes, type Interval, type PractitionerId,
+  BASE_CARE, brusselsToUtc, careDuration, parseYmd, computeSlots, eventBlocks, formatDateLong, formatTime,
+  practitioners, consultationReasons, bookingBuffer, ONLINE_CONFIRMATION_READY, timeToMinutes, type BookingLocation, type Interval, type PractitionerId,
 } from "./booking-rules";
+import { bookingSchema, dateSchema, patientPractitionerIds } from "./booking-schema";
 
 function publicClient() {
   const key = process.env["SUPABASE_PUBLISHABLE_KEY"]!;
@@ -22,10 +23,7 @@ async function openingHours() {
   return data;
 }
 
-const practitionerIds = practitioners.map((p) => p.id) as [PractitionerId, ...PractitionerId[]];
-const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-
-async function freeSlots(date: string, practitioner: PractitionerId, duration: number) {
+async function freeSlots(date: string, practitioner: PractitionerId, duration: number, location: BookingLocation) {
   const hours = await openingHours();
   const [y, m, d] = parseYmd(date);
   const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
@@ -37,9 +35,10 @@ async function freeSlots(date: string, practitioner: PractitionerId, duration: n
   const events = await listEvents(new Date(dayStart).toISOString(), new Date(dayEnd).toISOString());
   const busy: Interval[] = events.filter((e) => eventBlocks(e.colorId, practitioner)).map((e) => {
     if (e.start.date) return { start: dayStart, end: dayEnd };
-    return { start: Date.parse(e.start.dateTime!), end: Date.parse(e.end.dateTime!) };
+    if (!e.start.dateTime || !e.end.dateTime) throw new Error("Événement incomplet dans l’agenda");
+    return { start: Date.parse(e.start.dateTime), end: Date.parse(e.end.dateTime) };
   });
-  return computeSlots(open, close, duration, busy, Date.now());
+  return computeSlots(open, close, duration, busy, Date.now(), bookingBuffer(location));
 }
 
 export const getOpenWeekdays = createServerFn({ method: "GET" }).handler(async () => {
@@ -48,43 +47,27 @@ export const getOpenWeekdays = createServerFn({ method: "GET" }).handler(async (
 });
 
 export const getSlots = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ date: dateSchema, practitioner: z.enum(practitionerIds), extras: z.array(z.string()).max(10) }).parse(d))
+  .inputValidator((d) => z.object({ date: dateSchema, practitioner: z.enum(patientPractitionerIds), location: z.enum(["cabinet", "domicile"]) }).parse(d))
   .handler(async ({ data }) => {
     try {
-      return { slots: await freeSlots(data.date, data.practitioner, careDuration(data.extras)), error: null as string | null };
+      return { slots: await freeSlots(data.date, data.practitioner, careDuration(), data.location), error: null as string | null };
     } catch (e) {
       console.error(e);
       return { slots: [] as number[], error: "Les disponibilités ne peuvent pas être chargées pour le moment." };
     }
   });
 
-const bookingSchema = z.object({
-  practitioner: z.enum(practitionerIds),
-  location: z.enum(["cabinet", "domicile"]),
-  extras: z.array(z.enum(careExtras.map((e) => e.id) as [string, ...string[]])).max(10),
-  date: dateSchema,
-  start: z.number().int(),
-  firstName: z.string().trim().min(1).max(80),
-  lastName: z.string().trim().min(1).max(80),
-  birthDate: dateSchema,
-  address: z.string().trim().min(5).max(250),
-  phone: z.string().trim().regex(/^[+0-9 ()./-]{8,20}$/),
-  email: z.string().trim().email().max(255).optional().or(z.literal("")),
-  referral: z.enum(referralOptions),
-  referralOther: z.string().trim().max(200).optional(),
-  notes: z.string().trim().max(1000).optional(),
-}).refine((d) => d.referral !== "Autre" || (d.referralOther && d.referralOther.length > 1), { message: "Précisez", path: ["referralOther"] })
-  .refine((d) => d.birthDate < new Date().toISOString().slice(0, 10), { path: ["birthDate"] });
-
 export const createBooking = createServerFn({ method: "POST" })
   .inputValidator((d) => bookingSchema.parse(d))
   .handler(async ({ data }) => {
-    const duration = careDuration(data.extras);
-    const slots = await freeSlots(data.date, data.practitioner, duration);
+    if (!ONLINE_CONFIRMATION_READY) return { ok: false as const, error: "La réservation en ligne est temporairement indisponible. Contactez le cabinet." };
+    const duration = careDuration(data.reasons);
+    const slots = await freeSlots(data.date, data.practitioner, duration, data.location);
     if (!slots.includes(data.start)) return { ok: false as const, error: "Ce créneau vient d’être pris. Choisissez-en un autre." };
-    const p = practitioners.find((x) => x.id === data.practitioner)!;
+    const p = practitioners.find((x) => x.id === data.practitioner);
+    if (!p) throw new Error("Praticienne inconnue");
     const end = data.start + duration * 60000;
-    const care = [BASE_CARE.label, ...careExtras.filter((e) => data.extras.includes(e.id)).map((e) => e.label)].join(" + ");
+    const care = [BASE_CARE.label, ...consultationReasons.filter((r) => data.reasons.includes(r.id)).map((r) => r.id === "autre" ? `Autre : ${data.reasonOther}` : r.label)].join(" — ");
     const referral = data.referral === "Autre" ? `Autre : ${data.referralOther}` : data.referral;
     const description = [
       `Réservé en ligne — ${p.name}`, `Lieu : ${data.location === "cabinet" ? "Cabinet (Meise)" : "À domicile"}`, `Soin : ${care}`,
