@@ -14,3 +14,6 @@
 - Keep shared care descriptions and metadata helpers in a browser-safe content module, so pages remain consistent without a server dependency.
 - Store all visual tokens and reusable page styles in the global stylesheet, and use the medical Button variants for calls to action.
 - Only display verified business contact details; use the supplied public business page when direct contact details are unavailable.
+- Share patient booking validation in a browser-safe schema and scheduling rules in booking-rules; persist consultation reasons in the existing care summary so the calendar and booking records stay consistent.
+- Gate automatic confirmations in both the page and server until the team source calendar is verified complete; Google-only availability cannot safely confirm TimeTree-only appointments.
+- Use a conservative home travel buffer until a distance-aware service is implemented; never claim fixed padding is route-based travel calculation.
