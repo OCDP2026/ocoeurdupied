@@ -65,7 +65,8 @@ export function computeSlots(open: number, close: number, durationMin: number, b
   const out: number[] = [];
   const dur = durationMin * 60000;
   const earliest = now + MIN_LEAD_MIN * 60000;
-  for (let t = open; t + dur <= close; t += SLOT_STEP_MIN * 60000) {
+  const step = bufferMin === bookingBuffer("domicile") ? 5 : SLOT_STEP_MIN;
+  for (let t = open; t + dur <= close; t += step * 60000) {
     if (t < earliest) continue;
     if (busy.some((b) => t < b.end + bufferMin * 60000 && t + dur + bufferMin * 60000 > b.start)) continue;
     out.push(t);

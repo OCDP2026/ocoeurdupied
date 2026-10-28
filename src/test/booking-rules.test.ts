@@ -41,6 +41,7 @@ describe("Conditions de réservation", () => {
     const slots = computeSlots(9 * 60 * m, 18 * 60 * m, 45, [{ start: 10 * 60 * m, end: (10 * 60 + 45) * m }], 0, bookingBuffer("domicile"));
     expect(bookingBuffer("domicile")).toBe(40);
     expect(slots).not.toContain((11 * 60 + 15) * m);
+    expect(slots).toContain((11 * 60 + 25) * m);
     expect(slots).toContain((11 * 60 + 30) * m);
     expect(slots).not.toContain(9 * 60 * m);
   });
