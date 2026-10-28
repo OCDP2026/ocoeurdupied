@@ -7,6 +7,10 @@ export const practitioners = [
   { id: "sophie", name: "Sophie", colorIds: ["7", "9"], bookingColorId: "7" },
 ] as const;
 export type PractitionerId = (typeof practitioners)[number]["id"];
+export const patientPractitioners = practitioners.filter((p) => p.id !== "sophie");
+export type BookingLocation = "cabinet" | "domicile";
+// Keep automatic confirmation paused until the team's source agenda is complete.
+export const ONLINE_CONFIRMATION_READY = false;
 
 /** Black (Graphite) = annulé / lapin : le créneau redevient libre. */
 export const IGNORED_COLOR_IDS = ["8"];
@@ -20,14 +24,30 @@ export const careExtras = [
   { id: "pansement", label: "Pansement", minutes: 10 },
 ] as const;
 
+export const consultationReasons = [
+  { id: "generale", label: "Consultation générale" },
+  { id: "incarne", label: "Ongle incarné" },
+  { id: "diabete", label: "Pied diabétique" },
+  { id: "mycoses", label: "Mycoses" },
+  { id: "hyperkeratose", label: "Cors, durillons, callosités ou crevasses" },
+  { id: "orthonyxie", label: "Correction de l’ongle (orthonyxie)" },
+  { id: "pansement", label: "Pansement" },
+  { id: "autre", label: "Autre" },
+] as const;
+
+export function bookingBuffer(location: BookingLocation) {
+  // Conservative upper bound until distance-aware travel times are available.
+  return location === "cabinet" ? 15 : 40;
+}
+
 export const referralOptions = ["Réseaux sociaux", "Recherche Google", "Bouche-à-oreille", "Médecin / soignant", "Autre"] as const;
 
 export const SLOT_STEP_MIN = 15;
 export const MIN_LEAD_MIN = 120;
 export const BOOKING_WINDOW_DAYS = 42;
 
-export function careDuration(extraIds: readonly string[]) {
-  return BASE_CARE.minutes + careExtras.filter((e) => extraIds.includes(e.id)).reduce((s, e) => s + e.minutes, 0);
+export function careDuration(_reasonIds: readonly string[] = []) {
+  return BASE_CARE.minutes;
 }
 
 /** Does a calendar event with this color block the given practitioner? */
@@ -41,13 +61,13 @@ export function eventBlocks(colorId: string | undefined | null, practitionerId: 
 export type Interval = { start: number; end: number };
 
 /** Free slot start times (ms) inside [open, close] avoiding busy intervals. */
-export function computeSlots(open: number, close: number, durationMin: number, busy: Interval[], now: number) {
+export function computeSlots(open: number, close: number, durationMin: number, busy: Interval[], now: number, bufferMin = 0) {
   const out: number[] = [];
   const dur = durationMin * 60000;
   const earliest = now + MIN_LEAD_MIN * 60000;
   for (let t = open; t + dur <= close; t += SLOT_STEP_MIN * 60000) {
     if (t < earliest) continue;
-    if (busy.some((b) => t < b.end && t + dur > b.start)) continue;
+    if (busy.some((b) => t < b.end + bufferMin * 60000 && t + dur + bufferMin * 60000 > b.start)) continue;
     out.push(t);
   }
   return out;
