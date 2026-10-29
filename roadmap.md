@@ -1,4 +1,5 @@
 # Site Ô Cœur du Pied
+- [x] Actualiser les détails des prestations selon le nouveau document Google : 10 prestations, déroulé et modalités à domicile ; conserver les règles de réservation existantes.
 - [x] Consulter le lien Google fourni et intégrer les informations vérifiées (annuaire et Doctoranytime ; contenu Google inaccessible).
 - [x] Créer un site professionnel clair, blanc et vert, avec pages de soins et contact.
 - [x] Vérifier la navigation et l’affichage sur ordinateur et téléphone.
