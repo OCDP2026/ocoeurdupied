@@ -13,7 +13,7 @@
 - [x] Rendre les spécialisations cliquables sur « Les soins », avec une description pour chacune.
 - [x] Créer la page « L’équipe » (Peggy & Lucie) : texte de présentation et citation strictement identiques pour les deux praticiennes.
 - [ ] Faire relire par la propriétaire le texte de présentation et la citation de la page « L’équipe » (rédigés par l’IA).
-- [ ] Prise de RDV en ligne : choix praticienne, créneaux libres seulement (lun–ven 9h–18h) — en attente du choix d'agenda (TimeTree sans accès extérieur)
+- [ ] Prise de RDV en ligne : choix praticienne, créneaux libres seulement (lun–ven 9h–18h) — Google Agenda choisi ; vérifier le compte connecté et reprendre les RDV existants avant activation.
 - [x] Ajouter e-mail obligatoire et motifs multiples, limiter les réservations à Peggy/Lucie, fixer les soins à 45 min et 15 min d’intervalle au cabinet ; tests et formulaire vérifiés.
 - [ ] Calculer 30–40 min de trajet selon les distances — nécessite un calcul d’itinéraires ; 40 min fixes appliquées provisoirement.
-- [ ] Synchronisation TimeTree–Google dans les deux sens et saisie des RDV de Sophie — TimeTree ne propose pas de synchronisation bidirectionnelle ni d’API publique active ; attend le choix d’un agenda compatible. Confirmations en ligne suspendues côté page et serveur.
+- [ ] Passage à Google Agenda partagé, incluant la saisie des RDV de Sophie — nécessite les accès de l’équipe et la reprise des RDV TimeTree existants. Confirmations en ligne suspendues jusqu’à ce que l’agenda soit complet.
