@@ -1,5 +1,11 @@
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/google_calendar/calendar/v3";
 const HOLIDAYS = "fr.be#holiday@group.v.calendar.google.com";
+const TEAM_CALENDAR = "agenda.ocdp@gmail.com";
+const PRACTITIONER_CALENDARS = [
+  { id: "754f35a647c7e721fa31ea48d915636b0902217dd2b28727ab010ab5fdae152f@group.calendar.google.com", practitioner: "lucie" },
+  { id: "e0fb21e5619fbb2ffbaeb17707be29e77d21dde48ef925620c75eed3c6da72eb@group.calendar.google.com", practitioner: "peggy" },
+  { id: "ccab181e17be343335910aecccf88b70c85673fa4e57cb025d5d52fa5fa6119d@group.calendar.google.com", practitioner: "sophie" },
+] as const;
 
 function headers() {
   const lovable = process.env["LOVABLE_API_KEY"];
@@ -13,34 +19,47 @@ export type CalEvent = {
   colorId?: string;
   status?: string;
   transparency?: string;
+  practitioner?: "lucie" | "peggy" | "sophie";
+  location?: string;
+  description?: string;
   start: { date?: string; dateTime?: string };
   end: { date?: string; dateTime?: string };
 };
 
 async function list(calendarId: string, timeMin: string, timeMax: string): Promise<CalEvent[]> {
-  const q = new URLSearchParams({ timeMin, timeMax, singleEvents: "true", maxResults: "250" });
+  const events: CalEvent[] = [];
+  let pageToken: string | undefined;
+  do {
+  const q = new URLSearchParams({ timeMin, timeMax, singleEvents: "true", maxResults: "2500" });
+  if (pageToken) q.set("pageToken", pageToken);
   const res = await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(calendarId)}/events?${q}`, { headers: headers() });
   if (!res.ok) {
     const body = await res.text();
     console.error(`Calendar list failed [${res.status}]: ${body}`);
-    throw new Error(`Agenda indisponible [${res.status}]`);
+    throw new Error(`Agenda indisponible [${res.status}]: ${body}`);
   }
-  const json = (await res.json()) as { items?: CalEvent[] };
-  return (json.items ?? []).filter((e) => e.status !== "cancelled" && e.transparency !== "transparent");
+  const json = (await res.json()) as { items?: CalEvent[]; nextPageToken?: string };
+  events.push(...(json.items ?? []));
+  pageToken = json.nextPageToken;
+  } while (pageToken);
+  return events.filter((e) => e.status !== "cancelled" && e.transparency !== "transparent");
 }
 
 export async function listEvents(timeMin: string, timeMax: string) {
-  const [main, holidays] = await Promise.all([list("primary", timeMin, timeMax), list(HOLIDAYS, timeMin, timeMax).catch(() => [])]);
+  const [main, holidays, ...individual] = await Promise.all([
+    list(TEAM_CALENDAR, timeMin, timeMax), list(HOLIDAYS, timeMin, timeMax),
+    ...PRACTITIONER_CALENDARS.map(async (c) => (await list(c.id, timeMin, timeMax)).map((e) => ({ ...e, practitioner: c.practitioner }))),
+  ]);
   // Holidays block everyone: strip any color.
-  return [...main, ...holidays.map((h) => ({ ...h, colorId: undefined }))];
+  return [...main, ...individual.flat(), ...holidays.map((h) => ({ ...h, colorId: undefined }))];
 }
 
 export async function insertEvent(body: Record<string, unknown>) {
-  const res = await fetch(`${GATEWAY_URL}/calendars/primary/events`, { method: "POST", headers: headers(), body: JSON.stringify(body) });
+  const res = await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(TEAM_CALENDAR)}/events`, { method: "POST", headers: headers(), body: JSON.stringify(body) });
   if (!res.ok) {
     const text = await res.text();
     console.error(`Calendar insert failed [${res.status}]: ${text}`);
-    throw new Error(`Impossible d’inscrire le rendez-vous [${res.status}]`);
+    throw new Error(`Impossible d’inscrire le rendez-vous [${res.status}]: ${text}`);
   }
   return (await res.json()) as { id: string };
 }
