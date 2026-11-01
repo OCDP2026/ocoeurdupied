@@ -4,8 +4,8 @@ import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
-  BASE_CARE, brusselsToUtc, careDuration, parseYmd, computeSlots, eventBlocks, formatDateLong, formatTime,
-  practitioners, consultationReasons, appointmentDuration, timeToMinutes, type BookingLocation, type Interval, type PractitionerId,
+  BASE_CARE, brusselsToUtc, parseYmd, computeSlots, eventBlocks, formatDateLong, formatTime,
+  practitioners, consultationReasons, appointmentDuration, upcomingDates, timeToMinutes, type BookingLocation, type Interval, type PractitionerId,
 } from "./booking-rules";
 import { bookingSchema, dateSchema, patientPractitionerIds } from "./booking-schema";
 
@@ -24,6 +24,7 @@ async function openingHours() {
 }
 
 async function freeSlots(date: string, practitioner: PractitionerId, duration: number, location: BookingLocation) {
+  if (!upcomingDates(Date.now()).some((day) => day.date === date)) return [];
   const hours = await openingHours();
   const [y, m, d] = parseYmd(date);
   const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
@@ -37,7 +38,7 @@ async function freeSlots(date: string, practitioner: PractitionerId, duration: n
      if (e.start.date && e.end.date) return { start: brusselsToUtc(e.start.date, 0), end: brusselsToUtc(e.end.date, 0) };
     if (!e.start.dateTime || !e.end.dateTime) throw new Error("Événement incomplet dans l’agenda");
      // Fixed travel allowance around existing appointments for home visits.
-     const pad = location === "domicile" ? 15 * 60000 : 0;
+     const pad = location === "domicile" || e.description?.includes("Lieu : À domicile") ? 15 * 60000 : 0;
      return { start: Date.parse(e.start.dateTime) - pad, end: Date.parse(e.end.dateTime) + pad };
   });
    return computeSlots(open, close, duration, busy, Date.now());
