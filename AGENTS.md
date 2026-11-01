@@ -15,5 +15,6 @@
 - Store all visual tokens and reusable page styles in the global stylesheet, and use the medical Button variants for calls to action.
 - Only display verified business contact details; use the supplied public business page when direct contact details are unavailable.
 - Share patient booking validation in a browser-safe schema and scheduling rules in booking-rules; persist consultation reasons in the existing care summary so the calendar and booking records stay consistent.
-- Gate automatic confirmations in both the page and server until the team source calendar is verified complete; Google-only availability cannot safely confirm TimeTree-only appointments.
-- Use a conservative home travel buffer until a distance-aware service is implemented; never claim fixed padding is route-based travel calculation.
+- Read the verified professional Google calendar and practitioner subcalendars before confirming; reserve database time ranges before calendar writes to prevent concurrent overlaps.
+- Keep address validation and locality lookup browser-safe, storing the assembled address and logistics notes in the existing booking fields.
+- Use location-specific fixed reservation blocks shared by page and server; never describe a fixed home allowance as route-based travel calculation.
