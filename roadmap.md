@@ -1,6 +1,6 @@
 # Site Ô Cœur du Pied
-- [ ] Finaliser la réservation : vérifier l’agenda professionnel et réactiver les confirmations, blocs cabinet 45 min / domicile minimum 60 min, adresse séparée et communes automatiques, validation complète.
-- [ ] Réactiver les réservations cabinet et domicile sur l’agenda professionnel agenda.ocdp@gmail.com — bloqué : la connexion sélectionnée reste info.ocdp@gmail.com ; Google renvoie 404 pour l’agenda professionnel. Nécessite connexion du compte professionnel ou partage de son agenda avec droit de modification au compte connecté.
+- [x] Finaliser la réservation : agenda professionnel vérifié, confirmations cabinet/domicile testées, blocs cabinet 45 min / domicile minimum 60 min, adresse séparée et communes automatiques.
+- [x] Réactiver les réservations cabinet et domicile sur agenda.ocdp@gmail.com ; accès propriétaire vérifié et lecture des sous-agendas Peggy, Lucie et Sophie.
 - [x] Actualiser les détails des prestations selon le nouveau document Google : 10 prestations, déroulé et modalités à domicile ; conserver les règles de réservation existantes.
 - [x] Consulter le lien Google fourni et intégrer les informations vérifiées (annuaire et Doctoranytime ; contenu Google inaccessible).
 - [x] Créer un site professionnel clair, blanc et vert, avec pages de soins et contact.
@@ -16,7 +16,7 @@
 - [x] Rendre les spécialisations cliquables sur « Les soins », avec une description pour chacune.
 - [x] Créer la page « L’équipe » (Peggy & Lucie) : texte de présentation et citation strictement identiques pour les deux praticiennes.
 - [ ] Faire relire par la propriétaire le texte de présentation et la citation de la page « L’équipe » (rédigés par l’IA).
-- [ ] Prise de RDV en ligne : choix praticienne, créneaux libres seulement (lun–ven 9h–18h) — Google Agenda choisi ; vérifier le compte connecté et reprendre les RDV existants avant activation.
-- [x] Ajouter e-mail obligatoire et motifs multiples, limiter les réservations à Peggy/Lucie, fixer les soins à 45 min et 15 min d’intervalle au cabinet ; tests et formulaire vérifiés.
-- [ ] Calculer 30–40 min de trajet selon les distances — nécessite un calcul d’itinéraires ; 40 min fixes appliquées provisoirement.
-- [ ] Passage à Google Agenda partagé, incluant la saisie des RDV de Sophie — nécessite les accès de l’équipe et la reprise des RDV TimeTree existants. Confirmations en ligne suspendues jusqu’à ce que l’agenda soit complet.
+- [x] Prise de RDV en ligne : Peggy/Lucie, créneaux libres seulement (lun–ven 9h–18h), réservations et sauvegarde vérifiées de bout en bout.
+- [x] Ajouter e-mail obligatoire et motifs multiples, limiter les réservations à Peggy/Lucie ; blocs fixes 45 min au cabinet et 60 min minimum à domicile.
+- [ ] Calculer les trajets selon les distances — nécessite un service d’itinéraires ; une marge fixe de 15 min autour des visites s’ajoute provisoirement aux blocs d’une heure, sans calcul de distance.
+- [x] Passage à Google Agenda partagé : agenda professionnel et sous-agendas de l’équipe accessibles ; activé sur confirmation de connexion par la propriétaire. La reprise exhaustive des anciens RDV TimeTree reste sous responsabilité de l’équipe.
