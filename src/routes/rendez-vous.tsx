@@ -5,8 +5,9 @@ import { CalendarCheck, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { pageMeta } from "@/lib/site-content";
 import { createBooking, getOpenWeekdays, getSlots } from "@/lib/booking.functions";
-import { BASE_CARE, consultationReasons, ONLINE_CONFIRMATION_READY, formatTime, parseYmd, patientPractitioners, referralOptions, upcomingDates, type PractitionerId } from "@/lib/booking-rules";
+import { BASE_CARE, consultationReasons, appointmentDuration, formatTime, parseYmd, patientPractitioners, referralOptions, upcomingDates, type PractitionerId } from "@/lib/booking-rules";
 import { bookingSchema } from "@/lib/booking-schema";
+import { citiesForPostalCode } from "@/lib/postal-codes";
 
 export const Route = createFileRoute("/rendez-vous")({
   head: () => pageMeta("Prendre rendez-vous en ligne — Ô Cœur du Pied", "Réservez votre soin de pédicure médicale en ligne : choisissez votre praticienne et un créneau libre, au cabinet à Meise ou à domicile."),
@@ -28,7 +29,7 @@ function Booking() {
   const [slots, setSlots] = useState<number[] | null>(null);
   const [slotError, setSlotError] = useState<string | null>(null);
   const [start, setStart] = useState<number | null>(null);
-  const [form, setForm] = useState({ firstName: "", lastName: "", birthDate: "", address: "", phone: "", email: "", referral: "", referralOther: "", reasonOther: "", notes: "" });
+  const [form, setForm] = useState({ firstName: "", lastName: "", birthDate: "", street: "", postalCode: "", city: "", phone: "", email: "", referral: "", referralOther: "", reasonOther: "", notes: "" });
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -45,28 +46,35 @@ function Booking() {
     return () => { live = false; };
   }, [practitioner, date, location, fetchSlots]);
 
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setForm({ ...form, [k]: e.target.value });
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+    const value = e.target.value;
+    setForm((previous) => k === "postalCode" ? { ...previous, postalCode: value, city: citiesForPostalCode(value)[0] ?? "" } : { ...previous, [k]: value });
+  };
   const complete = bookingSchema.safeParse({ ...form, practitioner, location, reasons, date, start }).success;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!ONLINE_CONFIRMATION_READY || !complete || !practitioner || start === null || !date) return;
+    if (!complete || !practitioner || start === null || !date) return;
     setSending(true); setError(null);
     try {
       const r = await book({ data: { ...form, practitioner, location, reasons, date, start, referral: form.referral as (typeof referralOptions)[number] } });
-      if (r.ok) setDone(r.summary); else { setError(r.error); setDate(date); setStart(null); }
-    } catch { setError("Vérifiez les champs : un renseignement semble incomplet ou invalide."); }
+      if (r.ok) setDone(r.summary); else {
+        setError(r.error); setStart(null);
+        const refreshed = await fetchSlots({ data: { date, practitioner, location } });
+        setSlots(refreshed.slots); setSlotError(refreshed.error);
+      }
+    } catch { setError("Le rendez-vous n’a pas pu être confirmé. Réessayez ou contactez le cabinet."); }
     setSending(false);
   }
 
   if (done) return <main><section className="page-intro"><div className="site-width"><p className="eyebrow">Rendez-vous confirmé</p><h1>Merci, c’est noté.</h1><p className="section-description">Votre rendez-vous : <strong>{done}</strong>. En cas d’empêchement, prévenez-nous au 0476 79 43 09.</p></div></section></main>;
 
   return <main>
-    <section className="page-intro"><div className="site-width"><p className="eyebrow">Rendez-vous en ligne</p><h1>Choisissez votre praticienne<br />et votre créneau.</h1><p className="section-description">{ONLINE_CONFIRMATION_READY ? "Seuls les créneaux encore libres sont affichés." : "Les réservations en ligne sont temporairement suspendues. Pour prendre rendez-vous, contactez le cabinet au 0476 79 43 09."}</p></div></section>
+    <section className="page-intro"><div className="site-width"><p className="eyebrow">Rendez-vous en ligne</p><h1>Choisissez votre praticienne<br />et votre créneau.</h1><p className="section-description">Au cabinet à Meise ou à votre domicile.</p></div></section>
     <form onSubmit={submit} className="site-width section-space booking-form">
       <fieldset className="booking-step"><legend>1. Votre soin</legend>
         <div className="booking-choices">{(["cabinet", "domicile"] as const).map((l) => <Button variant="medicalOutline" type="button" key={l} className="booking-chip" aria-pressed={location === l} onClick={() => setLocation(l)}>{l === "cabinet" ? "Au cabinet (Meise)" : "À domicile"}</Button>)}</div>
-        <p className="booking-hint">{BASE_CARE.label} — <strong>45 min</strong>, au cabinet comme à domicile.</p>
+        <p className="booking-hint">{BASE_CARE.label} — <strong>{appointmentDuration(location)} min{location === "domicile" ? " minimum réservées" : ""}</strong>.</p>
         <p className="booking-hint">Motif(s) de consultation *</p>
         <div className="booking-checks">{consultationReasons.map((x) => <label key={x.id}><input type="checkbox" checked={reasons.includes(x.id)} onChange={(e) => setReasons(e.target.checked ? [...reasons, x.id] : reasons.filter((i) => i !== x.id))} />{x.label}</label>)}</div>
         {reasons.includes("autre") && <div className="booking-fields"><label className="wide">Précisez brièvement le motif *<textarea required maxLength={300} rows={2} value={form.reasonOther} onChange={set("reasonOther")} /></label></div>}
@@ -90,14 +98,16 @@ function Booking() {
           <label>Nom *<input required maxLength={80} value={form.lastName} onChange={set("lastName")} autoComplete="family-name" /></label>
           <label>Date de naissance *<input required type="date" value={form.birthDate} onChange={set("birthDate")} max={new Date().toISOString().slice(0, 10)} /></label>
           <label>Téléphone *<input required type="tel" maxLength={20} value={form.phone} onChange={set("phone")} autoComplete="tel" /></label>
-          <label className="wide">Adresse complète *<input required maxLength={250} value={form.address} onChange={set("address")} autoComplete="street-address" placeholder="Rue, numéro, code postal, commune" /></label>
+          <label className="wide">Adresse (rue et numéro) *<input required maxLength={200} value={form.street} onChange={set("street")} autoComplete="street-address" /></label>
+          <label>Code postal *<input required inputMode="numeric" pattern="[1-9][0-9]{3}" maxLength={4} value={form.postalCode} onChange={set("postalCode")} autoComplete="postal-code" /></label>
+          <label>Commune / Ville *<input required maxLength={100} value={form.city} onChange={set("city")} list="booking-cities" autoComplete="address-level2" /><datalist id="booking-cities">{citiesForPostalCode(form.postalCode).map((city) => <option key={city} value={city} />)}</datalist></label>
           <label className="wide">Adresse e-mail *<input required type="email" maxLength={255} value={form.email} onChange={set("email")} autoComplete="email" /></label>
           <label className="wide">Où avez-vous entendu parler de nous ? *<select required value={form.referral} onChange={set("referral")}><option value="">Sélectionnez…</option>{referralOptions.map((o) => <option key={o} value={o}>{o === "Autre" ? "Autre (précisez)" : o}</option>)}</select></label>
           {form.referral === "Autre" && <label className="wide">Précisez *<input required maxLength={200} value={form.referralOther} onChange={set("referralOther")} /></label>}
-          <label className="wide">Remarque (facultatif)<textarea maxLength={1000} rows={3} value={form.notes} onChange={set("notes")} /></label>
+          <label className="wide">Commentaires / instructions (facultatif)<textarea maxLength={1000} rows={3} value={form.notes} onChange={set("notes")} placeholder="Parking devant la maison, 2e étage sans ascenseur…" /></label>
         </div>
         {error && <p className="booking-error">{error}</p>}
-        <Button type="submit" variant="medical" size="medical" disabled={!ONLINE_CONFIRMATION_READY || !complete || sending}>{sending ? <Loader2 className="animate-spin" /> : <CalendarCheck />}Confirmer le rendez-vous</Button>
+        <Button type="submit" variant="medical" size="medical" disabled={!complete || sending}>{sending ? <Loader2 className="animate-spin" /> : <CalendarCheck />}Confirmer le rendez-vous</Button>
         {!complete && <p className="booking-hint">Tous les champs marqués * sont nécessaires pour confirmer.</p>}
       </fieldset>
     </form>

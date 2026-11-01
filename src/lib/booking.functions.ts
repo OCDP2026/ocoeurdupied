@@ -5,7 +5,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   BASE_CARE, brusselsToUtc, careDuration, parseYmd, computeSlots, eventBlocks, formatDateLong, formatTime,
-  practitioners, consultationReasons, bookingBuffer, ONLINE_CONFIRMATION_READY, timeToMinutes, type BookingLocation, type Interval, type PractitionerId,
+  practitioners, consultationReasons, appointmentDuration, timeToMinutes, type BookingLocation, type Interval, type PractitionerId,
 } from "./booking-rules";
 import { bookingSchema, dateSchema, patientPractitionerIds } from "./booking-schema";
 
@@ -32,13 +32,15 @@ async function freeSlots(date: string, practitioner: PractitionerId, duration: n
   const dayStart = brusselsToUtc(date, 0), dayEnd = brusselsToUtc(date, 24 * 60);
   const open = brusselsToUtc(date, timeToMinutes(h.open_time)), close = brusselsToUtc(date, timeToMinutes(h.close_time));
   const { listEvents } = await import("./google-calendar.server");
-  const events = await listEvents(new Date(dayStart).toISOString(), new Date(dayEnd).toISOString());
-  const busy: Interval[] = events.filter((e) => eventBlocks(e.colorId, practitioner)).map((e) => {
-    if (e.start.date) return { start: dayStart, end: dayEnd };
+   const events = await listEvents(new Date(dayStart - 86400000).toISOString(), new Date(dayEnd + 86400000).toISOString());
+   const busy: Interval[] = events.filter((e) => e.colorId !== "8" && (e.practitioner ? e.practitioner === practitioner : eventBlocks(e.colorId, practitioner))).map((e) => {
+     if (e.start.date && e.end.date) return { start: brusselsToUtc(e.start.date, 0), end: brusselsToUtc(e.end.date, 0) };
     if (!e.start.dateTime || !e.end.dateTime) throw new Error("Événement incomplet dans l’agenda");
-    return { start: Date.parse(e.start.dateTime), end: Date.parse(e.end.dateTime) };
+     // Fixed travel allowance around existing appointments for home visits.
+     const pad = location === "domicile" ? 15 * 60000 : 0;
+     return { start: Date.parse(e.start.dateTime) - pad, end: Date.parse(e.end.dateTime) + pad };
   });
-  return computeSlots(open, close, duration, busy, Date.now(), bookingBuffer(location));
+   return computeSlots(open, close, duration, busy, Date.now());
 }
 
 export const getOpenWeekdays = createServerFn({ method: "GET" }).handler(async () => {
@@ -50,7 +52,7 @@ export const getSlots = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ date: dateSchema, practitioner: z.enum(patientPractitionerIds), location: z.enum(["cabinet", "domicile"]) }).parse(d))
   .handler(async ({ data }) => {
     try {
-      return { slots: await freeSlots(data.date, data.practitioner, careDuration(), data.location), error: null as string | null };
+       return { slots: await freeSlots(data.date, data.practitioner, appointmentDuration(data.location), data.location), error: null as string | null };
     } catch (e) {
       console.error(e);
       return { slots: [] as number[], error: "Les disponibilités ne peuvent pas être chargées pour le moment." };
@@ -60,36 +62,48 @@ export const getSlots = createServerFn({ method: "POST" })
 export const createBooking = createServerFn({ method: "POST" })
   .inputValidator((d) => bookingSchema.parse(d))
   .handler(async ({ data }) => {
-    if (!ONLINE_CONFIRMATION_READY) return { ok: false as const, error: "La réservation en ligne est temporairement indisponible. Contactez le cabinet." };
-    const duration = careDuration(data.reasons);
+     const duration = appointmentDuration(data.location);
     const slots = await freeSlots(data.date, data.practitioner, duration, data.location);
     if (!slots.includes(data.start)) return { ok: false as const, error: "Ce créneau vient d’être pris. Choisissez-en un autre." };
     const p = practitioners.find((x) => x.id === data.practitioner);
     if (!p) throw new Error("Praticienne inconnue");
     const end = data.start + duration * 60000;
+     const address = `${data.street}, ${data.postalCode} ${data.city}`;
     const care = [BASE_CARE.label, ...consultationReasons.filter((r) => data.reasons.includes(r.id)).map((r) => r.id === "autre" ? `Autre : ${data.reasonOther}` : r.label)].join(" — ");
     const referral = data.referral === "Autre" ? `Autre : ${data.referralOther}` : data.referral;
     const description = [
       `Réservé en ligne — ${p.name}`, `Lieu : ${data.location === "cabinet" ? "Cabinet (Meise)" : "À domicile"}`, `Soin : ${care}`,
-      `Patient : ${data.firstName} ${data.lastName}`, `Né(e) le : ${data.birthDate}`, `Adresse : ${data.address}`, `Tél : ${data.phone}`,
+       `Patient : ${data.firstName} ${data.lastName}`, `Né(e) le : ${data.birthDate}`, `Adresse : ${address}`, `Tél : ${data.phone}`,
       data.email ? `E-mail : ${data.email}` : "", `Nous a connus via : ${referral}`, data.notes ? `Remarque : ${data.notes}` : "",
     ].filter(Boolean).join("\n");
     const { insertEvent } = await import("./google-calendar.server");
-    const event = await insertEvent({
+     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+     const { data: reservation, error: reserveError } = await supabaseAdmin.from("bookings").insert({
+       practitioner: p.name, location: data.location, care, starts_at: new Date(data.start).toISOString(), ends_at: new Date(end).toISOString(),
+       first_name: data.firstName, last_name: data.lastName, birth_date: data.birthDate, address, phone: data.phone,
+       email: data.email, referral: data.referral, referral_other: data.referralOther || null, notes: data.notes || null,
+     }).select("id").single();
+     if (reserveError || !reservation) {
+       console.error("Booking reservation failed", reserveError);
+       return { ok: false as const, error: "Ce créneau ne peut plus être réservé. Choisissez un autre horaire." };
+     }
+     try {
+     const event = await insertEvent({
+       id: reservation.id.replaceAll("-", ""),
       summary: `${p.name} — ${data.firstName} ${data.lastName} (${data.location === "cabinet" ? "cabinet" : "domicile"})`,
       description, colorId: p.bookingColorId,
-      location: data.location === "domicile" ? data.address : "Eeuwfeestlaan 6, 1860 Meise",
+       location: data.location === "domicile" ? address : "Eeuwfeestlaan 6, 1860 Meise",
       start: { dateTime: new Date(data.start).toISOString(), timeZone: "Europe/Brussels" },
       end: { dateTime: new Date(end).toISOString(), timeZone: "Europe/Brussels" },
     });
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin.from("bookings").insert({
-      practitioner: p.name, location: data.location, care, starts_at: new Date(data.start).toISOString(), ends_at: new Date(end).toISOString(),
-      first_name: data.firstName, last_name: data.lastName, birth_date: data.birthDate, address: data.address, phone: data.phone,
-      email: data.email || null, referral: data.referral, referral_other: data.referralOther || null, notes: data.notes || null, calendar_event_id: event.id,
-    });
+     const { error } = await supabaseAdmin.from("bookings").update({ calendar_event_id: event.id }).eq("id", reservation.id);
     if (error) console.error("booking insert failed", error);
     return { ok: true as const, summary: `${formatDateLong(data.start)} à ${formatTime(data.start)} avec ${p.name}` };
+     } catch (error) {
+       // Keep the reservation on ambiguous network failures to prevent duplicates.
+       console.error("Calendar confirmation failed", error);
+       return { ok: false as const, error: "La confirmation n’a pas pu être vérifiée. Contactez le cabinet avant de réserver à nouveau." };
+     }
   });
 
 // ---- Espace équipe ----

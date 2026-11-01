@@ -8,6 +8,13 @@
       "when": 1793084826240,
       "tag": "0000_booking_system",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1793519988482,
+      "tag": "0001_prevent_overlapping_bookings",
+      "breakpoints": true
     }
   ]
 }
