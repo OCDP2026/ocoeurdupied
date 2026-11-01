@@ -1,4 +1,5 @@
 # Site Ô Cœur du Pied
+- [ ] Finaliser la réservation : vérifier l’agenda professionnel et réactiver les confirmations, blocs cabinet 45 min / domicile minimum 60 min, adresse séparée et communes automatiques, validation complète.
 - [ ] Réactiver les réservations cabinet et domicile sur l’agenda professionnel agenda.ocdp@gmail.com — bloqué : la connexion sélectionnée reste info.ocdp@gmail.com ; Google renvoie 404 pour l’agenda professionnel. Nécessite connexion du compte professionnel ou partage de son agenda avec droit de modification au compte connecté.
 - [x] Actualiser les détails des prestations selon le nouveau document Google : 10 prestations, déroulé et modalités à domicile ; conserver les règles de réservation existantes.
 - [x] Consulter le lien Google fourni et intégrer les informations vérifiées (annuaire et Doctoranytime ; contenu Google inaccessible).
