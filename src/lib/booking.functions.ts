@@ -89,9 +89,9 @@ export const createBooking = createServerFn({ method: "POST" })
        return { ok: false as const, error: "Ce créneau ne peut plus être réservé. Choisissez un autre horaire." };
      }
      try {
-     const event = await insertEvent({
+     const event = await insertEvent(p.id, {
        id: reservation.id.replaceAll("-", ""),
-      summary: `${p.name} — ${data.firstName} ${data.lastName} (${data.location === "cabinet" ? "cabinet" : "domicile"})`,
+      summary: `${p.name} — ${data.firstName} ${data.lastName} (${data.location === "cabinet" ? "Cabinet" : "Domicile"})`,
       description, colorId: p.bookingColorId,
        location: data.location === "domicile" ? address : "Eeuwfeestlaan 6, 1860 Meise",
       start: { dateTime: new Date(data.start).toISOString(), timeZone: "Europe/Brussels" },
