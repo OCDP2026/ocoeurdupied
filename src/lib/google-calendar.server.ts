@@ -54,8 +54,11 @@ export async function listEvents(timeMin: string, timeMax: string) {
   return [...main, ...individual.flat(), ...holidays.map((h) => ({ ...h, colorId: undefined }))];
 }
 
-export async function insertEvent(body: Record<string, unknown>) {
-  const res = await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(TEAM_CALENDAR)}/events`, { method: "POST", headers: headers(), body: JSON.stringify(body) });
+export async function insertEvent(practitioner: string, body: Record<string, unknown>) {
+  // Each practitioner's bookings go to her dedicated sub-calendar.
+  const calendarId = PRACTITIONER_CALENDARS.find((c) => c.practitioner === practitioner)?.id;
+  if (!calendarId) throw new Error("Sous-agenda introuvable");
+  const res = await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(calendarId)}/events`, { method: "POST", headers: headers(), body: JSON.stringify(body) });
   if (!res.ok) {
     const text = await res.text();
     console.error(`Calendar insert failed [${res.status}]: ${text}`);
