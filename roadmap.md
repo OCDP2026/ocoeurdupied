@@ -1,4 +1,7 @@
 # Site Ô Cœur du Pied
+- [x] Ajouter la lecture sécurisée des quatre flux iCal, complétée par Google en direct ; règles d’indisponibilité, couleurs et masquage de Sophie testés.
+- [x] Vérifier les limites TimeTree : affichage/import uniquement selon sa documentation ; aucune écriture sur les événements existants ni promesse de synchronisation des photos/messages.
+- [ ] Synchronisation bidirectionnelle avec photos/messages modifiables — bloquée par l’absence de prise en charge dans l’intégration Google/TimeTree officielle.
 - [x] Finaliser la réservation : agenda professionnel vérifié, confirmations cabinet/domicile testées, blocs cabinet 45 min / domicile minimum 60 min, adresse séparée et communes automatiques.
 - [x] Réactiver les réservations cabinet et domicile sur agenda.ocdp@gmail.com ; accès propriétaire vérifié et lecture des sous-agendas Peggy, Lucie et Sophie.
 - [x] Actualiser les détails des prestations selon le nouveau document Google : 10 prestations, déroulé et modalités à domicile ; conserver les règles de réservation existantes.

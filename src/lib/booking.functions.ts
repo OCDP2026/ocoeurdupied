@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
-  BASE_CARE, brusselsToUtc, parseYmd, computeSlots, eventBlocks, formatDateLong, formatTime,
+  BASE_CARE, brusselsToUtc, parseYmd, computeSlots, calendarEventBlocks, formatDateLong, formatTime,
   practitioners, consultationReasons, appointmentDuration, upcomingDates, timeToMinutes, type BookingLocation, type Interval, type PractitionerId,
 } from "./booking-rules";
 import { bookingSchema, dateSchema, patientPractitionerIds } from "./booking-schema";
@@ -34,7 +34,7 @@ async function freeSlots(date: string, practitioner: PractitionerId, duration: n
   const open = brusselsToUtc(date, timeToMinutes(h.open_time)), close = brusselsToUtc(date, timeToMinutes(h.close_time));
   const { listEvents } = await import("./google-calendar.server");
    const events = await listEvents(new Date(dayStart - 86400000).toISOString(), new Date(dayEnd + 86400000).toISOString());
-   const busy: Interval[] = events.filter((e) => e.colorId !== "8" && (e.practitioner ? e.practitioner === practitioner : eventBlocks(e.colorId, practitioner))).map((e) => {
+   const busy: Interval[] = events.filter((e) => calendarEventBlocks(e, practitioner)).map((e) => {
      if (e.start.date && e.end.date) return { start: brusselsToUtc(e.start.date, 0), end: brusselsToUtc(e.end.date, 0) };
     if (!e.start.dateTime || !e.end.dateTime) throw new Error("Événement incomplet dans l’agenda");
      // Fixed travel allowance around existing appointments for home visits.

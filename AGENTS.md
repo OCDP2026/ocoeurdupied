@@ -16,5 +16,6 @@
 - Only display verified business contact details; use the supplied public business page when direct contact details are unavailable.
 - Share patient booking validation in a browser-safe schema and scheduling rules in booking-rules; persist consultation reasons in the existing care summary so the calendar and booking records stay consistent.
 - Read the verified professional Google calendar and practitioner subcalendars before confirming; reserve database time ranges before calendar writes to prevent concurrent overlaps.
+- Read private iCal feeds server-side alongside live Google API events; fail closed on unreadable feeds and never write projected iCal data back, preserving source attachments and messages. Keep private URLs only in encrypted secrets.
 - Keep address validation and locality lookup browser-safe, storing the assembled address and logistics notes in the existing booking fields.
 - Use location-specific fixed reservation blocks shared by page and server; never describe a fixed home allowance as route-based travel calculation.

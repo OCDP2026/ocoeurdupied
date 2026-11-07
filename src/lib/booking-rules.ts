@@ -63,6 +63,13 @@ export function eventBlocks(colorId: string | undefined | null, practitionerId: 
 
 export type Interval = { start: number; end: number };
 
+/** Dedicated calendars identify the owner; team off/meeting colors remain global. */
+export function calendarEventBlocks(event: { colorId?: string; practitioner?: PractitionerId }, practitioner: PractitionerId) {
+  if (event.colorId === "8") return false;
+  if (event.colorId && ["2", "10", "11"].includes(event.colorId)) return true;
+  return event.practitioner ? event.practitioner === practitioner : eventBlocks(event.colorId, practitioner);
+}
+
 /** Free slot start times (ms) inside [open, close] avoiding busy intervals. */
 export function computeSlots(open: number, close: number, durationMin: number, busy: Interval[], now: number) {
   const out: number[] = [];

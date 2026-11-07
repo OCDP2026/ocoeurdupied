@@ -16,6 +16,7 @@ function headers() {
 
 export type CalEvent = {
   id: string;
+  iCalUID?: string;
   colorId?: string;
   status?: string;
   transparency?: string;
@@ -46,12 +47,19 @@ async function list(calendarId: string, timeMin: string, timeMax: string): Promi
 }
 
 export async function listEvents(timeMin: string, timeMax: string) {
-  const [main, holidays, ...individual] = await Promise.all([
+  const { listIcalEvents } = await import("./ical-calendar.server");
+  const [ical, main, holidays, ...individual] = await Promise.all([
+    listIcalEvents(timeMin, timeMax),
     list(TEAM_CALENDAR, timeMin, timeMax), list(HOLIDAYS, timeMin, timeMax),
     ...PRACTITIONER_CALENDARS.map(async (c) => (await list(c.id, timeMin, timeMax)).map((e) => ({ ...e, practitioner: c.practitioner }))),
   ]);
   // Holidays block everyone: strip any color.
-  return [...main, ...individual.flat(), ...holidays.map((h) => ({ ...h, colorId: undefined }))];
+  const google = [...main, ...individual.flat()];
+  // Prefer live API occurrences (iCal omits colors); unmatched feed events block conservatively.
+  const extra = ical.filter((event) => !google.some((candidate) => candidate.iCalUID === event.iCalUID && candidate.practitioner === event.practitioner &&
+      (candidate.start.date === event.start.date && event.start.date ||
+        candidate.start.dateTime && event.start.dateTime && Date.parse(candidate.start.dateTime) === Date.parse(event.start.dateTime))));
+  return [...google, ...extra, ...holidays.map((h) => { const { colorId: _color, ...holiday } = h; return holiday; })];
 }
 
 export async function insertEvent(practitioner: string, body: Record<string, unknown>) {

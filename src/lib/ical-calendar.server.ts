@@ -1,0 +1,33 @@
+import { createServerOnlyFn } from "@tanstack/react-start";
+import { parseIcalEvents } from "./ical-events";
+import type { CalEvent } from "./google-calendar.server";
+
+export const listIcalEvents = createServerOnlyFn(async (timeMin: string, timeMax: string): Promise<CalEvent[]> => {
+  const feeds = [
+    { url: process.env["ICAL_CENTRAL_URL"], practitioner: undefined },
+    { url: process.env["ICAL_PEGGY_URL"], practitioner: "peggy" as const },
+    { url: process.env["ICAL_LUCIE_URL"], practitioner: "lucie" as const },
+    { url: process.env["ICAL_SOPHIE_URL"], practitioner: "sophie" as const },
+  ];
+  const results = await Promise.all(feeds.map(async ({ url, practitioner }) => {
+    if (!url) throw new Error("Flux iCal non configuré");
+    const parsed = new URL(url);
+    if (parsed.origin !== "https://calendar.google.com" || !parsed.pathname.startsWith("/calendar/ical/")) throw new Error("Source iCal non autorisée");
+    let response: Response;
+    try {
+      response = await fetch(url, { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15000) });
+    } catch {
+      // Never log errors containing private URLs or calendar contents.
+      throw new Error("Lecture du flux iCal impossible");
+    }
+    if (!response.ok) throw new Error(`Flux iCal indisponible [${response.status}]`);
+    const text = await response.text();
+    if (text.length > 10000000) throw new Error("Flux iCal trop volumineux");
+    try {
+      return parseIcalEvents(text, timeMin, timeMax).map((event) => practitioner ? { ...event, practitioner } : event);
+    } catch {
+      throw new Error("Le flux iCal ne peut pas être interprété de manière fiable");
+    }
+  }));
+  return results.flat();
+});
