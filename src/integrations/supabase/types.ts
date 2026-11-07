@@ -14,63 +14,117 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_service_state: {
+        Row: {
+          blocked: boolean
+          id: string
+          message: string | null
+          status: number | null
+          updated_at: string
+        }
+        Insert: {
+          blocked?: boolean
+          id: string
+          message?: string | null
+          status?: number | null
+          updated_at?: string
+        }
+        Update: {
+          blocked?: boolean
+          id?: string
+          message?: string | null
+          status?: number | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       bookings: {
         Row: {
           address: string
           birth_date: string
           calendar_event_id: string | null
+          cancellation_fee_cents: number
+          cancelled_at: string | null
           care: string
+          checkout_session_id: string | null
           created_at: string
+          deposit_paid_cents: number
           email: string | null
           ends_at: string
           first_name: string
           id: string
           last_name: string
           location: string
+          management_token_hash: string | null
+          medical_deadline: string | null
           notes: string | null
+          operation_id: string | null
+          payment_environment: string | null
           phone: string
           practitioner: string
           referral: string
           referral_other: string | null
           starts_at: string
+          status: string
+          terms_accepted_at: string | null
         }
         Insert: {
           address: string
           birth_date: string
           calendar_event_id?: string | null
+          cancellation_fee_cents?: number
+          cancelled_at?: string | null
           care: string
+          checkout_session_id?: string | null
           created_at?: string
+          deposit_paid_cents?: number
           email?: string | null
           ends_at: string
           first_name: string
           id?: string
           last_name: string
           location: string
+          management_token_hash?: string | null
+          medical_deadline?: string | null
           notes?: string | null
+          operation_id?: string | null
+          payment_environment?: string | null
           phone: string
           practitioner: string
           referral: string
           referral_other?: string | null
           starts_at: string
+          status?: string
+          terms_accepted_at?: string | null
         }
         Update: {
           address?: string
           birth_date?: string
           calendar_event_id?: string | null
+          cancellation_fee_cents?: number
+          cancelled_at?: string | null
           care?: string
+          checkout_session_id?: string | null
           created_at?: string
+          deposit_paid_cents?: number
           email?: string | null
           ends_at?: string
           first_name?: string
           id?: string
           last_name?: string
           location?: string
+          management_token_hash?: string | null
+          medical_deadline?: string | null
           notes?: string | null
+          operation_id?: string | null
+          payment_environment?: string | null
           phone?: string
           practitioner?: string
           referral?: string
           referral_other?: string | null
           starts_at?: string
+          status?: string
+          terms_accepted_at?: string | null
         }
         Relationships: []
       }

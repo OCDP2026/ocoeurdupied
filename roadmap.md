@@ -1,8 +1,12 @@
 # Site Ô Cœur du Pied
-- [ ] Créer le produit acompte 20 € et son paiement ; après paiement vérifié, confirmer le rendez-vous. Aucun abonnement demandé.
-- [ ] Ajouter l’aide IA sans conservation, la FAQ et les conditions du cabinet.
-- [ ] Ajouter la gestion sécurisée des rendez-vous et les règles d’annulation sous 24 h.
-- [ ] Encaisser l’acompte obligatoire pour les réservations à moins de 24 h — montant et activation des paiements requis.
+- [x] Textes du site et formulaire de paiement en français ; le marquage test et les contrôles anti-robot du prestataire peuvent rester en anglais.
+- [x] Produit acompte 20 € créé, formulaire de paiement de test en français ouvert ; aucun abonnement.
+- [ ] Vérifier un paiement de bout en bout — contrôle anti-robot du prestataire dans le navigateur automatisé ; essai manuel requis.
+- [x] Aide IA sans conservation, FAQ et conditions ajoutées ; IA et créneaux vérifiés.
+- [x] Gestion sécurisée : réservation fictive créée, date modifiée puis annulation confirmée ; règles 20 €/25 €/24 h testées.
+- [ ] Encaissement réel et confirmation après acompte — uniquement le mode test a été autorisé ; derniers créneaux orientés vers le cabinet.
+- [ ] Envoyer le lien privé de gestion par e-mail — domaine d’envoi non configuré ; lien disponible après confirmation.
+- [ ] Faire valider le règlement juridiquement et confirmer le signe du délai — le dernier message indique > 24 h alors que les précédents indiquaient < 24 h ; < 24 h conservé provisoirement.
 - [x] Ajouter la lecture sécurisée des quatre flux iCal, complétée par Google en direct ; règles d’indisponibilité, couleurs et masquage de Sophie testés.
 - [x] Vérifier les limites TimeTree : affichage/import uniquement selon sa documentation ; aucune écriture sur les événements existants ni promesse de synchronisation des photos/messages.
 - [ ] Synchronisation bidirectionnelle avec photos/messages modifiables — bloquée par l’absence de prise en charge dans l’intégration Google/TimeTree officielle.

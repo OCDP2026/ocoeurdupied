@@ -1,0 +1,38 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { policyArticles } from "@/lib/cabinet-policy";
+import { pageMeta } from "@/lib/site-content";
+export const Route = createFileRoute("/reglement")({
+  staticData: { sitemap: true },
+  head: () =>
+    pageMeta(
+      "Règlement du cabinet & CGV — Ô Cœur du Pied",
+      "Conditions de réservation, acompte de 20 €, frais d’annulation tardive de 25 € et justificatif médical sous 24 heures.",
+    ),
+  component: Regulations,
+});
+function Regulations() {
+  return (
+    <main>
+      <section className="page-intro">
+        <div className="site-width">
+          <p className="eyebrow">Ô Cœur du Pied · Meise</p>
+          <h1>Règlement du cabinet & CGV</h1>
+          <p className="section-description">
+            Conditions Générales de Vente et Règlement du Cabinet
+          </p>
+        </div>
+      </section>
+      <section className="site-width section-space help-width">
+        <p className="booking-hint">
+          Version du 7 novembre 2026 · Les paiements en ligne sont actuellement en mode test.
+        </p>
+        {policyArticles.map((a) => (
+          <article className="policy-article" key={a.title}>
+            <h2>{a.title}</h2>
+            <p>{a.text}</p>
+          </article>
+        ))}
+      </section>
+    </main>
+  );
+}

@@ -10,6 +10,10 @@
 <!-- LOVABLE:END -->
 
 ## Application rules
+- Patient AI uses AI Elements and a server-only streaming gateway with session-only messages; no transcript storage, so no patient history is retained by this application.
+- Patient booking changes require a high-entropy private token stored only as a hash; reserve time ranges before narrowly patching Google events to preserve their existing notes and attachments.
+- Keep cancellation amounts and 24-hour thresholds in the browser-safe cabinet policy module shared by the form, FAQ, regulations, AI context and server validation.
+- Payments remain sandbox-only and independent from real calendar fulfillment until explicitly enabled; never confirm a real appointment from a test payment.
 - Use the root route for the shared header and footer, with separate French content routes for care, approach and contact, so each page has its own URL and metadata.
 - Keep shared care descriptions and metadata helpers in a browser-safe content module, so pages remain consistent without a server dependency.
 - Store all visual tokens and reusable page styles in the global stylesheet, and use the medical Button variants for calls to action.

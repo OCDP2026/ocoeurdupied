@@ -1,20 +1,41 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
 import { CalendarCheck, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { pageMeta } from "@/lib/site-content";
 import { createBooking, getOpenWeekdays, getSlots } from "@/lib/booking.functions";
-import { BASE_CARE, consultationReasons, appointmentDuration, formatTime, parseYmd, patientPractitioners, referralOptions, upcomingDates, type PractitionerId } from "@/lib/booking-rules";
+import {
+  BASE_CARE,
+  consultationReasons,
+  appointmentDuration,
+  formatTime,
+  parseYmd,
+  patientPractitioners,
+  referralOptions,
+  upcomingDates,
+  type PractitionerId,
+} from "@/lib/booking-rules";
 import { bookingSchema } from "@/lib/booking-schema";
+import { requiresDeposit } from "@/lib/cabinet-policy";
 import { citiesForPostalCode } from "@/lib/postal-codes";
 
 export const Route = createFileRoute("/rendez-vous")({
-  staticData: { sitemap: true }, head: () => pageMeta("Prendre rendez-vous en ligne — Ô Cœur du Pied", "Réservez votre soin de pédicure médicale en ligne : choisissez votre praticienne et un créneau libre, au cabinet à Meise ou à domicile."),
+  staticData: { sitemap: true },
+  head: () =>
+    pageMeta(
+      "Prendre rendez-vous en ligne — Ô Cœur du Pied",
+      "Réservez votre soin de pédicure médicale en ligne : choisissez votre praticienne et un créneau libre, au cabinet à Meise ou à domicile.",
+    ),
   component: Booking,
 });
 
-const dayFmt = new Intl.DateTimeFormat("fr-BE", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const dayFmt = new Intl.DateTimeFormat("fr-BE", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
 
 function Booking() {
   const fetchSlots = useServerFn(getSlots);
@@ -29,87 +50,479 @@ function Booking() {
   const [slots, setSlots] = useState<number[] | null>(null);
   const [slotError, setSlotError] = useState<string | null>(null);
   const [start, setStart] = useState<number | null>(null);
-  const [form, setForm] = useState({ firstName: "", lastName: "", birthDate: "", street: "", postalCode: "", city: "", phone: "", email: "", referral: "", referralOther: "", reasonOther: "", notes: "" });
+  const [form, setForm] = useState({
+    firstName: "",
+    lastName: "",
+    birthDate: "",
+    street: "",
+    postalCode: "",
+    city: "",
+    phone: "",
+    email: "",
+    referral: "",
+    referralOther: "",
+    reasonOther: "",
+    notes: "",
+  });
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [managementToken, setManagementToken] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
-  useEffect(() => { fetchWeekdays().then(setOpenDays).catch(() => setOpenDays([1, 2, 3, 4, 5])); }, [fetchWeekdays]);
-  const dates = useMemo(() => (openDays ? upcomingDates(Date.now()).filter((d) => openDays.includes(d.weekday)) : []), [openDays]);
+  useEffect(() => {
+    fetchWeekdays()
+      .then(setOpenDays)
+      .catch(() => setOpenDays([1, 2, 3, 4, 5]));
+  }, [fetchWeekdays]);
+  const dates = useMemo(
+    () => (openDays ? upcomingDates(Date.now()).filter((d) => openDays.includes(d.weekday)) : []),
+    [openDays],
+  );
 
   useEffect(() => {
     setStart(null);
-    if (!practitioner || !date) { setSlots(null); return; }
+    if (!practitioner || !date) {
+      setSlots(null);
+      return;
+    }
     let live = true;
-    setSlots(null); setSlotError(null);
-    fetchSlots({ data: { date, practitioner, location } }).then((r) => { if (live) { setSlots(r.slots); setSlotError(r.error); } }).catch(() => { if (live) { setSlots([]); setSlotError("Les disponibilités sont indisponibles pour le moment."); } });
-    return () => { live = false; };
+    setSlots(null);
+    setSlotError(null);
+    fetchSlots({ data: { date, practitioner, location } })
+      .then((r) => {
+        if (live) {
+          setSlots(r.slots);
+          setSlotError(r.error);
+        }
+      })
+      .catch(() => {
+        if (live) {
+          setSlots([]);
+          setSlotError("Les disponibilités sont indisponibles pour le moment.");
+        }
+      });
+    return () => {
+      live = false;
+    };
   }, [practitioner, date, location, fetchSlots]);
 
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
-    const value = e.target.value;
-    setForm((previous) => k === "postalCode" ? { ...previous, postalCode: value, city: citiesForPostalCode(value)[0] ?? "" } : { ...previous, [k]: value });
-  };
-  const complete = bookingSchema.safeParse({ ...form, practitioner, location, reasons, date, start }).success;
+  const set =
+    (k: keyof typeof form) =>
+    (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+      const value = e.target.value;
+      setForm((previous) =>
+        k === "postalCode"
+          ? { ...previous, postalCode: value, city: citiesForPostalCode(value)[0] ?? "" }
+          : { ...previous, [k]: value },
+      );
+    };
+  const complete = bookingSchema.safeParse({
+    ...form,
+    acceptTerms,
+    practitioner,
+    location,
+    reasons,
+    date,
+    start,
+  }).success;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!complete || !practitioner || start === null || !date) return;
-    setSending(true); setError(null);
+    setSending(true);
+    setError(null);
     try {
-      const r = await book({ data: { ...form, practitioner, location, reasons, date, start, referral: form.referral as (typeof referralOptions)[number] } });
-      if (r.ok) setDone(r.summary); else {
-        setError(r.error); setStart(null);
+      const r = await book({
+        data: {
+          ...form,
+          acceptTerms: true,
+          practitioner,
+          location,
+          reasons,
+          date,
+          start,
+          referral: form.referral as (typeof referralOptions)[number],
+        },
+      });
+      if (r.ok) {
+        setDone(r.summary);
+        setManagementToken(r.managementToken);
+      } else {
+        setError(r.error);
+        setStart(null);
         const refreshed = await fetchSlots({ data: { date, practitioner, location } });
-        setSlots(refreshed.slots); setSlotError(refreshed.error);
+        setSlots(refreshed.slots);
+        setSlotError(refreshed.error);
       }
-    } catch { setError("Le rendez-vous n’a pas pu être confirmé. Réessayez ou contactez le cabinet."); }
+    } catch {
+      setError("Le rendez-vous n’a pas pu être confirmé. Réessayez ou contactez le cabinet.");
+    }
     setSending(false);
   }
 
-  if (done) return <main><section className="page-intro"><div className="site-width"><p className="eyebrow">Rendez-vous confirmé</p><h1>Merci, c’est noté.</h1><p className="section-description">Votre rendez-vous : <strong>{done}</strong>. En cas d’empêchement, prévenez-nous au 0476 79 43 09.</p></div></section></main>;
+  if (done)
+    return (
+      <main>
+        <section className="page-intro">
+          <div className="site-width">
+            <p className="eyebrow">Rendez-vous confirmé</p>
+            <h1>Merci, c’est noté.</h1>
+            <p className="section-description">
+              Votre rendez-vous : <strong>{done}</strong>. En cas d’empêchement, prévenez-nous au
+              0476 79 43 09.
+            </p>
+            {managementToken && (
+              <div className="help-actions">
+                <Button variant="medical" asChild>
+                  <Link to="/gerer-rendez-vous" hash={`cle=${managementToken}`}>
+                    Modifier ou annuler mon rendez-vous
+                  </Link>
+                </Button>
+                <p className="booking-hint">
+                  Conservez ce lien privé : il donne accès à votre rendez-vous. Il n’est pas encore
+                  envoyé par e-mail.
+                </p>
+                <Button
+                  variant="medicalOutline"
+                  onClick={() =>
+                    void navigator.clipboard.writeText(
+                      `${window.location.origin}/gerer-rendez-vous#cle=${managementToken}`,
+                    )
+                  }
+                >
+                  Copier mon lien privé
+                </Button>
+              </div>
+            )}
+          </div>
+        </section>
+      </main>
+    );
 
-  return <main>
-    <section className="page-intro"><div className="site-width"><p className="eyebrow">Rendez-vous en ligne</p><h1>Choisissez votre praticienne<br />et votre créneau.</h1><p className="section-description">Au cabinet à Meise ou à votre domicile.</p></div></section>
-    <form onSubmit={submit} className="site-width section-space booking-form">
-      <fieldset className="booking-step"><legend>1. Votre soin</legend>
-        <div className="booking-choices">{(["cabinet", "domicile"] as const).map((l) => <Button variant="medicalOutline" type="button" key={l} className="booking-chip" aria-pressed={location === l} onClick={() => setLocation(l)}>{l === "cabinet" ? "Au cabinet (Meise)" : "À domicile"}</Button>)}</div>
-        <p className="booking-hint">{BASE_CARE.label} — <strong>{appointmentDuration(location)} min{location === "domicile" ? " minimum réservées" : ""}</strong>.</p>
-        <p className="booking-hint">Motif(s) de consultation *</p>
-        <div className="booking-checks">{consultationReasons.map((x) => <label key={x.id}><input type="checkbox" checked={reasons.includes(x.id)} onChange={(e) => setReasons(e.target.checked ? [...reasons, x.id] : reasons.filter((i) => i !== x.id))} />{x.label}</label>)}</div>
-        {reasons.includes("autre") && <div className="booking-fields"><label className="wide">Précisez brièvement le motif *<textarea required maxLength={300} rows={2} value={form.reasonOther} onChange={set("reasonOther")} /></label></div>}
-      </fieldset>
-
-      <fieldset className="booking-step"><legend>2. Votre praticienne</legend>
-        <div className="booking-choices">{patientPractitioners.map((p) => <Button variant="medicalOutline" type="button" key={p.id} className="booking-chip" aria-pressed={practitioner === p.id} onClick={() => setPractitioner(p.id)}>{p.name}</Button>)}</div>
-      </fieldset>
-
-      {practitioner && <fieldset className="booking-step"><legend>3. Date et heure</legend>
-        <div className="booking-dates">{dates.map((d) => { const [y, m, dd] = parseYmd(d.date); return <Button variant="medicalOutline" type="button" key={d.date} className="booking-chip" aria-pressed={date === d.date} onClick={() => setDate(d.date)}>{dayFmt.format(new Date(Date.UTC(y, m - 1, dd)))}</Button>; })}</div>
-        {date && (slots === null ? <p className="booking-hint"><Loader2 className="inline animate-spin" size={16} /> Recherche des créneaux libres…</p>
-          : slotError ? <p className="booking-error">{slotError}</p>
-          : slots.length === 0 ? <p className="booking-hint">Aucun créneau libre ce jour-là. Essayez une autre date.</p>
-          : <div className="booking-slots">{slots.map((s) => <Button variant="medicalOutline" type="button" key={s} className="booking-chip" aria-pressed={start === s} onClick={() => setStart(s)}>{formatTime(s)}</Button>)}</div>)}
-      </fieldset>}
-
-      <fieldset className="booking-step"><legend>4. Vos coordonnées</legend>
-        <div className="booking-fields">
-          <label>Prénom *<input required maxLength={80} value={form.firstName} onChange={set("firstName")} autoComplete="given-name" /></label>
-          <label>Nom *<input required maxLength={80} value={form.lastName} onChange={set("lastName")} autoComplete="family-name" /></label>
-          <label>Date de naissance *<input required type="date" value={form.birthDate} onChange={set("birthDate")} max={new Date().toISOString().slice(0, 10)} /></label>
-          <label>Téléphone *<input required type="tel" maxLength={20} value={form.phone} onChange={set("phone")} autoComplete="tel" /></label>
-          <label className="wide">Adresse (rue et numéro) *<input required maxLength={200} value={form.street} onChange={set("street")} autoComplete="street-address" /></label>
-          <label>Code postal *<input required inputMode="numeric" pattern="[1-9][0-9]{3}" maxLength={4} value={form.postalCode} onChange={set("postalCode")} autoComplete="postal-code" /></label>
-          <label>Commune / Ville *<input required maxLength={100} value={form.city} onChange={set("city")} list="booking-cities" autoComplete="address-level2" /><datalist id="booking-cities">{citiesForPostalCode(form.postalCode).map((city) => <option key={city} value={city} />)}</datalist></label>
-          <label className="wide">Adresse e-mail *<input required type="email" maxLength={255} value={form.email} onChange={set("email")} autoComplete="email" /></label>
-          <label className="wide">Où avez-vous entendu parler de nous ? *<select required value={form.referral} onChange={set("referral")}><option value="">Sélectionnez…</option>{referralOptions.map((o) => <option key={o} value={o}>{o === "Autre" ? "Autre (précisez)" : o}</option>)}</select></label>
-          {form.referral === "Autre" && <label className="wide">Précisez *<input required maxLength={200} value={form.referralOther} onChange={set("referralOther")} /></label>}
-          <label className="wide">Commentaires / instructions (facultatif)<textarea maxLength={1000} rows={3} value={form.notes} onChange={set("notes")} placeholder="Parking devant la maison, 2e étage sans ascenseur…" /></label>
+  return (
+    <main>
+      <section className="page-intro">
+        <div className="site-width">
+          <p className="eyebrow">Rendez-vous en ligne</p>
+          <h1>
+            Choisissez votre praticienne
+            <br />
+            et votre créneau.
+          </h1>
+          <p className="section-description">Au cabinet à Meise ou à votre domicile.</p>
         </div>
-        {error && <p className="booking-error">{error}</p>}
-        <Button type="submit" variant="medical" size="medical" disabled={!complete || sending}>{sending ? <Loader2 className="animate-spin" /> : <CalendarCheck />}Confirmer le rendez-vous</Button>
-        {!complete && <p className="booking-hint">Tous les champs marqués * sont nécessaires pour confirmer.</p>}
-      </fieldset>
-    </form>
-  </main>;
+      </section>
+      <form onSubmit={submit} className="site-width section-space booking-form">
+        <fieldset className="booking-step">
+          <legend>1. Votre soin</legend>
+          <div className="booking-choices">
+            {(["cabinet", "domicile"] as const).map((l) => (
+              <Button
+                variant="medicalOutline"
+                type="button"
+                key={l}
+                className="booking-chip"
+                aria-pressed={location === l}
+                onClick={() => setLocation(l)}
+              >
+                {l === "cabinet" ? "Au cabinet (Meise)" : "À domicile"}
+              </Button>
+            ))}
+          </div>
+          <p className="booking-hint">
+            {BASE_CARE.label} —{" "}
+            <strong>
+              {appointmentDuration(location)} min
+              {location === "domicile" ? " minimum réservées" : ""}
+            </strong>
+            .
+          </p>
+          <p className="booking-hint">Motif(s) de consultation *</p>
+          <div className="booking-checks">
+            {consultationReasons.map((x) => (
+              <label key={x.id}>
+                <input
+                  type="checkbox"
+                  checked={reasons.includes(x.id)}
+                  onChange={(e) =>
+                    setReasons(
+                      e.target.checked ? [...reasons, x.id] : reasons.filter((i) => i !== x.id),
+                    )
+                  }
+                />
+                {x.label}
+              </label>
+            ))}
+          </div>
+          {reasons.includes("autre") && (
+            <div className="booking-fields">
+              <label className="wide">
+                Précisez brièvement le motif *
+                <textarea
+                  required
+                  maxLength={300}
+                  rows={2}
+                  value={form.reasonOther}
+                  onChange={set("reasonOther")}
+                />
+              </label>
+            </div>
+          )}
+        </fieldset>
+
+        <fieldset className="booking-step">
+          <legend>2. Votre praticienne</legend>
+          <div className="booking-choices">
+            {patientPractitioners.map((p) => (
+              <Button
+                variant="medicalOutline"
+                type="button"
+                key={p.id}
+                className="booking-chip"
+                aria-pressed={practitioner === p.id}
+                onClick={() => setPractitioner(p.id)}
+              >
+                {p.name}
+              </Button>
+            ))}
+          </div>
+        </fieldset>
+
+        {practitioner && (
+          <fieldset className="booking-step">
+            <legend>3. Date et heure</legend>
+            <div className="booking-dates">
+              {dates.map((d) => {
+                const [y, m, dd] = parseYmd(d.date);
+                return (
+                  <Button
+                    variant="medicalOutline"
+                    type="button"
+                    key={d.date}
+                    className="booking-chip"
+                    aria-pressed={date === d.date}
+                    onClick={() => setDate(d.date)}
+                  >
+                    {dayFmt.format(new Date(Date.UTC(y, m - 1, dd)))}
+                  </Button>
+                );
+              })}
+            </div>
+            {date &&
+              (slots === null ? (
+                <p className="booking-hint">
+                  <Loader2 className="inline animate-spin" size={16} /> Recherche des créneaux
+                  libres…
+                </p>
+              ) : slotError ? (
+                <p className="booking-error">{slotError}</p>
+              ) : slots.length === 0 ? (
+                <p className="booking-hint">
+                  Aucun créneau libre ce jour-là. Essayez une autre date.
+                </p>
+              ) : (
+                <div className="booking-slots">
+                  {slots.map((s) => (
+                    <Button
+                      variant="medicalOutline"
+                      type="button"
+                      key={s}
+                      className="booking-chip"
+                      aria-pressed={start === s}
+                      onClick={() => setStart(s)}
+                    >
+                      {formatTime(s)}
+                    </Button>
+                  ))}
+                </div>
+              ))}
+            <p className="booking-hint">
+              Vous ne trouvez pas de créneau correspondant à vos souhaits ?{" "}
+              <a className="help-link" href="tel:+32476794309">
+                Appelez le 0476 79 43 09
+              </a>{" "}
+              ou{" "}
+              <Link className="help-link" to="/discuter-avec-ia">
+                interrogez l’IA de notre site
+              </Link>
+              .
+            </p>
+          </fieldset>
+        )}
+
+        <fieldset className="booking-step">
+          <legend>4. Vos coordonnées</legend>
+          <div className="booking-fields">
+            <label>
+              Prénom *
+              <input
+                required
+                maxLength={80}
+                value={form.firstName}
+                onChange={set("firstName")}
+                autoComplete="given-name"
+              />
+            </label>
+            <label>
+              Nom *
+              <input
+                required
+                maxLength={80}
+                value={form.lastName}
+                onChange={set("lastName")}
+                autoComplete="family-name"
+              />
+            </label>
+            <label>
+              Date de naissance *
+              <input
+                required
+                type="date"
+                value={form.birthDate}
+                onChange={set("birthDate")}
+                max={new Date().toISOString().slice(0, 10)}
+              />
+            </label>
+            <label>
+              Téléphone *
+              <input
+                required
+                type="tel"
+                maxLength={20}
+                value={form.phone}
+                onChange={set("phone")}
+                autoComplete="tel"
+              />
+            </label>
+            <label className="wide">
+              Adresse (rue et numéro) *
+              <input
+                required
+                maxLength={200}
+                value={form.street}
+                onChange={set("street")}
+                autoComplete="street-address"
+              />
+            </label>
+            <label>
+              Code postal *
+              <input
+                required
+                inputMode="numeric"
+                pattern="[1-9][0-9]{3}"
+                maxLength={4}
+                value={form.postalCode}
+                onChange={set("postalCode")}
+                autoComplete="postal-code"
+              />
+            </label>
+            <label>
+              Commune / Ville *
+              <input
+                required
+                maxLength={100}
+                value={form.city}
+                onChange={set("city")}
+                list="booking-cities"
+                autoComplete="address-level2"
+              />
+              <datalist id="booking-cities">
+                {citiesForPostalCode(form.postalCode).map((city) => (
+                  <option key={city} value={city} />
+                ))}
+              </datalist>
+            </label>
+            <label className="wide">
+              Adresse e-mail *
+              <input
+                required
+                type="email"
+                maxLength={255}
+                value={form.email}
+                onChange={set("email")}
+                autoComplete="email"
+              />
+            </label>
+            <label className="wide">
+              Où avez-vous entendu parler de nous ? *
+              <select required value={form.referral} onChange={set("referral")}>
+                <option value="">Sélectionnez…</option>
+                {referralOptions.map((o) => (
+                  <option key={o} value={o}>
+                    {o === "Autre" ? "Autre (précisez)" : o}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {form.referral === "Autre" && (
+              <label className="wide">
+                Précisez *
+                <input
+                  required
+                  maxLength={200}
+                  value={form.referralOther}
+                  onChange={set("referralOther")}
+                />
+              </label>
+            )}
+            <label className="wide">
+              Commentaires / instructions (facultatif)
+              <textarea
+                maxLength={1000}
+                rows={3}
+                value={form.notes}
+                onChange={set("notes")}
+                placeholder="Parking devant la maison, 2e étage sans ascenseur…"
+              />
+            </label>
+          </div>
+          {error && <p className="booking-error">{error}</p>}
+          <div className="booking-policy">
+            <p>
+              Annulation à moins de 24 heures : <strong>25 €</strong>. Réservation à moins de 24
+              heures : acompte obligatoire de <strong>20 €</strong>, conservé en cas de désistement
+              le jour même, sans cumul avec les 25 €.
+            </p>
+            <p>
+              Exonération possible sur justificatif médical valide envoyé à{" "}
+              <a href="mailto:info.ocdp@gmail.com">info.ocdp@gmail.com</a> dans les 24 heures
+              suivant l’annulation. À moins de 24 heures, appelez le cabinet pour modifier votre
+              rendez-vous.
+            </p>
+            <label>
+              <input
+                type="checkbox"
+                checked={acceptTerms}
+                onChange={(e) => setAcceptTerms(e.target.checked)}
+              />{" "}
+              J’ai lu et j’accepte le{" "}
+              <Link className="help-link" to="/reglement">
+                Règlement du cabinet & CGV
+              </Link>
+              . *
+            </label>
+          </div>
+          {start !== null && requiresDeposit(start, Date.now()) && (
+            <p className="booking-hint">
+              L’acompte réel n’est pas encore activé : appelez le 0476 79 43 09 pour ce créneau.{" "}
+              <Link to="/paiement" className="help-link">
+                Essayer le paiement de 20 € (aucun rendez-vous créé)
+              </Link>
+              .
+            </p>
+          )}
+          <Button type="submit" variant="medical" size="medical" disabled={!complete || sending}>
+            {sending ? <Loader2 className="animate-spin" /> : <CalendarCheck />}Confirmer le
+            rendez-vous
+          </Button>
+          {!complete && (
+            <p className="booking-hint">
+              Tous les champs marqués * sont nécessaires pour confirmer.
+            </p>
+          )}
+        </fieldset>
+      </form>
+    </main>
+  );
 }

@@ -15,6 +15,13 @@
       "when": 1793519988482,
       "tag": "0001_prevent_overlapping_bookings",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794082981932,
+      "tag": "0002_booking_management_and_deposits",
+      "breakpoints": true
     }
   ]
 }

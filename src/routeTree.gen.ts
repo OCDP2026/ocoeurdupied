@@ -12,10 +12,17 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApprocheRouteImport } from './routes/approche'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as DiscuterAvecIaRouteImport } from './routes/discuter-avec-ia'
 import { Route as EquipeRouteImport } from './routes/equipe'
+import { Route as FaqRouteImport } from './routes/faq'
+import { Route as GererRendezVousRouteImport } from './routes/gerer-rendez-vous'
+import { Route as PaiementRouteImport } from './routes/paiement'
+import { Route as ReglementRouteImport } from './routes/reglement'
 import { Route as RendezVousRouteImport } from './routes/rendez-vous'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SoinsRouteImport } from './routes/soins'
+import { Route as ApiPublicAssistantRouteImport } from './routes/api.public.assistant'
+import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -32,9 +39,34 @@ const ContactRoute = ContactRouteImport.update({
   path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DiscuterAvecIaRoute = DiscuterAvecIaRouteImport.update({
+  id: '/discuter-avec-ia',
+  path: '/discuter-avec-ia',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EquipeRoute = EquipeRouteImport.update({
   id: '/equipe',
   path: '/equipe',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FaqRoute = FaqRouteImport.update({
+  id: '/faq',
+  path: '/faq',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GererRendezVousRoute = GererRendezVousRouteImport.update({
+  id: '/gerer-rendez-vous',
+  path: '/gerer-rendez-vous',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PaiementRoute = PaiementRouteImport.update({
+  id: '/paiement',
+  path: '/paiement',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReglementRoute = ReglementRouteImport.update({
+  id: '/reglement',
+  path: '/reglement',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RendezVousRoute = RendezVousRouteImport.update({
@@ -52,34 +84,66 @@ const SoinsRoute = SoinsRouteImport.update({
   path: '/soins',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicAssistantRoute = ApiPublicAssistantRouteImport.update({
+  id: '/api/public/assistant',
+  path: '/api/public/assistant',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicPaymentsWebhookRoute =
+  ApiPublicPaymentsWebhookRouteImport.update({
+    id: '/api/public/payments/webhook',
+    path: '/api/public/payments/webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/approche': typeof ApprocheRoute
   '/contact': typeof ContactRoute
+  '/discuter-avec-ia': typeof DiscuterAvecIaRoute
   '/equipe': typeof EquipeRoute
+  '/faq': typeof FaqRoute
+  '/gerer-rendez-vous': typeof GererRendezVousRoute
+  '/paiement': typeof PaiementRoute
+  '/reglement': typeof ReglementRoute
   '/rendez-vous': typeof RendezVousRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/soins': typeof SoinsRoute
+  '/api/public/assistant': typeof ApiPublicAssistantRoute
+  '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/approche': typeof ApprocheRoute
   '/contact': typeof ContactRoute
+  '/discuter-avec-ia': typeof DiscuterAvecIaRoute
   '/equipe': typeof EquipeRoute
+  '/faq': typeof FaqRoute
+  '/gerer-rendez-vous': typeof GererRendezVousRoute
+  '/paiement': typeof PaiementRoute
+  '/reglement': typeof ReglementRoute
   '/rendez-vous': typeof RendezVousRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/soins': typeof SoinsRoute
+  '/api/public/assistant': typeof ApiPublicAssistantRoute
+  '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/approche': typeof ApprocheRoute
   '/contact': typeof ContactRoute
+  '/discuter-avec-ia': typeof DiscuterAvecIaRoute
   '/equipe': typeof EquipeRoute
+  '/faq': typeof FaqRoute
+  '/gerer-rendez-vous': typeof GererRendezVousRoute
+  '/paiement': typeof PaiementRoute
+  '/reglement': typeof ReglementRoute
   '/rendez-vous': typeof RendezVousRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/soins': typeof SoinsRoute
+  '/api/public/assistant': typeof ApiPublicAssistantRoute
+  '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -87,38 +151,66 @@ export interface FileRouteTypes {
     | '/'
     | '/approche'
     | '/contact'
+    | '/discuter-avec-ia'
     | '/equipe'
+    | '/faq'
+    | '/gerer-rendez-vous'
+    | '/paiement'
+    | '/reglement'
     | '/rendez-vous'
     | '/sitemap.xml'
     | '/soins'
+    | '/api/public/assistant'
+    | '/api/public/payments/webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/approche'
     | '/contact'
+    | '/discuter-avec-ia'
     | '/equipe'
+    | '/faq'
+    | '/gerer-rendez-vous'
+    | '/paiement'
+    | '/reglement'
     | '/rendez-vous'
     | '/sitemap.xml'
     | '/soins'
+    | '/api/public/assistant'
+    | '/api/public/payments/webhook'
   id:
     | '__root__'
     | '/'
     | '/approche'
     | '/contact'
+    | '/discuter-avec-ia'
     | '/equipe'
+    | '/faq'
+    | '/gerer-rendez-vous'
+    | '/paiement'
+    | '/reglement'
     | '/rendez-vous'
     | '/sitemap.xml'
     | '/soins'
+    | '/api/public/assistant'
+    | '/api/public/payments/webhook'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ApprocheRoute: typeof ApprocheRoute
   ContactRoute: typeof ContactRoute
+  DiscuterAvecIaRoute: typeof DiscuterAvecIaRoute
   EquipeRoute: typeof EquipeRoute
+  FaqRoute: typeof FaqRoute
+  GererRendezVousRoute: typeof GererRendezVousRoute
+  PaiementRoute: typeof PaiementRoute
+  ReglementRoute: typeof ReglementRoute
   RendezVousRoute: typeof RendezVousRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SoinsRoute: typeof SoinsRoute
+  ApiPublicAssistantRoute: typeof ApiPublicAssistantRoute
+  ApiPublicPaymentsWebhookRoute: typeof ApiPublicPaymentsWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -144,11 +236,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContactRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/discuter-avec-ia': {
+      id: '/discuter-avec-ia'
+      path: '/discuter-avec-ia'
+      fullPath: '/discuter-avec-ia'
+      preLoaderRoute: typeof DiscuterAvecIaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/equipe': {
       id: '/equipe'
       path: '/equipe'
       fullPath: '/equipe'
       preLoaderRoute: typeof EquipeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/faq': {
+      id: '/faq'
+      path: '/faq'
+      fullPath: '/faq'
+      preLoaderRoute: typeof FaqRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gerer-rendez-vous': {
+      id: '/gerer-rendez-vous'
+      path: '/gerer-rendez-vous'
+      fullPath: '/gerer-rendez-vous'
+      preLoaderRoute: typeof GererRendezVousRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/paiement': {
+      id: '/paiement'
+      path: '/paiement'
+      fullPath: '/paiement'
+      preLoaderRoute: typeof PaiementRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reglement': {
+      id: '/reglement'
+      path: '/reglement'
+      fullPath: '/reglement'
+      preLoaderRoute: typeof ReglementRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/rendez-vous': {
@@ -172,6 +299,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SoinsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/assistant': {
+      id: '/api/public/assistant'
+      path: '/api/public/assistant'
+      fullPath: '/api/public/assistant'
+      preLoaderRoute: typeof ApiPublicAssistantRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/payments/webhook': {
+      id: '/api/public/payments/webhook'
+      path: '/api/public/payments/webhook'
+      fullPath: '/api/public/payments/webhook'
+      preLoaderRoute: typeof ApiPublicPaymentsWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -179,10 +320,17 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ApprocheRoute: ApprocheRoute,
   ContactRoute: ContactRoute,
+  DiscuterAvecIaRoute: DiscuterAvecIaRoute,
   EquipeRoute: EquipeRoute,
+  FaqRoute: FaqRoute,
+  GererRendezVousRoute: GererRendezVousRoute,
+  PaiementRoute: PaiementRoute,
+  ReglementRoute: ReglementRoute,
   RendezVousRoute: RendezVousRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SoinsRoute: SoinsRoute,
+  ApiPublicAssistantRoute: ApiPublicAssistantRoute,
+  ApiPublicPaymentsWebhookRoute: ApiPublicPaymentsWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
