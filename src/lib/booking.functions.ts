@@ -144,6 +144,25 @@ export const createBooking = createServerFn({ method: "POST" })
         .update({ calendar_event_id: event.id })
         .eq("id", reservation.id);
       if (error) throw new Error("La confirmation doit être vérifiée par le cabinet.");
+      try {
+        const { getRequest } = await import("@tanstack/react-start/server");
+        const { sendTemplateEmail } = await import("@/lib/email-templates/send-email");
+        await sendTemplateEmail("booking-confirmation", data.email, {
+          templateData: {
+            firstName: data.firstName,
+            summary: `${formatDateLong(data.start)} à ${formatTime(data.start)} avec ${p.name}`,
+            location:
+              data.location === "cabinet"
+                ? "Cabinet, Eeuwfeestlaan 6, 1860 Meise"
+                : `À domicile, ${address}`,
+            manageUrl: `${new URL(getRequest().url).origin}/gerer-rendez-vous#cle=${managementToken}`,
+          },
+          idempotencyKey: `booking-confirmation-${reservation.id}`,
+        });
+      } catch (mailError) {
+        // The booking is confirmed; the page still shows the private link.
+        console.error("Confirmation email failed", mailError);
+      }
       return {
         ok: true as const,
         managementToken,
