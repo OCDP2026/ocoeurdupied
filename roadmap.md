@@ -1,12 +1,15 @@
 # Site Ô Cœur du Pied
 - [x] Textes du site et formulaire de paiement en français ; le marquage test et les contrôles anti-robot du prestataire peuvent rester en anglais.
-- [x] Produit acompte 20 € créé, formulaire de paiement de test en français ouvert ; aucun abonnement.
+- [x] Produit acompte 20 € et formulaire français revérifiés ; aucun abonnement, aucun paiement test ne confirme de rendez-vous réel.
 - [ ] Vérifier un paiement de bout en bout — contrôle anti-robot du prestataire dans le navigateur automatisé ; essai manuel requis.
 - [x] Aide IA sans conservation, FAQ et conditions ajoutées ; IA et créneaux vérifiés.
 - [x] Gestion sécurisée : réservation fictive créée, date modifiée puis annulation confirmée ; règles 20 €/25 €/24 h testées.
 - [ ] Encaissement réel et confirmation après acompte — uniquement le mode test a été autorisé ; derniers créneaux orientés vers le cabinet.
-- [ ] Envoyer le lien privé de gestion par e-mail — domaine d’envoi non configuré ; lien disponible après confirmation.
-- [ ] Faire valider le règlement juridiquement et confirmer le signe du délai — le dernier message indique > 24 h alors que les précédents indiquaient < 24 h ; < 24 h conservé provisoirement.
+- [ ] Envoyer le lien privé de gestion par e-mail — aucun domaine d’envoi configuré au contrôle du 7 novembre ; configuration demandée à la propriétaire avant intégration.
+- [x] Délai d’annulation confirmé : strictement moins de 24 h = 25 € ; dès 24 h = gratuit.
+- [ ] Faire valider le règlement juridiquement — relecture par un professionnel nécessaire.
+- [ ] Activer les e-mails automatiques patients — configuration du domaine d’envoi par la propriétaire nécessaire avant intégration.
+- [ ] Finaliser les paiements réels — compte Stripe à réclamer et activation à terminer par la propriétaire.
 - [x] Ajouter la lecture sécurisée des quatre flux iCal, complétée par Google en direct ; règles d’indisponibilité, couleurs et masquage de Sophie testés.
 - [x] Vérifier les limites TimeTree : affichage/import uniquement selon sa documentation ; aucune écriture sur les événements existants ni promesse de synchronisation des photos/messages.
 - [ ] Synchronisation bidirectionnelle avec photos/messages modifiables — bloquée par l’absence de prise en charge dans l’intégration Google/TimeTree officielle.

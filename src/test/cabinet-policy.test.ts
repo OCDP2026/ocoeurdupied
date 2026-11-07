@@ -20,6 +20,9 @@ describe("Règlement du cabinet", () => {
   it("requires medical evidence within 24 hours of cancellation", () => {
     expect(cancellationTerms(now + 3600000, now).medicalDeadline).toBe(now + 86400000);
   });
+  it("makes cancellation free beyond 24 hours", () => {
+    expect(cancellationTerms(now + DAY_MS + 1, now).feeCents).toBe(0);
+  });
   it("retains the 20 euro deposit on a same-day withdrawal without also charging 25 euros", () => {
     expect(cancellationTerms(now + 3600000, now, 2000)).toMatchObject({
       feeCents: 0,
