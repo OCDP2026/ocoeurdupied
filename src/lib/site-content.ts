@@ -79,6 +79,8 @@ export const techniqueNote = "Si vous ne trouvez pas de disponibilité immédiat
 
 export const homeVisitNote = "À domicile, le paiement s’effectue à la fin du soin, sur place, en espèces ou par application mobile / QR code bancaire. Merci d’indiquer les modalités d’accès ou de stationnement particulières lors de votre prise de rendez-vous et de nous informer au préalable de toute difficulté de stationnement dans votre rue.";
 
-export function pageMeta(title: string, description: string) {
-  return { meta: [{ title }, { name: "description", content: description }, { property: "og:title", content: title }, { property: "og:description", content: description }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] };
+export const SHARE_IMAGE = "https://ocoeurdupied.be/og-image.jpg";
+
+export function pageMeta(title: string, description: string, image?: string) {
+  return { meta: [...(image ? [{ property: "og:image", content: image }, { name: "twitter:image", content: image }] : []), { title }, { name: "description", content: description }, { property: "og:title", content: title }, { property: "og:description", content: description }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] };
 }

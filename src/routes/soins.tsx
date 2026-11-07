@@ -4,7 +4,7 @@ import { Footprints, Heart, Sparkles, Stethoscope, HeartPulse, Home, Clock } fro
 import { ContactBand } from "@/components/site-shell";
 import { careItems, careCoverage, commitment, expertiseItems, pageMeta, sessionSteps, specializationDetails, techniqueNote, techniques } from "@/lib/site-content";
 
-export const Route = createFileRoute("/soins")({ head: () => pageMeta("Les soins — Ô Cœur du Pied", "Pédicure médicale au cabinet et à domicile : déroulé d’une séance, prestations et techniques (ongles incarnés, cors et durillons, pied diabétique, orthonyxie, pansements) à Bruxelles et dans le Brabant flamand."), component: Soins });
+export const Route = createFileRoute("/soins")({ staticData: { sitemap: true }, head: () => pageMeta("Les soins — Ô Cœur du Pied", "Pédicure médicale au cabinet et à domicile : déroulé d’une séance, prestations et techniques (ongles incarnés, cors et durillons, pied diabétique, orthonyxie, pansements) à Bruxelles et dans le Brabant flamand."), component: Soins });
 function Soins() {
   const icons = [Footprints, Heart, Sparkles];
   const expertiseIcons = [Stethoscope, HeartPulse, Sparkles, Home];

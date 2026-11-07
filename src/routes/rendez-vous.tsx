@@ -10,7 +10,7 @@ import { bookingSchema } from "@/lib/booking-schema";
 import { citiesForPostalCode } from "@/lib/postal-codes";
 
 export const Route = createFileRoute("/rendez-vous")({
-  head: () => pageMeta("Prendre rendez-vous en ligne — Ô Cœur du Pied", "Réservez votre soin de pédicure médicale en ligne : choisissez votre praticienne et un créneau libre, au cabinet à Meise ou à domicile."),
+  staticData: { sitemap: true }, head: () => pageMeta("Prendre rendez-vous en ligne — Ô Cœur du Pied", "Réservez votre soin de pédicure médicale en ligne : choisissez votre praticienne et un créneau libre, au cabinet à Meise ou à domicile."),
   component: Booking,
 });
 

@@ -2,11 +2,11 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, ArrowUpRight, CalendarDays, ShieldCheck, HeartHandshake, Footprints, Heart, Sparkles, Check, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ContactBand } from "@/components/site-shell";
-import { careCoverage, careItems, pageMeta, practiceIntro, specializations } from "@/lib/site-content";
+import { careCoverage, careItems, pageMeta, practiceIntro, SHARE_IMAGE, specializations } from "@/lib/site-content";
 import carePhoto from "@/assets/pedicure-care.jpg";
 
 export const Route = createFileRoute("/")({
-  head: () => pageMeta("Ô Cœur du Pied — Pédicure médicale spécialisée", "Ô Cœur du Pied : pédicure médicale spécialisée au cabinet et à domicile à Bruxelles et dans le Brabant flamand. Soins de précision, pieds sensibles et à risques, conseils personnalisés."),
+  staticData: { sitemap: true }, head: () => pageMeta("Ô Cœur du Pied — Pédicure médicale spécialisée", "Ô Cœur du Pied : pédicure médicale spécialisée au cabinet et à domicile à Bruxelles et dans le Brabant flamand. Soins de précision, pieds sensibles et à risques, conseils personnalisés.", SHARE_IMAGE),
   component: Index,
 });
 
