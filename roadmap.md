@@ -1,4 +1,7 @@
 # Site Ô Cœur du Pied
+- [ ] Ajouter l’aide IA sans conservation, la FAQ et les conditions du cabinet.
+- [ ] Ajouter la gestion sécurisée des rendez-vous et les règles d’annulation sous 24 h.
+- [ ] Encaisser l’acompte obligatoire pour les réservations à moins de 24 h — montant et activation des paiements requis.
 - [x] Ajouter la lecture sécurisée des quatre flux iCal, complétée par Google en direct ; règles d’indisponibilité, couleurs et masquage de Sophie testés.
 - [x] Vérifier les limites TimeTree : affichage/import uniquement selon sa documentation ; aucune écriture sur les événements existants ni promesse de synchronisation des photos/messages.
 - [ ] Synchronisation bidirectionnelle avec photos/messages modifiables — bloquée par l’absence de prise en charge dans l’intégration Google/TimeTree officielle.
