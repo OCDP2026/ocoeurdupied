@@ -1,4 +1,5 @@
 # Site Ô Cœur du Pied
+- [ ] Créer le produit acompte 20 € et son paiement ; après paiement vérifié, confirmer le rendez-vous. Aucun abonnement demandé.
 - [ ] Ajouter l’aide IA sans conservation, la FAQ et les conditions du cabinet.
 - [ ] Ajouter la gestion sécurisée des rendez-vous et les règles d’annulation sous 24 h.
 - [ ] Encaisser l’acompte obligatoire pour les réservations à moins de 24 h — montant et activation des paiements requis.
