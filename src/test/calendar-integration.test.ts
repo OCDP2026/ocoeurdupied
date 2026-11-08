@@ -28,7 +28,12 @@ describe("Secure calendar integration", () => {
     vi.stubGlobal("fetch", fetcher);
     const events = await listIcalEvents("2026-11-09T00:00:00Z", "2026-11-10T00:00:00Z");
     expect(events).toHaveLength(4);
-    expect(fetcher.mock.calls.every((call) => call[1].redirect === "error")).toBe(true);
+    expect(fetcher.mock.calls.every((call) => call[1].redirect === "manual")).toBe(true);
+  });
+  it("refuses redirected feeds instead of following them", async () => {
+    setup();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 302, headers: { Location: "https://example.com" } })));
+    await expect(listIcalEvents("2026-11-09T00:00:00Z", "2026-11-10T00:00:00Z")).rejects.toThrow();
   });
   it("fails closed if any calendar cannot be read", async () => {
     setup();
