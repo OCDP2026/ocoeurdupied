@@ -20,6 +20,7 @@ import { Route as GererRendezVousRouteImport } from './routes/gerer-rendez-vous'
 import { Route as PaiementRouteImport } from './routes/paiement'
 import { Route as ReglementRouteImport } from './routes/reglement'
 import { Route as RendezVousRouteImport } from './routes/rendez-vous'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SoinsRouteImport } from './routes/soins'
 import { Route as ApiPublicAssistantRouteImport } from './routes/api.public.assistant'
@@ -82,6 +83,11 @@ const RendezVousRoute = RendezVousRouteImport.update({
   path: '/rendez-vous',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
@@ -128,6 +134,7 @@ export interface FileRoutesByFullPath {
   '/paiement': typeof PaiementRoute
   '/reglement': typeof ReglementRoute
   '/rendez-vous': typeof RendezVousRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/soins': typeof SoinsRoute
   '/api/public/assistant': typeof ApiPublicAssistantRoute
@@ -147,6 +154,7 @@ export interface FileRoutesByTo {
   '/paiement': typeof PaiementRoute
   '/reglement': typeof ReglementRoute
   '/rendez-vous': typeof RendezVousRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/soins': typeof SoinsRoute
   '/api/public/assistant': typeof ApiPublicAssistantRoute
@@ -167,6 +175,7 @@ export interface FileRoutesById {
   '/paiement': typeof PaiementRoute
   '/reglement': typeof ReglementRoute
   '/rendez-vous': typeof RendezVousRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/soins': typeof SoinsRoute
   '/api/public/assistant': typeof ApiPublicAssistantRoute
@@ -188,6 +197,7 @@ export interface FileRouteTypes {
     | '/paiement'
     | '/reglement'
     | '/rendez-vous'
+    | '/reset-password'
     | '/sitemap.xml'
     | '/soins'
     | '/api/public/assistant'
@@ -207,6 +217,7 @@ export interface FileRouteTypes {
     | '/paiement'
     | '/reglement'
     | '/rendez-vous'
+    | '/reset-password'
     | '/sitemap.xml'
     | '/soins'
     | '/api/public/assistant'
@@ -226,6 +237,7 @@ export interface FileRouteTypes {
     | '/paiement'
     | '/reglement'
     | '/rendez-vous'
+    | '/reset-password'
     | '/sitemap.xml'
     | '/soins'
     | '/api/public/assistant'
@@ -246,6 +258,7 @@ export interface RootRouteChildren {
   PaiementRoute: typeof PaiementRoute
   ReglementRoute: typeof ReglementRoute
   RendezVousRoute: typeof RendezVousRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SoinsRoute: typeof SoinsRoute
   ApiPublicAssistantRoute: typeof ApiPublicAssistantRoute
@@ -333,6 +346,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RendezVousRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sitemap.xml': {
       id: '/sitemap.xml'
       path: '/sitemap.xml'
@@ -390,6 +410,7 @@ const rootRouteChildren: RootRouteChildren = {
   PaiementRoute: PaiementRoute,
   ReglementRoute: ReglementRoute,
   RendezVousRoute: RendezVousRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SoinsRoute: SoinsRoute,
   ApiPublicAssistantRoute: ApiPublicAssistantRoute,

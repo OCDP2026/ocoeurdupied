@@ -66,6 +66,7 @@ function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [info, setInfo] = useState("");
   return (
     <form
       className="mx-auto grid max-w-sm gap-4"
@@ -87,8 +88,39 @@ function Login() {
         <Input id="admin-password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
+      {info && <p className="text-sm">{info}</p>}
       <Button variant="medical" type="submit" disabled={busy}>
         Se connecter
+      </Button>
+      <Button
+        type="button"
+        variant="medicalOutline"
+        disabled={busy || !email || password.length < 8}
+        onClick={async () => {
+          setError("");
+          const { error } = await supabase.auth.signUp({
+            email,
+            password,
+            options: { emailRedirectTo: `${window.location.origin}/admin` },
+          });
+          if (error) setError("La création de l’accès a échoué (mot de passe de 8 caractères minimum).");
+          else setInfo("Un e-mail de confirmation vous a été envoyé. Cliquez sur le lien puis revenez ici.");
+        }}
+      >
+        Créer mon accès (première fois)
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        disabled={busy || !email}
+        onClick={async () => {
+          await supabase.auth.resetPasswordForEmail(email, {
+            redirectTo: `${window.location.origin}/reset-password`,
+          });
+          setInfo("Si ce compte existe, un e-mail pour choisir un nouveau mot de passe a été envoyé.");
+        }}
+      >
+        Mot de passe oublié
       </Button>
     </form>
   );

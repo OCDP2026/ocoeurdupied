@@ -358,5 +358,23 @@
   "name": "Hoeilaart",
   "lat": 50.761,
   "lng": 4.4508
+ },
+ {
+  "code": "1500",
+  "name": "Halle",
+  "lat": 50.7339,
+  "lng": 4.2345
+ },
+ {
+  "code": "1501",
+  "name": "Buizingen",
+  "lat": 50.7497,
+  "lng": 4.2569
+ },
+ {
+  "code": "1502",
+  "name": "Lembeek",
+  "lat": 50.7125,
+  "lng": 4.2186
  }
 ]
