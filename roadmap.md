@@ -1,7 +1,8 @@
 # Site Ô Cœur du Pied
 ## Espace équipe et outils
 - [x] Ajouter un accès visible « Admin · Équipe » dans le menu et en bas du site.
-- [ ] Créer l’espace Outils réservé à l’équipe : agenda Google, anamnèse, photos et itinéraires Google Maps/Waze. En attente de précision sur la fiche d’anamnèse et les accès des praticiennes avant de créer des dossiers médicaux.
+- [ ] Créer l’espace Outils réservé à toute l’équipe : agenda Google, commentaires, anamnèse progressive, photos par visite conservées dans Drive, lien dossier depuis l’événement et itinéraires Google Maps/Waze. Nécessite une connexion Drive et des accès personnels sécurisés pour les collègues ; ne pas utiliser de mot de passe collectif pour les dossiers médicaux.
+- [ ] Reprendre le projet d’anamnèse fourni : inaccessible depuis cet espace de travail au contrôle ; demander un partage accessible ou des captures du formulaire, sans données patient.
 ## Demandes du 8 novembre — logo et spécialisations
 - [x] Ajouter le logo au guide PDF existant ; page unique inspectée, conseils conservés et téléchargement vérifié.
 - [x] Ajouter une petite illustration à chaque spécialisation ; dix images vérifiées à 1280, 711 et 390 px, illustrations appréciées conservées.
