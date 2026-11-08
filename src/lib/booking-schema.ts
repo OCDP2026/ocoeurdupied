@@ -1,3 +1,4 @@
+import { isPhoneOnlyPostalCode } from "./postal-zones";
 import { z } from "zod";
 import {
   consultationReasons,
@@ -47,5 +48,9 @@ export const bookingSchema = z
   .refine((d) => d.referral !== "Autre" || (d.referralOther?.length ?? 0) > 1, {
     message: "Précisez",
     path: ["referralOther"],
+  })
+  .refine((d) => !isPhoneOnlyPostalCode(d.postalCode), {
+    message: "Pour ce code postal, merci d'appeler le 0476 79 43 09",
+    path: ["postalCode"],
   })
   .refine((d) => d.birthDate < new Date().toISOString().slice(0, 10), { path: ["birthDate"] });
