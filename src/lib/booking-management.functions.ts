@@ -136,7 +136,12 @@ export const changeManagedBooking = createServerFn({ method: "POST" })
                   : null,
                 operation_id: null,
               }
-            : { status: "confirmed", operation_id: null },
+            : {
+                status: "confirmed",
+                operation_id: null,
+                rescheduled_at: new Date().toISOString(),
+                reschedule_count: ((b as { reschedule_count?: number }).reschedule_count ?? 0) + 1,
+              },
         )
         .eq("id", b.id)
         .eq("operation_id", operation);

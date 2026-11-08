@@ -22,6 +22,13 @@
       "when": 1794082981932,
       "tag": "0002_booking_management_and_deposits",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794139442979,
+      "tag": "0003_booking_rescheduled_at",
+      "breakpoints": true
     }
   ]
 }

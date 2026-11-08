@@ -64,6 +64,8 @@ export type Database = {
           practitioner: string
           referral: string
           referral_other: string | null
+          reschedule_count: number
+          rescheduled_at: string | null
           starts_at: string
           status: string
           terms_accepted_at: string | null
@@ -93,6 +95,8 @@ export type Database = {
           practitioner: string
           referral: string
           referral_other?: string | null
+          reschedule_count?: number
+          rescheduled_at?: string | null
           starts_at: string
           status?: string
           terms_accepted_at?: string | null
@@ -122,6 +126,8 @@ export type Database = {
           practitioner?: string
           referral?: string
           referral_other?: string | null
+          reschedule_count?: number
+          rescheduled_at?: string | null
           starts_at?: string
           status?: string
           terms_accepted_at?: string | null
