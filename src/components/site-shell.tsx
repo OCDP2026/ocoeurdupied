@@ -43,6 +43,9 @@ export function SiteHeader() {
       <Link to="/discuter-avec-ia" className="nav-link" onClick={() => setOpen(false)}>
         Discuter avec l’IA
       </Link>
+      <Link to="/admin" className="nav-link" onClick={() => setOpen(false)}>
+        Admin · Équipe
+      </Link>
     </>
   );
   return (
@@ -118,6 +121,7 @@ export function SiteFooter() {
           <Link to="/discuter-avec-ia">Discuter avec l’IA</Link>
           <Link to="/gerer-rendez-vous">Gérer mon rendez-vous</Link>
           <Link to="/reglement">Règlement du cabinet & CGV</Link>
+          <Link to="/admin">Admin · Espace équipe</Link>
           <a
             href="https://share.google/wqZiQa7VoYQXDxTXB"
             target="_blank"
