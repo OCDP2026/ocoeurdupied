@@ -6,6 +6,7 @@ const localDate = (ms: number) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: BOOKING_TZ }).format(new Date(ms));
 
 export const Route = createFileRoute("/api/public/jobs/booking-reminders")({
+  staticData: { sitemap: false },
   server: {
     handlers: {
       POST: async ({ request }) => {
