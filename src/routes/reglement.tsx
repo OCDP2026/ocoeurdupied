@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { Fragment } from "react";
 import { policyArticles } from "@/lib/cabinet-policy";
 import { pageMeta } from "@/lib/site-content";
 export const Route = createFileRoute("/reglement")({
@@ -29,7 +30,23 @@ function Regulations() {
         {policyArticles.map((a) => (
           <article className="policy-article" key={a.title}>
             <h2>{a.title}</h2>
-            <p>{a.text}</p>
+            <p>
+              {a.parts.map((part, i) =>
+                typeof part === "string" ? (
+                  <Fragment key={i}>{part}</Fragment>
+                ) : (
+                  <a
+                    key={i}
+                    href={part.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline underline-offset-4"
+                  >
+                    {part.label}
+                  </a>
+                ),
+              )}
+            </p>
           </article>
         ))}
       </section>

@@ -1,4 +1,20 @@
 # Site Ô Cœur du Pied
+## Corrections du 8 novembre (propriétaire)
+- [x] FAQ « frais d’annulation » : « aucun prélèvement automatique » clarifié (montant dû, réglé par virement ou à la prochaine visite).
+- [x] IA « message illisible » : validation assouplie (morceaux de réponse variés acceptés) + journal d’erreur ; deux questions de suite testées avec succès.
+- [x] Créneaux RDV : horaires vérifiés dans l’aperçu (09:00, 09:45…) ; l’erreur venait de l’ancienne version publiée — publication requise.
+- [x] Règlement art. 1 à 5 réécrits : prénoms retirés, prélèvements expliqués, acompte expliqué, « exclusivement » retiré, justificatif valide défini, preuve écrite (e-mail/SMS aux coordonnées du cabinet), liens SPF Économie et médiation consommateur.
+- [x] Frais de parking à charge du patient : prestation domicile et note Contact.
+- [x] Lien dermatologues (Doctoranytime Bruxelles) dans les affections cutanées.
+- [x] Guide « Prendre soin de ses pieds » créé (/guide-pieds-a-risques.pdf, contenu rédigé par l’IA — le PDF Drive fourni n’était pas accessible publiquement ; à faire relire).
+- [x] Bilan podologique : lien So Mobility Ortho + tél. 02/770.61.23 ou 0476 79 43 09.
+- [x] Pied du sportif : « phlyctènes (ampoules de friction) » et « votre pratique sportive ».
+- [x] Images aquarelle ajoutées aux 4 premières prestations (cabinet, domicile, ongle incarné, pied à risques).
+- [x] Spécialisations : nouvelle section « Patient oncologique » ajoutée.
+- [x] Contact : lien bedrijvenwijzer.be supprimé ; urgence avec lien « contactez un médecin ».
+- [ ] Publier le site (demande du 7 novembre, publication annulée deux fois).
+- [ ] E-mail de test depuis notify.ocoeurdupied.be — impossible tant que la vérification DNS n’est pas terminée.
+
 - [x] Textes du site et formulaire de paiement en français ; le marquage test et les contrôles anti-robot du prestataire peuvent rester en anglais.
 - [x] Produit acompte 20 € et formulaire français revérifiés ; aucun abonnement, aucun paiement test ne confirme de rendez-vous réel.
 - [ ] Vérifier un paiement de bout en bout — contrôle anti-robot du prestataire dans le navigateur automatisé ; essai manuel requis.

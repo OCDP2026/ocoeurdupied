@@ -21,26 +21,44 @@ export function cancellationTerms(start: number, now: number, depositPaid = 0) {
     medicalDeadline: late ? now + DAY_MS : null,
   };
 }
-export const policyArticles = [
+export type PolicyPart = string | { href: string; label: string };
+export const policyArticles: { title: string; parts: PolicyPart[] }[] = [
   {
     title: "Article 1 — Réservation et modification",
-    text: "Le cabinet Ô Cœur du Pied vous reçoit à Meise, avec Peggy ou Lucie, et propose également des soins à domicile. Toute modification ou annulation doit se faire le plus tôt possible. Une modification de date ou d’heure en ligne est possible au moins 24 heures avant le rendez-vous, sous réserve de disponibilités. À moins de 24 heures, contactez le cabinet au 0476 79 43 09.",
+    parts: [
+      "Le cabinet Ô Cœur du Pied vous reçoit à Meise et propose également des soins à domicile. Toute modification ou annulation doit se faire le plus tôt possible. Une modification de date ou d’heure en ligne est possible au moins 24 heures avant le rendez-vous, sous réserve de disponibilités. À moins de 24 heures, contactez le cabinet au 0476 79 43 09.",
+    ],
   },
   {
     title: "Article 2 — Annulation tardive",
-    text: "En cas d’annulation à moins de 24 heures du rendez-vous, des frais forfaitaires de 25 € sont appliqués, sous réserve de l’exception médicale prévue à l’article 4. Une annulation effectuée au moins 24 heures à l’avance ne donne pas lieu à ces frais. Le cabinet communique les modalités de règlement ; aucune somme n’est prélevée automatiquement sur une carte bancaire.",
+    parts: [
+      "En cas d’annulation à moins de 24 heures du rendez-vous, des frais forfaitaires de 25 € sont appliqués, sous réserve de l’exception médicale prévue à l’article 4. Une annulation effectuée au moins 24 heures à l’avance ne donne pas lieu à ces frais. Concrètement : aucune carte bancaire n’est enregistrée lors d’une réservation classique, donc aucune somme n’est prélevée automatiquement. Les 25 € restent dus et se règlent par virement ou lors de votre prochaine visite ; le cabinet vous communique les modalités. Pour une réservation de dernière minute avec acompte (article 3), le règlement est déjà effectué : l’acompte de 20 € reste acquis en cas de désistement le jour même, sans cumul avec les 25 €.",
+    ],
   },
   {
     title: "Article 3 — Réservation de dernière minute et acompte",
-    text: "Pour toute réservation effectuée à moins de 24 heures du rendez-vous, un acompte de 20 € est obligatoire en ligne avant la validation du créneau. Cet acompte est distinct des frais forfaitaires d’annulation tardive de 25 €. En cas de désistement le jour même, l’acompte de 20 € reste acquis au cabinet, sans cumul avec les 25 €, sous réserve de l’exception médicale prévue à l’article 4.",
+    parts: [
+      "Pour toute réservation effectuée à moins de 24 heures du rendez-vous, un acompte de 20 € est obligatoire. Concrètement : après avoir choisi votre créneau et complété vos coordonnées, vous êtes dirigé vers un formulaire de paiement en ligne sécurisé pour régler les 20 € ; le rendez-vous n’est confirmé qu’après ce paiement. Cet acompte est distinct des frais forfaitaires d’annulation tardive de 25 €. En cas de désistement le jour même, l’acompte de 20 € reste acquis au cabinet, sans cumul avec les 25 €, sous réserve de l’exception médicale prévue à l’article 4. Les paiements en ligne sont actuellement en mode test : aucun montant réel n’est encore encaissé.",
+    ],
   },
   {
     title: "Article 4 — Cas de force majeure et justificatif médical",
-    text: "Des exceptions pour annulation tardive pourront être accordées exclusivement sur présentation d’un justificatif médical valide. Ce justificatif doit impérativement être transmis par e-mail à l’adresse info.ocdp@gmail.com dans un délai de 24 heures à compter de l’annulation du rendez-vous. Passé ce délai de 24h00, aucun justificatif ne sera pris en compte et la somme forfaitaire de 25 € (ou la perte de l’acompte de 20 €) restera exigible. L’examen du justificatif et l’exonération éventuelle relèvent du cabinet, pas de l’assistant IA. N’envoyez pas de document médical dans la discussion avec l’IA.",
+    parts: [
+      "Des exceptions pour annulation tardive pourront être accordées sur présentation d’un justificatif médical valide, c’est-à-dire un document établi par un médecin (certificat, attestation ou ordonnance) mentionnant votre nom, la date et l’impossibilité de vous présenter. Ce justificatif doit impérativement être transmis par écrit — par e-mail à info.ocdp@gmail.com ou par SMS au 0476 79 43 09 — dans un délai de 24 heures. Le délai court à partir de l’envoi de votre message d’annulation écrit (e-mail ou SMS), qui en atteste la date et l’heure. Un appel téléphonique ne suffit pas comme preuve : seuls les messages écrits adressés au 0476 79 43 09 ou à info.ocdp@gmail.com sont pris en compte. Passé ce délai de 24 heures, aucun justificatif ne sera pris en compte et la somme forfaitaire de 25 € (ou la perte de l’acompte de 20 €) restera exigible. L’examen du justificatif et l’exonération éventuelle relèvent du cabinet, pas de l’assistant IA. N’envoyez pas de document médical dans la discussion avec l’IA.",
+    ],
   },
   {
     title: "Article 5 — Contact et règlement des situations particulières",
-    text: "Pour toute question sur une réservation, un acompte ou une annulation, contactez Ô Cœur du Pied au 0476 79 43 09 ou à info.ocdp@gmail.com. Ces conditions s’appliquent sous réserve des dispositions légales impératives et des droits des consommateurs. Elles ne limitent pas les recours prévus par la loi.",
+    parts: [
+      "Pour toute question sur une réservation, un acompte ou une annulation, contactez Ô Cœur du Pied au 0476 79 43 09 ou à info.ocdp@gmail.com. Ces conditions s’appliquent sous réserve des ",
+      {
+        href: "https://economie.fgov.be/fr/themes/protection-des-consommateurs",
+        label: "dispositions légales impératives et des droits des consommateurs",
+      },
+      " (Service public fédéral Économie). Elles ne limitent pas les recours prévus par la loi ; en cas de litige, vous pouvez notamment saisir le ",
+      { href: "https://mediationconsommateur.be/fr", label: "Service de médiation pour le consommateur" },
+      ".",
+    ],
   },
 ];
 export const faqItems = [
@@ -77,7 +95,7 @@ export const faqItems = [
   {
     question: "Quels sont les frais d’annulation ?",
     answer:
-      "À moins de 24 heures, les frais forfaitaires sont de 25 €. Pour un rendez-vous de dernière minute pris avec un acompte de 20 €, cet acompte reste acquis en cas de désistement le jour même, sans cumul avec les 25 €. Aucun prélèvement automatique n’est effectué.",
+      "À moins de 24 heures, les frais forfaitaires sont de 25 €. Pour un rendez-vous de dernière minute pris avec un acompte de 20 €, cet acompte reste acquis en cas de désistement le jour même, sans cumul avec les 25 €. « Aucun prélèvement automatique » signifie simplement que rien n’est débité de votre carte sans action de votre part : le montant reste dû et se règle par virement ou lors de votre prochaine visite, selon les modalités communiquées par le cabinet.",
   },
   {
     question: "Quand faut-il payer un acompte ?",

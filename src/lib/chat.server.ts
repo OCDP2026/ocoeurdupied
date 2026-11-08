@@ -36,7 +36,7 @@ export async function handleChat(request: Request) {
                 parts: z
                   .array(
                     z
-                      .object({ type: z.enum(["text", "reasoning"]), text: z.string().max(12000) })
+                      .object({ type: z.string().max(50), text: z.string().max(12000) })
                       .passthrough(),
                   )
                   .max(50),
@@ -82,6 +82,7 @@ export async function handleChat(request: Request) {
     return call.response();
   } catch (error) {
     if (request.signal.aborted) return new Response(null, { status: 499 });
+    if (error instanceof z.ZodError) console.error("Assistant: message illisible", error.issues);
     return new Response(
       error instanceof z.ZodError
         ? "Votre message n’a pas pu être lu."

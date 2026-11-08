@@ -242,6 +242,7 @@
 .step-card p { font-size: 12.5px; line-height: 1.85; color: var(--muted-foreground); }
 .tech-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(430px, 1fr)); gap: 22px; margin-top: 34px; }
 .tech-card { border: 1px solid var(--border); border-radius: 6px; padding: 26px; background: var(--background); }
+.tech-image { width: calc(100% + 52px); max-width: none; margin: -26px -26px 18px; aspect-ratio: 8 / 5; object-fit: cover; border-radius: 6px 6px 0 0; display: block; }
 .tech-duration { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--border); background: var(--muted); border-radius: 999px; padding: 5px 12px; font-size: 11px; font-weight: 600; color: var(--primary); }
 .tech-card h3 { font-size: 17px; font-weight: 550; margin-top: 14px; }
 .tech-card p { font-size: 12.5px; line-height: 1.9; color: var(--muted-foreground); margin-top: 10px; }
