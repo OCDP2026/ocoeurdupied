@@ -32,6 +32,7 @@
 - [x] Gestion sécurisée : réservation fictive créée, date modifiée puis annulation confirmée ; règles 20 €/25 €/24 h testées.
 - [ ] Encaissement réel et confirmation après acompte — uniquement le mode test a été autorisé ; derniers créneaux orientés vers le cabinet.
 - [ ] Envoyer le lien privé de gestion par e-mail — aucun domaine d’envoi configuré au contrôle du 7 novembre ; configuration demandée à la propriétaire avant intégration.
+- [x] Réparer les horaires sur ocoeurdupied.be (lecture des agendas refusée par le serveur en ligne) ; réservation, lien privé, modification, annulation et paiement test de 20 € vérifiés en ligne le 8 novembre.
 - [x] Délai d’annulation confirmé : strictement moins de 24 h = 25 € ; dès 24 h = gratuit.
 - [ ] Faire valider le règlement juridiquement — relecture par un professionnel nécessaire.
 - [ ] Activer les e-mails automatiques patients — configuration du domaine d’envoi par la propriétaire nécessaire avant intégration.
