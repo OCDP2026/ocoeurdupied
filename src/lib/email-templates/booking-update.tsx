@@ -44,7 +44,7 @@ const Email = ({ firstName, kind, summary, details }: Props) => {
 export const template = {
   component: Email,
   subject: (d: Record<string, any>) =>
-    d.kind === 'annulation'
+    d['kind'] === 'annulation'
       ? 'Annulation de votre rendez-vous — Ô Cœur du Pied'
       : 'Modification de votre rendez-vous — Ô Cœur du Pied',
   displayName: 'Modification ou annulation de rendez-vous',
