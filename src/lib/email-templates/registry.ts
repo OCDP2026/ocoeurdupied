@@ -18,7 +18,9 @@ export interface TemplateEntry {
  *   // then add to TEMPLATES: 'welcome': welcomeTemplate
  */
 import { template as bookingConfirmation } from './booking-confirmation'
+import { template as bookingReminder } from './booking-reminder'
 
 export const TEMPLATES: Record<string, TemplateEntry> = {
   'booking-confirmation': bookingConfirmation,
+  'booking-reminder': bookingReminder,
 }
