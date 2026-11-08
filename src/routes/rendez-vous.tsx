@@ -174,6 +174,11 @@ function Booking() {
               Votre rendez-vous : <strong>{done}</strong>. En cas d’empêchement, prévenez-nous au
               0476 79 43 09.
             </p>
+            <p className="section-description">
+              Pensez à consulter votre boîte mail (et vos courriers indésirables) : vous y
+              recevrez la confirmation de votre rendez-vous et le lien pour le modifier ou
+              l’annuler.
+            </p>
             {managementToken && (
               <div className="help-actions">
                 <Button variant="medical" asChild>
@@ -182,8 +187,7 @@ function Booking() {
                   </Link>
                 </Button>
                 <p className="booking-hint">
-                  Conservez ce lien privé : il donne accès à votre rendez-vous. Il n’est pas encore
-                  envoyé par e-mail.
+                  Conservez ce lien privé : il donne accès à votre rendez-vous.
                 </p>
                 <Button
                   variant="medicalOutline"
