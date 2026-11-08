@@ -10,6 +10,7 @@ import { getTeamData } from "@/lib/booking.functions";
 import { adminCategories, postalCodeOf, type AdminFilter } from "@/lib/admin-bookings";
 
 export const Route = createFileRoute("/admin")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Espace administration — Ô Cœur du Pied" },
