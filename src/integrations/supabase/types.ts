@@ -158,6 +158,63 @@ export type Database = {
         }
         Relationships: []
       }
+      team_members: {
+        Row: {
+          active: boolean
+          created_at: string
+          display_name: string
+          email: string
+          id: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          display_name: string
+          email: string
+          id?: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          display_name?: string
+          email?: string
+          id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      team_notes: {
+        Row: {
+          author_id: string
+          author_name: string
+          body: string
+          booking_id: string | null
+          created_at: string
+          id: string
+          note_date: string
+        }
+        Insert: {
+          author_id?: string
+          author_name: string
+          body: string
+          booking_id?: string | null
+          created_at?: string
+          id?: string
+          note_date?: string
+        }
+        Update: {
+          author_id?: string
+          author_name?: string
+          body?: string
+          booking_id?: string | null
+          created_at?: string
+          id?: string
+          note_date?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           id: string
@@ -188,6 +245,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_team_member: { Args: { _user_id: string }; Returns: boolean }
     }
     Enums: {
       app_role: "admin"

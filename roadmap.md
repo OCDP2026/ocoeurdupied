@@ -4,6 +4,8 @@
 - [ ] Créer l’espace Outils réservé à toute l’équipe : agenda Google, commentaires, anamnèse progressive, photos par visite conservées dans Drive, lien dossier depuis l’événement et itinéraires Google Maps/Waze. Nécessite une connexion Drive et des accès personnels sécurisés pour les collègues ; ne pas utiliser de mot de passe collectif pour les dossiers médicaux.
 - [ ] Gestion des accès par Sophie (ses 2 adresses) : ajouter une future pédicure, couper l’accès de n’importe qui à tout moment.
 - [ ] « Tchat du jour » : commentaires datés et signés par praticienne, suivi à distance par Sophie.
+- [x] Bouton « Dossiers patients » (Drive) en 1 clic dans l’espace Outils.
+- [ ] Renommer les dossiers patients « NOM Prénom - JJ/MM/AAAA » — liste proposée, en attente de validation de Sophie avant toute modification.
 - [ ] Reprendre le projet d’anamnèse fourni : inaccessible depuis cet espace de travail au contrôle ; demander un partage accessible ou des captures du formulaire, sans données patient.
 ## Demandes du 8 novembre — logo et spécialisations
 - [x] Ajouter le logo au guide PDF existant ; page unique inspectée, conseils conservés et téléchargement vérifié.

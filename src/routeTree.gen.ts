@@ -17,6 +17,7 @@ import { Route as DiscuterAvecIaRouteImport } from './routes/discuter-avec-ia'
 import { Route as EquipeRouteImport } from './routes/equipe'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as GererRendezVousRouteImport } from './routes/gerer-rendez-vous'
+import { Route as OutilsRouteImport } from './routes/outils'
 import { Route as PaiementRouteImport } from './routes/paiement'
 import { Route as ReglementRouteImport } from './routes/reglement'
 import { Route as RendezVousRouteImport } from './routes/rendez-vous'
@@ -66,6 +67,11 @@ const FaqRoute = FaqRouteImport.update({
 const GererRendezVousRoute = GererRendezVousRouteImport.update({
   id: '/gerer-rendez-vous',
   path: '/gerer-rendez-vous',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OutilsRoute = OutilsRouteImport.update({
+  id: '/outils',
+  path: '/outils',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PaiementRoute = PaiementRouteImport.update({
@@ -131,6 +137,7 @@ export interface FileRoutesByFullPath {
   '/equipe': typeof EquipeRoute
   '/faq': typeof FaqRoute
   '/gerer-rendez-vous': typeof GererRendezVousRoute
+  '/outils': typeof OutilsRoute
   '/paiement': typeof PaiementRoute
   '/reglement': typeof ReglementRoute
   '/rendez-vous': typeof RendezVousRoute
@@ -151,6 +158,7 @@ export interface FileRoutesByTo {
   '/equipe': typeof EquipeRoute
   '/faq': typeof FaqRoute
   '/gerer-rendez-vous': typeof GererRendezVousRoute
+  '/outils': typeof OutilsRoute
   '/paiement': typeof PaiementRoute
   '/reglement': typeof ReglementRoute
   '/rendez-vous': typeof RendezVousRoute
@@ -172,6 +180,7 @@ export interface FileRoutesById {
   '/equipe': typeof EquipeRoute
   '/faq': typeof FaqRoute
   '/gerer-rendez-vous': typeof GererRendezVousRoute
+  '/outils': typeof OutilsRoute
   '/paiement': typeof PaiementRoute
   '/reglement': typeof ReglementRoute
   '/rendez-vous': typeof RendezVousRoute
@@ -194,6 +203,7 @@ export interface FileRouteTypes {
     | '/equipe'
     | '/faq'
     | '/gerer-rendez-vous'
+    | '/outils'
     | '/paiement'
     | '/reglement'
     | '/rendez-vous'
@@ -214,6 +224,7 @@ export interface FileRouteTypes {
     | '/equipe'
     | '/faq'
     | '/gerer-rendez-vous'
+    | '/outils'
     | '/paiement'
     | '/reglement'
     | '/rendez-vous'
@@ -234,6 +245,7 @@ export interface FileRouteTypes {
     | '/equipe'
     | '/faq'
     | '/gerer-rendez-vous'
+    | '/outils'
     | '/paiement'
     | '/reglement'
     | '/rendez-vous'
@@ -255,6 +267,7 @@ export interface RootRouteChildren {
   EquipeRoute: typeof EquipeRoute
   FaqRoute: typeof FaqRoute
   GererRendezVousRoute: typeof GererRendezVousRoute
+  OutilsRoute: typeof OutilsRoute
   PaiementRoute: typeof PaiementRoute
   ReglementRoute: typeof ReglementRoute
   RendezVousRoute: typeof RendezVousRoute
@@ -323,6 +336,13 @@ declare module '@tanstack/react-router' {
       path: '/gerer-rendez-vous'
       fullPath: '/gerer-rendez-vous'
       preLoaderRoute: typeof GererRendezVousRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/outils': {
+      id: '/outils'
+      path: '/outils'
+      fullPath: '/outils'
+      preLoaderRoute: typeof OutilsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/paiement': {
@@ -407,6 +427,7 @@ const rootRouteChildren: RootRouteChildren = {
   EquipeRoute: EquipeRoute,
   FaqRoute: FaqRoute,
   GererRendezVousRoute: GererRendezVousRoute,
+  OutilsRoute: OutilsRoute,
   PaiementRoute: PaiementRoute,
   ReglementRoute: ReglementRoute,
   RendezVousRoute: RendezVousRoute,
