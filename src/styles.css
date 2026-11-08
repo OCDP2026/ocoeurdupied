@@ -351,3 +351,29 @@
 
 .assistant-mobile-note { display:none; }
 @media(max-width:760px) { .assistant-mobile-note { display:block; } .assistant-transcript { height:340px; min-height:280px; } }
+
+.coverage-map {
+  height: 420px;
+  border-radius: 1rem;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  margin-top: 1.5rem;
+  background: var(--muted);
+  z-index: 0;
+}
+.coverage-lists {
+  display: grid;
+  gap: 2rem;
+  margin-top: 2rem;
+}
+@media (min-width: 768px) {
+  .coverage-lists { grid-template-columns: 1fr 1fr; }
+}
+.coverage-lists ul {
+  columns: 2;
+  font-size: 0.9rem;
+  line-height: 1.8;
+  list-style: none;
+  padding: 0;
+}
+.coverage-lists h3 { font-weight: 700; margin-bottom: 0.5rem; }

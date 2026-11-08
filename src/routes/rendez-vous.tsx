@@ -19,6 +19,7 @@ import {
 import { bookingSchema } from "@/lib/booking-schema";
 import { requiresDeposit } from "@/lib/cabinet-policy";
 import { citiesForPostalCode } from "@/lib/postal-codes";
+import { CoverageMap } from "@/components/coverage-map";
 import { isOnlinePostalCode, isPhoneOnlyPostalCode } from "@/lib/postal-zones";
 
 export const Route = createFileRoute("/rendez-vous")({
@@ -537,6 +538,7 @@ function Booking() {
           )}
         </fieldset>
       </form>
+      <CoverageMap />
     </main>
   );
 }

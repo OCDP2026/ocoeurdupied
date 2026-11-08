@@ -1,0 +1,362 @@
+[
+ {
+  "code": "1020",
+  "name": "Laeken",
+  "lat": 50.8881,
+  "lng": 4.3508
+ },
+ {
+  "code": "1030",
+  "name": "Schaerbeek",
+  "lat": 50.8618,
+  "lng": 4.3861
+ },
+ {
+  "code": "1040",
+  "name": "Etterbeek",
+  "lat": 50.8343,
+  "lng": 4.3921
+ },
+ {
+  "code": "1050",
+  "name": "Ixelles",
+  "lat": 50.8215,
+  "lng": 4.3771
+ },
+ {
+  "code": "1060",
+  "name": "Saint-Gilles",
+  "lat": 50.8295,
+  "lng": 4.3447
+ },
+ {
+  "code": "1070",
+  "name": "Anderlecht",
+  "lat": 50.829,
+  "lng": 4.2929
+ },
+ {
+  "code": "1080",
+  "name": "Molenbeek-Saint-Jean",
+  "lat": 50.8552,
+  "lng": 4.3185
+ },
+ {
+  "code": "1081",
+  "name": "Koekelberg",
+  "lat": 50.863,
+  "lng": 4.3241
+ },
+ {
+  "code": "1082",
+  "name": "Berchem-Sainte-Agathe",
+  "lat": 50.8647,
+  "lng": 4.2939
+ },
+ {
+  "code": "1083",
+  "name": "Ganshoren",
+  "lat": 50.8744,
+  "lng": 4.3095
+ },
+ {
+  "code": "1090",
+  "name": "Jette",
+  "lat": 50.8817,
+  "lng": 4.3214
+ },
+ {
+  "code": "1120",
+  "name": "Neder-Over-Heembeek",
+  "lat": 50.8994,
+  "lng": 4.3911
+ },
+ {
+  "code": "1130",
+  "name": "Haren",
+  "lat": 50.8906,
+  "lng": 4.4164
+ },
+ {
+  "code": "1140",
+  "name": "Evere",
+  "lat": 50.87,
+  "lng": 4.4082
+ },
+ {
+  "code": "1150",
+  "name": "Woluwe-Saint-Pierre",
+  "lat": 50.8311,
+  "lng": 4.4431
+ },
+ {
+  "code": "1160",
+  "name": "Auderghem",
+  "lat": 50.8102,
+  "lng": 4.438
+ },
+ {
+  "code": "1170",
+  "name": "Watermael-Boitsfort",
+  "lat": 50.7929,
+  "lng": 4.4235
+ },
+ {
+  "code": "1180",
+  "name": "Uccle",
+  "lat": 50.7899,
+  "lng": 4.3614
+ },
+ {
+  "code": "1190",
+  "name": "Forest",
+  "lat": 50.8141,
+  "lng": 4.3242
+ },
+ {
+  "code": "1200",
+  "name": "Woluwe-Saint-Lambert",
+  "lat": 50.8479,
+  "lng": 4.4316
+ },
+ {
+  "code": "1600",
+  "name": "Sint-Pieters-Leeuw",
+  "lat": 50.7809,
+  "lng": 4.2433
+ },
+ {
+  "code": "1601",
+  "name": "Ruisbroek",
+  "lat": 50.7848,
+  "lng": 4.2969
+ },
+ {
+  "code": "1602",
+  "name": "Vlezenbeek",
+  "lat": 50.8058,
+  "lng": 4.2308
+ },
+ {
+  "code": "1620",
+  "name": "Drogenbos",
+  "lat": 50.7935,
+  "lng": 4.309
+ },
+ {
+  "code": "1630",
+  "name": "Linkebeek",
+  "lat": 50.768,
+  "lng": 4.3454
+ },
+ {
+  "code": "1640",
+  "name": "Rhode-Saint-Genèse",
+  "lat": 50.7445,
+  "lng": 4.3737
+ },
+ {
+  "code": "1650",
+  "name": "Beersel",
+  "lat": 50.7662,
+  "lng": 4.3123
+ },
+ {
+  "code": "1651",
+  "name": "Lot",
+  "lat": 50.7662,
+  "lng": 4.2794
+ },
+ {
+  "code": "1652",
+  "name": "Alsemberg",
+  "lat": 50.7476,
+  "lng": 4.3282
+ },
+ {
+  "code": "1653",
+  "name": "Dworp",
+  "lat": 50.7338,
+  "lng": 4.2985
+ },
+ {
+  "code": "1654",
+  "name": "Huizingen",
+  "lat": 50.7488,
+  "lng": 4.2738
+ },
+ {
+  "code": "1700",
+  "name": "Dilbeek",
+  "lat": 50.8589,
+  "lng": 4.2394
+ },
+ {
+  "code": "1701",
+  "name": "Itterbeek",
+  "lat": 50.8318,
+  "lng": 4.2326
+ },
+ {
+  "code": "1702",
+  "name": "Grand-Bigard",
+  "lat": 50.8724,
+  "lng": 4.2627
+ },
+ {
+  "code": "1703",
+  "name": "Schepdaal",
+  "lat": 50.8395,
+  "lng": 4.1999
+ },
+ {
+  "code": "1730",
+  "name": "Asse",
+  "lat": 50.911,
+  "lng": 4.2003
+ },
+ {
+  "code": "1731",
+  "name": "Zellik",
+  "lat": 50.8928,
+  "lng": 4.2739
+ },
+ {
+  "code": "1780",
+  "name": "Wemmel",
+  "lat": 50.9096,
+  "lng": 4.3093
+ },
+ {
+  "code": "1785",
+  "name": "Merchtem",
+  "lat": 50.9512,
+  "lng": 4.2471
+ },
+ {
+  "code": "1800",
+  "name": "Vilvorde / Peutie",
+  "lat": 50.93,
+  "lng": 4.4339
+ },
+ {
+  "code": "1820",
+  "name": "Steenokkerzeel",
+  "lat": 50.9211,
+  "lng": 4.4996
+ },
+ {
+  "code": "1830",
+  "name": "Machelen",
+  "lat": 50.9127,
+  "lng": 4.4406
+ },
+ {
+  "code": "1831",
+  "name": "Diegem",
+  "lat": 50.8932,
+  "lng": 4.4461
+ },
+ {
+  "code": "1850",
+  "name": "Grimbergen",
+  "lat": 50.9406,
+  "lng": 4.3848
+ },
+ {
+  "code": "1851",
+  "name": "Humbeek",
+  "lat": 50.9715,
+  "lng": 4.3788
+ },
+ {
+  "code": "1852",
+  "name": "Beigem",
+  "lat": 50.9548,
+  "lng": 4.3632
+ },
+ {
+  "code": "1853",
+  "name": "Strombeek-Bever",
+  "lat": 50.9091,
+  "lng": 4.3429
+ },
+ {
+  "code": "1860",
+  "name": "Meise",
+  "lat": 50.9465,
+  "lng": 4.3324
+ },
+ {
+  "code": "1861",
+  "name": "Wolvertem",
+  "lat": 50.9676,
+  "lng": 4.3083
+ },
+ {
+  "code": "1930",
+  "name": "Zaventem",
+  "lat": 50.8828,
+  "lng": 4.487
+ },
+ {
+  "code": "1932",
+  "name": "Sint-Stevens-Woluwe",
+  "lat": 50.8685,
+  "lng": 4.4439
+ },
+ {
+  "code": "1933",
+  "name": "Sterrebeek",
+  "lat": 50.8565,
+  "lng": 4.5108
+ },
+ {
+  "code": "1950",
+  "name": "Kraainem",
+  "lat": 50.8454,
+  "lng": 4.4713
+ },
+ {
+  "code": "1970",
+  "name": "Wezembeek-Oppem",
+  "lat": 50.8431,
+  "lng": 4.4924
+ },
+ {
+  "code": "3070",
+  "name": "Kortenberg",
+  "lat": 50.8845,
+  "lng": 4.538
+ },
+ {
+  "code": "3071",
+  "name": "Erps-Kwerps",
+  "lat": 50.905,
+  "lng": 4.5726
+ },
+ {
+  "code": "3078",
+  "name": "Everberg",
+  "lat": 50.8747,
+  "lng": 4.5733
+ },
+ {
+  "code": "3080",
+  "name": "Tervuren",
+  "lat": 50.8216,
+  "lng": 4.5243
+ },
+ {
+  "code": "3090",
+  "name": "Overijse",
+  "lat": 50.7713,
+  "lng": 4.5329
+ },
+ {
+  "code": "1560",
+  "name": "Hoeilaart",
+  "lat": 50.761,
+  "lng": 4.4508
+ }
+]
