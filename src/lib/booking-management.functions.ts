@@ -141,6 +141,27 @@ export const changeManagedBooking = createServerFn({ method: "POST" })
         .eq("id", b.id)
         .eq("operation_id", operation);
       if (error) throw error;
+      if (b.email) {
+        try {
+          const { sendTemplateEmail } = await import("@/lib/email-templates/send-email");
+          const { formatDateLong, formatTime } = await import("./booking-rules");
+          const when = data.action === "cancel" ? Date.parse(b.starts_at) : (data.start ?? 0);
+          await sendTemplateEmail("booking-update", b.email, {
+            templateData: {
+              firstName: b.first_name,
+              kind: data.action === "cancel" ? "annulation" : "modification",
+              summary: `${formatDateLong(when)} à ${formatTime(when)} avec ${b.practitioner}`,
+              details:
+                data.action === "cancel" && terms.feeCents
+                  ? "Annulation à moins de 24 heures : des frais de 25 € sont dus, sauf justificatif médical envoyé à info.ocdp@gmail.com sous 24 heures."
+                  : undefined,
+            },
+            idempotencyKey: `booking-update-${operation}`,
+          });
+        } catch (mailError) {
+          console.error("Update email failed", mailError);
+        }
+      }
       return {
         ok: true,
         message:

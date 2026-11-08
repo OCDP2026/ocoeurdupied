@@ -19,7 +19,7 @@ import {
 import { bookingSchema } from "@/lib/booking-schema";
 import { requiresDeposit } from "@/lib/cabinet-policy";
 import { citiesForPostalCode } from "@/lib/postal-codes";
-import { isPhoneOnlyPostalCode } from "@/lib/postal-zones";
+import { isOnlinePostalCode, isPhoneOnlyPostalCode } from "@/lib/postal-zones";
 
 export const Route = createFileRoute("/rendez-vous")({
   staticData: { sitemap: true },
@@ -421,6 +421,13 @@ function Booking() {
                 <span role="alert">
                   La réservation en ligne n'est pas possible pour ce code postal. Merci d'appeler
                   le <a href="tel:+32476794309">0476 79 43 09</a>.
+                </span>
+              )}
+              {isOnlinePostalCode(form.postalCode) && (
+                <span>
+                  Vous ne trouvez pas le créneau qui vous convient ? Appelez le{" "}
+                  <a href="tel:+32476794309">0476 79 43 09</a> : nos agendas évoluent en
+                  permanence.
                 </span>
               )}
             </label>
