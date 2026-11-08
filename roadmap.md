@@ -1,8 +1,8 @@
 # Site Ô Cœur du Pied
 ## Demandes du 8 novembre — logo et spécialisations
-- [ ] Ajouter le logo au guide PDF existant et vérifier toutes ses pages.
-- [ ] Ajouter une petite illustration à chaque spécialisation, en conservant les illustrations appréciées.
-- [ ] Résoudre et vérifier les horaires sur le site en ligne, sans contourner les contrôles des agendas.
+- [x] Ajouter le logo au guide PDF existant ; page unique inspectée, conseils conservés et téléchargement vérifié.
+- [x] Ajouter une petite illustration à chaque spécialisation ; dix images vérifiées à 1280, 711 et 390 px, illustrations appréciées conservées.
+- [ ] Résoudre et vérifier les horaires sur le site en ligne : quatre flux HTTP 200 dans l’environnement de travail ; TypeError immédiat sur les quatre flux publiés. Publication demandée, nouvelle version non visible au contrôle du 8 novembre à 10:52 UTC ; diagnostic classifié ajouté, à lire dès sa mise en ligne. Ne pas contourner les contrôles des agendas.
 ## Compléments et corrections demandés le 8 novembre
 - [x] Compléter les explications pédagogiques de chaque spécialisation ; ajouter mycoses et crevasses, avec signes d’alerte et orientation médicale.
 - [x] Illustrer les six prestations encore sans image ; dix illustrations vérifiées sur ordinateur et téléphone.
