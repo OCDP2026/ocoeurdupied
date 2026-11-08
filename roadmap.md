@@ -1,8 +1,14 @@
 # Site Ô Cœur du Pied
+## Compléments et corrections demandés le 8 novembre
+- [x] Compléter les explications pédagogiques de chaque spécialisation ; ajouter mycoses et crevasses, avec signes d’alerte et orientation médicale.
+- [x] Illustrer les six prestations encore sans image ; dix illustrations vérifiées sur ordinateur et téléphone.
+- [x] Rendre cliquables les liens utiles et ajouter l’Association du Diabète ; liens vérifiés dans le navigateur.
+- [ ] Diagnostiquer et corriger les disponibilités sur le site en ligne, puis vérifier cabinet/domicile et Peggy/Lucie.
+
 ## Corrections du 8 novembre (propriétaire)
 - [x] FAQ « frais d’annulation » : « aucun prélèvement automatique » clarifié (montant dû, réglé par virement ou à la prochaine visite).
 - [x] IA « message illisible » : validation assouplie (morceaux de réponse variés acceptés) + journal d’erreur ; deux questions de suite testées avec succès.
-- [x] Créneaux RDV : horaires vérifiés dans l’aperçu (09:00, 09:45…) ; l’erreur venait de l’ancienne version publiée — publication requise.
+- [ ] Créneaux RDV : échec iCal confirmé sur le site publié ; correction de lecture sans Request.cache et diagnostic non confidentiel ajoutés, 35 tests réussis et Peggy/Lucie cabinet/domicile vérifiés dans l’aperçu ; contrôle après publication nécessaire.
 - [x] Règlement art. 1 à 5 réécrits : prénoms retirés, prélèvements expliqués, acompte expliqué, « exclusivement » retiré, justificatif valide défini, preuve écrite (e-mail/SMS aux coordonnées du cabinet), liens SPF Économie et médiation consommateur.
 - [x] Frais de parking à charge du patient : prestation domicile et note Contact.
 - [x] Lien dermatologues (Doctoranytime Bruxelles) dans les affections cutanées.

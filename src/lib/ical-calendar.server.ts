@@ -15,9 +15,11 @@ export const listIcalEvents = createServerOnlyFn(async (timeMin: string, timeMax
     if (parsed.origin !== "https://calendar.google.com" || !parsed.pathname.startsWith("/calendar/ical/")) throw new Error("Source iCal non autorisée");
     let response: Response;
     try {
-      response = await fetch(url, { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15000) });
-    } catch {
+      // Use HTTP freshness headers: the deployed runtime may reject Request.cache.
+      response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(15000), headers: { "Cache-Control": "no-cache", Accept: "text/calendar" } });
+    } catch (error) {
       // Never log errors containing private URLs or calendar contents.
+      console.error("iCal read failed", { source: practitioner ?? "central", kind: error instanceof Error ? error.name : "unknown" });
       throw new Error("Lecture du flux iCal impossible");
     }
     if (!response.ok) throw new Error(`Flux iCal indisponible [${response.status}]`);

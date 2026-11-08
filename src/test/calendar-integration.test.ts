@@ -17,7 +17,18 @@ describe("Secure calendar integration", () => {
     const events = await listIcalEvents("2026-11-09T00:00:00Z", "2026-11-10T00:00:00Z");
     expect(events.map((e) => e.practitioner)).toEqual([undefined, "peggy", "lucie", "sophie"]);
     expect(fetcher).toHaveBeenCalledTimes(4);
-    expect(fetcher.mock.calls.every((call) => call[1].cache === "no-store" && call[1].method === undefined)).toBe(true);
+    expect(fetcher.mock.calls.every((call) => call[1].headers["Cache-Control"] === "no-cache" && call[1].method === undefined)).toBe(true);
+  });
+  it("reads fresh feeds without the cache option rejected by deployed runtimes", async () => {
+    setup();
+    const fetcher = vi.fn().mockImplementation((_url, options) => {
+      if ("cache" in options) throw new TypeError("Unsupported cache mode");
+      return Promise.resolve(new Response(source));
+    });
+    vi.stubGlobal("fetch", fetcher);
+    const events = await listIcalEvents("2026-11-09T00:00:00Z", "2026-11-10T00:00:00Z");
+    expect(events).toHaveLength(4);
+    expect(fetcher.mock.calls.every((call) => call[1].redirect === "error")).toBe(true);
   });
   it("fails closed if any calendar cannot be read", async () => {
     setup();
