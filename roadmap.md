@@ -1,4 +1,8 @@
 # Site Ô Cœur du Pied
+## Demandes du 8 novembre — logo et spécialisations
+- [ ] Ajouter le logo au guide PDF existant et vérifier toutes ses pages.
+- [ ] Ajouter une petite illustration à chaque spécialisation, en conservant les illustrations appréciées.
+- [ ] Résoudre et vérifier les horaires sur le site en ligne, sans contourner les contrôles des agendas.
 ## Compléments et corrections demandés le 8 novembre
 - [x] Compléter les explications pédagogiques de chaque spécialisation ; ajouter mycoses et crevasses, avec signes d’alerte et orientation médicale.
 - [x] Illustrer les six prestations encore sans image ; dix illustrations vérifiées sur ordinateur et téléphone.

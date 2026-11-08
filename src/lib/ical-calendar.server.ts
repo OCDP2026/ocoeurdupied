@@ -19,7 +19,10 @@ export const listIcalEvents = createServerOnlyFn(async (timeMin: string, timeMax
       response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(15000), headers: { "Cache-Control": "no-cache", Accept: "text/calendar" } });
     } catch (error) {
       // Never log errors containing private URLs or calendar contents.
-      console.error("iCal read failed", { source: practitioner ?? "central", kind: error instanceof Error ? error.name : "unknown" });
+      const message = error instanceof Error ? error.message : "";
+      // Classify runtime incompatibilities without recording URLs or calendar contents.
+      const reason = /redirect/i.test(message) ? "redirect" : /cache/i.test(message) ? "cache-option" : /signal|abort/i.test(message) ? "abort-signal" : /fetch|network/i.test(message) ? "network" : "runtime";
+      console.error("iCal read failed", { source: practitioner ?? "central", kind: error instanceof Error ? error.name : "unknown", reason });
       throw new Error("Lecture du flux iCal impossible");
     }
     if (!response.ok) throw new Error(`Flux iCal indisponible [${response.status}]`);
