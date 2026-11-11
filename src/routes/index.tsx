@@ -7,12 +7,14 @@ import { CABINET, SITE_URL, careCoverage, careItems, pageMeta, practiceIntro, SH
 import carePhoto from "@/assets/pedicure-care.webp";
 import logoAsset from "@/assets/logo.png.asset.json";
 
-// Aucune donnée inventée : horaires, géolocalisation et fourchette de prix ajoutés quand ils seront fournis.
+// Horaires : uniquement sur rendez-vous, du lundi au samedi (heures exactes non publiées).
 const localBusinessJsonLd = {
   "@context": "https://schema.org", "@type": "HealthAndBeautyBusiness", "@id": `${SITE_URL}/#cabinet`,
   name: CABINET.name, url: `${SITE_URL}/`, telephone: "+32476794309", email: CABINET.email, logo: logoAsset.url, image: SHARE_IMAGE,
   address: { "@type": "PostalAddress", streetAddress: CABINET.street, postalCode: CABINET.postalCode, addressLocality: CABINET.city, addressCountry: "BE" },
   areaServed: [{ "@type": "AdministrativeArea", name: "Région de Bruxelles-Capitale" }, { "@type": "AdministrativeArea", name: "Brabant flamand" }],
+  priceRange: "50 € – 60 €",
+  description: "Uniquement sur rendez-vous, du lundi au samedi.",
   sameAs: [CABINET.googleUrl],
 };
 

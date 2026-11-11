@@ -163,6 +163,7 @@ export function SiteFooter() {
         {" · "}Tél. : <a href={CABINET.phoneHref} className="underline">{CABINET.phone}</a>
         {" · "}E-mail : <a href={`mailto:${CABINET.email}`} className="underline">{CABINET.email}</a>
         {" · "}N° d’entreprise : {CABINET.vat}
+        {" · "}Uniquement sur rendez-vous, du lundi au samedi
       </address>
       <div className="footer-bottom">
         <span>© {new Date().getFullYear()} Ô Cœur du Pied. Tous droits réservés.</span>
