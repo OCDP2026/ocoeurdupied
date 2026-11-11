@@ -7,7 +7,7 @@ export const Route = createFileRoute("/reglement")({
   head: () =>
     pageMeta(
       "Règlement du cabinet & CGV — Ô Cœur du Pied",
-      "Conditions de réservation, acompte de 20 €, frais d’annulation tardive de 25 € et justificatif médical sous 24 heures.",
+      "Conditions de réservation, acompte de 20 €, frais d’annulation tardive de 25 € et justificatif médical sous 24 heures.", undefined, "/reglement"
     ),
   component: Regulations,
 });

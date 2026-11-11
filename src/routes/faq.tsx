@@ -13,7 +13,7 @@ export const Route = createFileRoute("/faq")({
   head: () =>
     pageMeta(
       "Questions fréquentes — Ô Cœur du Pied",
-      "Réponses sur les soins, les réservations à Meise et à domicile, les acomptes et les annulations.",
+      "Réponses sur les soins, les réservations à Meise et à domicile, les acomptes et les annulations.", undefined, "/faq"
     ),
   component: FAQ,
 });

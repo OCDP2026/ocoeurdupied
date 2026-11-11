@@ -3,7 +3,7 @@ import { ArrowUpRight, CalendarDays, MessageCircle, ShieldCheck, Phone, MapPin, 
 import { Button } from "@/components/ui/button";
 import { careCoverage, homeVisitNote, pageMeta, serviceModes } from "@/lib/site-content";
 
-export const Route = createFileRoute("/contact")({ staticData: { sitemap: true }, head: () => pageMeta("Contact & rendez-vous — Ô Cœur du Pied", "Prenez rendez-vous avec Ô Cœur du Pied : pédicure médicale spécialisée au cabinet à Meise ou à domicile à Bruxelles et dans le Brabant flamand."), component: Contact });
+export const Route = createFileRoute("/contact")({ staticData: { sitemap: true }, head: () => pageMeta("Contact & rendez-vous — Ô Cœur du Pied", "Prenez rendez-vous avec Ô Cœur du Pied : pédicure médicale spécialisée au cabinet à Meise ou à domicile à Bruxelles et dans le Brabant flamand.", undefined, "/contact"), component: Contact });
 function Contact() {
   const modeIcons = [Building2, Home];
   return <main>

@@ -96,6 +96,10 @@ export const homeVisitNote = "À domicile, le paiement s’effectue à la fin du
 
 export const SHARE_IMAGE = "https://ocoeurdupied.be/og-image.jpg";
 
-export function pageMeta(title: string, description: string, image?: string) {
-  return { meta: [...(image ? [{ property: "og:image", content: image }, { name: "twitter:image", content: image }] : []), { title }, { name: "description", content: description }, { property: "og:title", content: title }, { property: "og:description", content: description }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] };
+export const SITE_URL = "https://ocoeurdupied.be";
+export const CABINET = { name: "Ô Cœur du Pied", street: "Eeuwfeestlaan 6", postalCode: "1860", city: "Meise", phone: "0476 79 43 09", phoneHref: "tel:+32476794309", email: "info.ocdp@gmail.com", vat: "[À COMPLÉTER]", googleUrl: "https://share.google/wqZiQa7VoYQXDxTXB" };
+
+export function pageMeta(title: string, description: string, image?: string, path?: string, noindex = false) {
+  const url = path ? `${SITE_URL}${path}` : undefined;
+  return { links: url ? [{ rel: "canonical", href: url }] : [], meta: [...(url ? [{ property: "og:url", content: url }] : []), ...(noindex ? [{ name: "robots", content: "noindex, nofollow" }] : []), ...(image ? [{ property: "og:image", content: image }, { name: "twitter:image", content: image }] : []), { title }, { name: "description", content: description }, { property: "og:title", content: title }, { property: "og:description", content: description }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] };
 }

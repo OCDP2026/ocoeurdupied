@@ -17,7 +17,7 @@ export const Route = createFileRoute("/paiement")({
   head: () =>
     pageMeta(
       "Essai de paiement de l’acompte — Ô Cœur du Pied",
-      "Paiement de test de l’acompte de réservation de 20 €.",
+      "Paiement de test de l’acompte de réservation de 20 €.", undefined, "/paiement", true
     ),
   component: Payment,
 });

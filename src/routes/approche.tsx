@@ -4,7 +4,7 @@ import { ContactBand } from "@/components/site-shell";
 import { commitment, pageMeta, practiceIntro, SHARE_IMAGE } from "@/lib/site-content";
 import carePhoto from "@/assets/pedicure-care.jpg";
 
-export const Route = createFileRoute("/approche")({ staticData: { sitemap: true }, head: () => pageMeta("Mon approche — Ô Cœur du Pied", "Diplômée et passionnée par la santé du pied : rigueur clinique, protocoles d’hygiène et de stérilisation, écoute attentive et intervention sur-mesure au cabinet ou à domicile.", SHARE_IMAGE), component: Approche });
+export const Route = createFileRoute("/approche")({ staticData: { sitemap: true }, head: () => pageMeta("Mon approche — Ô Cœur du Pied", "Diplômée et passionnée par la santé du pied : rigueur clinique, protocoles d’hygiène et de stérilisation, écoute attentive et intervention sur-mesure au cabinet ou à domicile.", SHARE_IMAGE, "/approche"), component: Approche });
 function Approche() {
   return <main>
     <section className="page-intro"><div className="site-width"><p className="eyebrow">Mon approche</p><h1>Le soin commence<br />par l’écoute.</h1><p className="section-description">Ô Cœur du Pied · Pédicure médicale spécialisée au cabinet et à domicile</p></div></section>

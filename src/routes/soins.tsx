@@ -7,7 +7,7 @@ import { specializationEducation } from "@/lib/specialization-education";
 import { specializationImages } from "@/lib/specialization-images";
 import { careItems, careCoverage, commitment, expertiseItems, pageMeta, sessionSteps, specializationDetails, techniqueNote, techniques } from "@/lib/site-content";
 
-export const Route = createFileRoute("/soins")({ staticData: { sitemap: true }, head: () => pageMeta("Les soins — Ô Cœur du Pied", "Pédicure médicale au cabinet et à domicile : déroulé d’une séance, prestations et techniques (ongles incarnés, cors et durillons, pied diabétique, orthonyxie, pansements) à Bruxelles et dans le Brabant flamand."), component: Soins });
+export const Route = createFileRoute("/soins")({ staticData: { sitemap: true }, head: () => pageMeta("Les soins — Ô Cœur du Pied", "Pédicure médicale au cabinet et à domicile : déroulé d’une séance, prestations et techniques (ongles incarnés, cors et durillons, pied diabétique, orthonyxie, pansements) à Bruxelles et dans le Brabant flamand.", undefined, "/soins"), component: Soins });
 function Soins() {
   const icons = [Footprints, Heart, Sparkles];
   const expertiseIcons = [Stethoscope, HeartPulse, Sparkles, Home];

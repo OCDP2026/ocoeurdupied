@@ -12,11 +12,13 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ApprocheRouteImport } from './routes/approche'
+import { Route as ConfidentialiteRouteImport } from './routes/confidentialite'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as DiscuterAvecIaRouteImport } from './routes/discuter-avec-ia'
 import { Route as EquipeRouteImport } from './routes/equipe'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as GererRendezVousRouteImport } from './routes/gerer-rendez-vous'
+import { Route as MentionsLegalesRouteImport } from './routes/mentions-legales'
 import { Route as OutilsRouteImport } from './routes/outils'
 import { Route as PaiementRouteImport } from './routes/paiement'
 import { Route as ReglementRouteImport } from './routes/reglement'
@@ -24,6 +26,8 @@ import { Route as RendezVousRouteImport } from './routes/rendez-vous'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SoinsRouteImport } from './routes/soins'
+import { Route as TarifsRouteImport } from './routes/tarifs'
+import { Route as SoinsSlugRouteImport } from './routes/soins_.$slug'
 import { Route as ApiPublicAssistantRouteImport } from './routes/api.public.assistant'
 import { Route as ApiPublicJobsBookingRemindersRouteImport } from './routes/api/public/jobs/booking-reminders'
 import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
@@ -42,6 +46,11 @@ const AdminRoute = AdminRouteImport.update({
 const ApprocheRoute = ApprocheRouteImport.update({
   id: '/approche',
   path: '/approche',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConfidentialiteRoute = ConfidentialiteRouteImport.update({
+  id: '/confidentialite',
+  path: '/confidentialite',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContactRoute = ContactRouteImport.update({
@@ -67,6 +76,11 @@ const FaqRoute = FaqRouteImport.update({
 const GererRendezVousRoute = GererRendezVousRouteImport.update({
   id: '/gerer-rendez-vous',
   path: '/gerer-rendez-vous',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MentionsLegalesRoute = MentionsLegalesRouteImport.update({
+  id: '/mentions-legales',
+  path: '/mentions-legales',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OutilsRoute = OutilsRouteImport.update({
@@ -104,6 +118,16 @@ const SoinsRoute = SoinsRouteImport.update({
   path: '/soins',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TarifsRoute = TarifsRouteImport.update({
+  id: '/tarifs',
+  path: '/tarifs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SoinsSlugRoute = SoinsSlugRouteImport.update({
+  id: '/soins_/$slug',
+  path: '/soins/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicAssistantRoute = ApiPublicAssistantRouteImport.update({
   id: '/api/public/assistant',
   path: '/api/public/assistant',
@@ -132,11 +156,13 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/approche': typeof ApprocheRoute
+  '/confidentialite': typeof ConfidentialiteRoute
   '/contact': typeof ContactRoute
   '/discuter-avec-ia': typeof DiscuterAvecIaRoute
   '/equipe': typeof EquipeRoute
   '/faq': typeof FaqRoute
   '/gerer-rendez-vous': typeof GererRendezVousRoute
+  '/mentions-legales': typeof MentionsLegalesRoute
   '/outils': typeof OutilsRoute
   '/paiement': typeof PaiementRoute
   '/reglement': typeof ReglementRoute
@@ -144,6 +170,8 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/soins': typeof SoinsRoute
+  '/tarifs': typeof TarifsRoute
+  '/soins/$slug': typeof SoinsSlugRoute
   '/api/public/assistant': typeof ApiPublicAssistantRoute
   '/api/public/jobs/booking-reminders': typeof ApiPublicJobsBookingRemindersRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
@@ -153,11 +181,13 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/approche': typeof ApprocheRoute
+  '/confidentialite': typeof ConfidentialiteRoute
   '/contact': typeof ContactRoute
   '/discuter-avec-ia': typeof DiscuterAvecIaRoute
   '/equipe': typeof EquipeRoute
   '/faq': typeof FaqRoute
   '/gerer-rendez-vous': typeof GererRendezVousRoute
+  '/mentions-legales': typeof MentionsLegalesRoute
   '/outils': typeof OutilsRoute
   '/paiement': typeof PaiementRoute
   '/reglement': typeof ReglementRoute
@@ -165,6 +195,8 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/soins': typeof SoinsRoute
+  '/tarifs': typeof TarifsRoute
+  '/soins/$slug': typeof SoinsSlugRoute
   '/api/public/assistant': typeof ApiPublicAssistantRoute
   '/api/public/jobs/booking-reminders': typeof ApiPublicJobsBookingRemindersRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
@@ -175,11 +207,13 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/approche': typeof ApprocheRoute
+  '/confidentialite': typeof ConfidentialiteRoute
   '/contact': typeof ContactRoute
   '/discuter-avec-ia': typeof DiscuterAvecIaRoute
   '/equipe': typeof EquipeRoute
   '/faq': typeof FaqRoute
   '/gerer-rendez-vous': typeof GererRendezVousRoute
+  '/mentions-legales': typeof MentionsLegalesRoute
   '/outils': typeof OutilsRoute
   '/paiement': typeof PaiementRoute
   '/reglement': typeof ReglementRoute
@@ -187,6 +221,8 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/soins': typeof SoinsRoute
+  '/tarifs': typeof TarifsRoute
+  '/soins_/$slug': typeof SoinsSlugRoute
   '/api/public/assistant': typeof ApiPublicAssistantRoute
   '/api/public/jobs/booking-reminders': typeof ApiPublicJobsBookingRemindersRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
@@ -198,11 +234,13 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/approche'
+    | '/confidentialite'
     | '/contact'
     | '/discuter-avec-ia'
     | '/equipe'
     | '/faq'
     | '/gerer-rendez-vous'
+    | '/mentions-legales'
     | '/outils'
     | '/paiement'
     | '/reglement'
@@ -210,6 +248,8 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/sitemap.xml'
     | '/soins'
+    | '/tarifs'
+    | '/soins/$slug'
     | '/api/public/assistant'
     | '/api/public/jobs/booking-reminders'
     | '/api/public/payments/webhook'
@@ -219,11 +259,13 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/approche'
+    | '/confidentialite'
     | '/contact'
     | '/discuter-avec-ia'
     | '/equipe'
     | '/faq'
     | '/gerer-rendez-vous'
+    | '/mentions-legales'
     | '/outils'
     | '/paiement'
     | '/reglement'
@@ -231,6 +273,8 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/sitemap.xml'
     | '/soins'
+    | '/tarifs'
+    | '/soins/$slug'
     | '/api/public/assistant'
     | '/api/public/jobs/booking-reminders'
     | '/api/public/payments/webhook'
@@ -240,11 +284,13 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/approche'
+    | '/confidentialite'
     | '/contact'
     | '/discuter-avec-ia'
     | '/equipe'
     | '/faq'
     | '/gerer-rendez-vous'
+    | '/mentions-legales'
     | '/outils'
     | '/paiement'
     | '/reglement'
@@ -252,6 +298,8 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/sitemap.xml'
     | '/soins'
+    | '/tarifs'
+    | '/soins_/$slug'
     | '/api/public/assistant'
     | '/api/public/jobs/booking-reminders'
     | '/api/public/payments/webhook'
@@ -262,11 +310,13 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
   ApprocheRoute: typeof ApprocheRoute
+  ConfidentialiteRoute: typeof ConfidentialiteRoute
   ContactRoute: typeof ContactRoute
   DiscuterAvecIaRoute: typeof DiscuterAvecIaRoute
   EquipeRoute: typeof EquipeRoute
   FaqRoute: typeof FaqRoute
   GererRendezVousRoute: typeof GererRendezVousRoute
+  MentionsLegalesRoute: typeof MentionsLegalesRoute
   OutilsRoute: typeof OutilsRoute
   PaiementRoute: typeof PaiementRoute
   ReglementRoute: typeof ReglementRoute
@@ -274,6 +324,8 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SoinsRoute: typeof SoinsRoute
+  TarifsRoute: typeof TarifsRoute
+  SoinsSlugRoute: typeof SoinsSlugRoute
   ApiPublicAssistantRoute: typeof ApiPublicAssistantRoute
   ApiPublicJobsBookingRemindersRoute: typeof ApiPublicJobsBookingRemindersRoute
   ApiPublicPaymentsWebhookRoute: typeof ApiPublicPaymentsWebhookRoute
@@ -301,6 +353,13 @@ declare module '@tanstack/react-router' {
       path: '/approche'
       fullPath: '/approche'
       preLoaderRoute: typeof ApprocheRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/confidentialite': {
+      id: '/confidentialite'
+      path: '/confidentialite'
+      fullPath: '/confidentialite'
+      preLoaderRoute: typeof ConfidentialiteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/contact': {
@@ -336,6 +395,13 @@ declare module '@tanstack/react-router' {
       path: '/gerer-rendez-vous'
       fullPath: '/gerer-rendez-vous'
       preLoaderRoute: typeof GererRendezVousRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mentions-legales': {
+      id: '/mentions-legales'
+      path: '/mentions-legales'
+      fullPath: '/mentions-legales'
+      preLoaderRoute: typeof MentionsLegalesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/outils': {
@@ -387,6 +453,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SoinsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tarifs': {
+      id: '/tarifs'
+      path: '/tarifs'
+      fullPath: '/tarifs'
+      preLoaderRoute: typeof TarifsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/soins_/$slug': {
+      id: '/soins_/$slug'
+      path: '/soins/$slug'
+      fullPath: '/soins/$slug'
+      preLoaderRoute: typeof SoinsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/assistant': {
       id: '/api/public/assistant'
       path: '/api/public/assistant'
@@ -422,11 +502,13 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
   ApprocheRoute: ApprocheRoute,
+  ConfidentialiteRoute: ConfidentialiteRoute,
   ContactRoute: ContactRoute,
   DiscuterAvecIaRoute: DiscuterAvecIaRoute,
   EquipeRoute: EquipeRoute,
   FaqRoute: FaqRoute,
   GererRendezVousRoute: GererRendezVousRoute,
+  MentionsLegalesRoute: MentionsLegalesRoute,
   OutilsRoute: OutilsRoute,
   PaiementRoute: PaiementRoute,
   ReglementRoute: ReglementRoute,
@@ -434,6 +516,8 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SoinsRoute: SoinsRoute,
+  TarifsRoute: TarifsRoute,
+  SoinsSlugRoute: SoinsSlugRoute,
   ApiPublicAssistantRoute: ApiPublicAssistantRoute,
   ApiPublicJobsBookingRemindersRoute: ApiPublicJobsBookingRemindersRoute,
   ApiPublicPaymentsWebhookRoute: ApiPublicPaymentsWebhookRoute,

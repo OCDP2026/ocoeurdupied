@@ -25,7 +25,7 @@ export const Route = createFileRoute("/discuter-avec-ia")({
   head: () =>
     pageMeta(
       "Discuter avec l’IA — Ô Cœur du Pied",
-      "Posez vos questions sur les soins, la prise de rendez-vous et les conditions du cabinet Ô Cœur du Pied.",
+      "Posez vos questions sur les soins, la prise de rendez-vous et les conditions du cabinet Ô Cœur du Pied.", undefined, "/discuter-avec-ia"
     ),
   component: Assistant,
 });

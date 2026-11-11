@@ -1,5 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import { Menu, X, ArrowUpRight, CalendarDays } from "lucide-react";
+import { Menu, X, ArrowUpRight, CalendarDays, Phone } from "lucide-react";
+import { CABINET } from "@/lib/site-content";
+import { carePages } from "@/lib/care-pages";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import logoAsset from "@/assets/logo.png.asset.json";
@@ -37,6 +39,9 @@ export function SiteHeader() {
       <Link to="/contact" className="nav-link" onClick={() => setOpen(false)}>
         Contact
       </Link>
+      <Link to="/tarifs" className="nav-link" onClick={() => setOpen(false)}>
+        Tarifs
+      </Link>
       <Link to="/faq" className="nav-link" onClick={() => setOpen(false)}>
         FAQ
       </Link>
@@ -61,6 +66,12 @@ export function SiteHeader() {
             </Link>
           </Button>
         </nav>
+        <Button className="call-mobile" variant="medical" size="sm" asChild>
+          <a href={CABINET.phoneHref} aria-label={`Appeler le ${CABINET.phone}`}>
+            <Phone />
+            Appeler
+          </a>
+        </Button>
         <Button
           className="mobile-toggle"
           variant="ghost"
@@ -117,20 +128,34 @@ export function SiteFooter() {
           <Link to="/approche">Mon approche</Link>
           <Link to="/equipe">L’équipe</Link>
           <Link to="/contact">Contact</Link>
+          <Link to="/tarifs">Tarifs</Link>
           <Link to="/faq">FAQ</Link>
+          {carePages.map((c) => (
+            <Link key={c.slug} to="/soins/$slug" params={{ slug: c.slug }}>
+              {c.h1.split(/[,:]/)[0] ?? c.h1}
+            </Link>
+          ))}
           <Link to="/discuter-avec-ia">Discuter avec l’IA</Link>
           <Link to="/gerer-rendez-vous">Gérer mon rendez-vous</Link>
           <Link to="/reglement">Règlement du cabinet & CGV</Link>
           <Link to="/admin">Admin · Espace équipe</Link>
+          <Link to="/mentions-legales">Mentions légales</Link>
+          <Link to="/confidentialite">Confidentialité</Link>
           <a
             href="https://share.google/wqZiQa7VoYQXDxTXB"
             target="_blank"
             rel="noopener noreferrer"
           >
-            Ma page Google ↗
+            Voir nos avis sur Google ↗
           </a>
         </nav>
       </div>
+      <address className="not-italic text-sm leading-7 text-muted-foreground">
+        <strong className="text-foreground">{CABINET.name}</strong> — {CABINET.street}, {CABINET.postalCode} {CABINET.city}
+        {" · "}Tél. : <a href={CABINET.phoneHref} className="underline">{CABINET.phone}</a>
+        {" · "}E-mail : <a href={`mailto:${CABINET.email}`} className="underline">{CABINET.email}</a>
+        {" · "}N° d’entreprise : {CABINET.vat}
+      </address>
       <div className="footer-bottom">
         <span>© {new Date().getFullYear()} Ô Cœur du Pied. Tous droits réservés.</span>
         <span>Pédicure médicale spécialisée · La santé de vos pieds au cœur de mon attention.</span>

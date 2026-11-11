@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ContactBand } from "@/components/site-shell";
 import { pageMeta, teamDynamicText, teamMembers, teamPillars, teamPresentation, teamQuote } from "@/lib/site-content";
 
-export const Route = createFileRoute("/equipe")({ staticData: { sitemap: true }, head: () => pageMeta("L’équipe — Ô Cœur du Pied", "Ô Cœur du Pied, c’est une équipe : Peggy et Lucie, pédicures médicales spécialisées diplômées. Rigueur, écoute, suivi et professionnalisme, au cabinet et à domicile."), component: Equipe });
+export const Route = createFileRoute("/equipe")({ staticData: { sitemap: true }, head: () => pageMeta("L’équipe — Ô Cœur du Pied", "Ô Cœur du Pied, c’est une équipe : Peggy et Lucie, pédicures médicales spécialisées diplômées. Rigueur, écoute, suivi et professionnalisme, au cabinet et à domicile.", undefined, "/equipe"), component: Equipe });
 function Equipe() {
   return <main>
     <section className="page-intro"><div className="site-width"><p className="eyebrow">L’équipe</p><h1>Une équipe,<br />un même standard de soin.</h1><p className="section-description">Ô Cœur du Pied · Peggy & Lucie, pédicures médicales spécialisées</p></div></section>

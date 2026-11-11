@@ -16,7 +16,7 @@ import { SiteHeader, SiteFooter } from "@/components/site-shell";
 
 function NotFoundComponent() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+    <main className="flex min-h-[60vh] items-center justify-center bg-background px-4 py-16">
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold text-foreground">404</h1>
         <h2 className="mt-4 text-xl font-semibold text-foreground">Page introuvable</h2>
@@ -31,8 +31,15 @@ function NotFoundComponent() {
             Retour à l’accueil
           </Link>
         </div>
+        <nav className="mt-6 flex flex-wrap justify-center gap-4 text-sm underline" aria-label="Pages utiles">
+          <Link to="/soins">Les soins</Link>
+          <Link to="/rendez-vous">Prendre rendez-vous</Link>
+          <Link to="/tarifs">Tarifs</Link>
+          <Link to="/contact">Contact</Link>
+          <a href="tel:+32476794309">0476 79 43 09</a>
+        </nav>
       </div>
-    </div>
+    </main>
   );
 }
 
