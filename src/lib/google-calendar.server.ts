@@ -10,10 +10,7 @@ const PRACTITIONER_CALENDARS = [
     id: "e0fb21e5619fbb2ffbaeb17707be29e77d21dde48ef925620c75eed3c6da72eb@group.calendar.google.com",
     practitioner: "peggy",
   },
-  {
-    id: "ccab181e17be343335910aecccf88b70c85673fa4e57cb025d5d52fa5fa6119d@group.calendar.google.com",
-    practitioner: "sophie",
-  },
+  // Sophie's former Google subcalendar no longer exists; her private iCal feed still blocks her time.
 ] as const;
 
 function headers() {
