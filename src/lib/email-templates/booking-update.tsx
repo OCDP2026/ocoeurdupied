@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Body, Container, Head, Heading, Hr, Html, Preview, Text } from '@react-email/components'
+import { Body, Button, Container, Head, Heading, Hr, Html, Preview, Text } from '@react-email/components'
 import type { TemplateEntry } from './registry'
 
 interface Props {
@@ -7,9 +7,10 @@ interface Props {
   kind?: 'modification' | 'annulation'
   summary?: string
   details?: string
+  manageUrl?: string
 }
 
-const Email = ({ firstName, kind, summary, details }: Props) => {
+const Email = ({ firstName, kind, summary, details, manageUrl }: Props) => {
   const cancelled = kind === 'annulation'
   return (
     <Html lang="fr" dir="ltr">
@@ -28,10 +29,18 @@ const Email = ({ firstName, kind, summary, details }: Props) => {
               : `Votre rendez-vous a bien été déplacé${summary ? ` au ${summary}` : ''}.`}
           </Text>
           {details ? <Text style={text}>{details}</Text> : null}
-          {!cancelled ? (
-            <Text style={text}>
-              Votre lien personnel reçu à la réservation reste valable pour modifier ou annuler.
-            </Text>
+          {!cancelled && manageUrl ? (
+            <>
+              <Text style={text}>
+                Pour modifier à nouveau ou annuler, cliquez ici (lien personnel, ne le partagez pas) :
+              </Text>
+              <Button href={manageUrl} style={button}>
+                Gérer mon rendez-vous
+              </Button>
+              <Text style={small}>
+                Si le bouton ne fonctionne pas : <a href={manageUrl}>{manageUrl}</a>
+              </Text>
+            </>
           ) : null}
           <Hr style={hr} />
           <Text style={small}>Pour toute question : 0476 79 43 09.</Text>
@@ -58,3 +67,5 @@ const h1 = { color: '#2f3a2c', fontSize: '22px', margin: '12px 0 18px' }
 const text = { color: '#3f4a3c', fontSize: '15px', lineHeight: '1.6' }
 const hr = { borderColor: '#e6e2d8', margin: '24px 0' }
 const small = { color: '#6b7466', fontSize: '13px', lineHeight: '1.5' }
+
+const button = { backgroundColor: '#5f7a5a', color: '#ffffff', padding: '12px 20px', borderRadius: '8px', textDecoration: 'none', display: 'inline-block', fontWeight: 600 }

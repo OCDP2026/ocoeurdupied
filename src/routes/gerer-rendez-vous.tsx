@@ -2,9 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { getManagedBooking, changeManagedBooking } from "@/lib/booking-management.functions";
-import { getSlots } from "@/lib/booking.functions";
-import { formatDateLong, formatTime } from "@/lib/booking-rules";
+import { getManagedBooking, changeManagedBooking, getManagedSlots } from "@/lib/booking-management.functions";
+import { formatDateLong, formatTime, upcomingDates } from "@/lib/booking-rules";
 import { canReschedule, cancellationTerms } from "@/lib/cabinet-policy";
 import { pageMeta } from "@/lib/site-content";
 export const Route = createFileRoute("/gerer-rendez-vous")({
@@ -36,7 +35,7 @@ function Manage() {
   const [busy, setBusy] = useState(false);
   const read = useServerFn(getManagedBooking);
   const change = useServerFn(changeManagedBooking);
-  const fetchSlots = useServerFn(getSlots);
+  const fetchSlots = useServerFn(getManagedSlots);
   useEffect(() => {
     const t = new URLSearchParams(window.location.hash.slice(1)).get("cle");
     if (t) {
@@ -47,6 +46,21 @@ function Manage() {
     }
   }, [read]);
   const b = result && "booking" in result ? result.booking : null;
+  async function loadDay(v: string) {
+    setDate(v);
+    setStart(null);
+    const r = await fetchSlots({ data: { token, date: v } });
+    setSlots(r.slots);
+    if (r.error) setNotice(r.error);
+  }
+  const bookingDay = b
+    ? new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Brussels" }).format(new Date(b.starts_at))
+    : "";
+  useEffect(() => {
+    if (bookingDay && !date && upcomingDates(Date.now()).some((d) => d.date === bookingDay))
+      void loadDay(bookingDay);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bookingDay]);
   const terms = b
     ? cancellationTerms(Date.parse(b.starts_at), Date.now(), b.deposit_paid_cents)
     : null;
@@ -102,25 +116,16 @@ function Manage() {
               <>
                 {canReschedule(Date.parse(b.starts_at), Date.now()) && (
                   <div className="booking-step">
-                    <h3>Choisir une autre date</h3>
+                    <h3>Changer l’heure ou la date</h3>
+                    <p className="booking-hint">
+                      La date actuelle est déjà sélectionnée : choisissez simplement une autre
+                      heure, ou changez de date.
+                    </p>
                     <input
                       type="date"
                       aria-label="Nouvelle date"
                       value={date}
-                      onChange={async (e) => {
-                        const v = e.target.value;
-                        setDate(v);
-                        setStart(null);
-                        const r = await fetchSlots({
-                          data: {
-                            date: v,
-                            practitioner: b.practitioner === "Lucie" ? "lucie" : "peggy",
-                            location: b.location === "domicile" ? "domicile" : "cabinet",
-                          },
-                        });
-                        setSlots(r.slots);
-                        if (r.error) setNotice(r.error);
-                      }}
+                      onChange={(e) => void loadDay(e.target.value)}
                     />
                     <div className="booking-slots">
                       {slots.map((s) => (

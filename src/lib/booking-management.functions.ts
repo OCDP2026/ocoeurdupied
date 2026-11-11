@@ -1,3 +1,4 @@
+import { getRequest } from "@tanstack/react-start/server";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { dateSchema } from "./booking-schema";
@@ -78,6 +79,7 @@ export const changeManagedBooking = createServerFn({ method: "POST" })
         practitioner,
         (Date.parse(b.ends_at) - Date.parse(b.starts_at)) / 60000,
         b.location === "domicile" ? "domicile" : "cabinet",
+        { bookingId: b.id, eventId: b.calendar_event_id },
       );
       if (!slots.includes(data.start)) return { error: "Ce créneau n’est plus disponible." };
     }
@@ -156,6 +158,10 @@ export const changeManagedBooking = createServerFn({ method: "POST" })
               firstName: b.first_name,
               kind: data.action === "cancel" ? "annulation" : "modification",
               summary: `${formatDateLong(when)} à ${formatTime(when)} avec ${b.practitioner}`,
+              manageUrl:
+                data.action === "cancel"
+                  ? undefined
+                  : `${new URL(getRequest().url).origin}/gerer-rendez-vous#cle=${data.token}`,
               details:
                 data.action === "cancel" && terms.feeCents
                   ? "Annulation à moins de 24 heures : des frais de 25 € sont dus, sauf justificatif médical envoyé à info.ocdp@gmail.com sous 24 heures."
@@ -179,5 +185,35 @@ export const changeManagedBooking = createServerFn({ method: "POST" })
         error:
           "La mise à jour n’a pas pu être vérifiée. Ne recommencez pas : appelez le 0476 79 43 09.",
       };
+    }
+  });
+
+export const getManagedSlots = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    z
+      .object({ token: z.string().min(20).max(200), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const hash = await hashToken(data.token);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: b } = await supabaseAdmin
+      .from("bookings")
+      .select("id,calendar_event_id,starts_at,ends_at,practitioner,location,status")
+      .eq("management_token_hash", hash)
+      .maybeSingle();
+    if (!b || b.status !== "confirmed") return { slots: [] as number[], error: "Lien invalide." };
+    const { freeSlots } = await import("./booking-availability.server");
+    try {
+      const slots = await freeSlots(
+        data.date,
+        b.practitioner === "Lucie" ? "lucie" : "peggy",
+        (Date.parse(b.ends_at) - Date.parse(b.starts_at)) / 60000,
+        b.location === "domicile" ? "domicile" : "cabinet",
+        { bookingId: b.id, eventId: b.calendar_event_id },
+      );
+      return { slots: slots.filter((s) => s !== Date.parse(b.starts_at)) };
+    } catch {
+      return { slots: [] as number[], error: "Les disponibilités ne peuvent pas être chargées pour le moment." };
     }
   });

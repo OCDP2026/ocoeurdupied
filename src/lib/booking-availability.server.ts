@@ -46,6 +46,7 @@ export async function freeSlots(
   practitioner: PractitionerId,
   duration: number,
   location: BookingLocation,
+  exclude?: { bookingId?: string; eventId?: string | null },
 ) {
   if (!upcomingDates(Date.now()).some((day) => day.date === date)) return [];
   const hours = await openingHours();
@@ -64,6 +65,7 @@ export async function freeSlots(
   );
   const busy: Interval[] = events
     .filter((e) => calendarEventBlocks(e, practitioner))
+    .filter((e) => !exclude?.eventId || e.id !== exclude.eventId)
     .map((e) => {
       if (e.start.date && e.end.date)
         return { start: brusselsToUtc(e.start.date, 0), end: brusselsToUtc(e.end.date, 0) };
@@ -77,14 +79,14 @@ export async function freeSlots(
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: reserved, error } = await supabaseAdmin
     .from("bookings")
-    .select("starts_at,ends_at")
+    .select("id,starts_at,ends_at")
     .eq("practitioner", practitioners.find((p) => p.id === practitioner)?.name ?? "")
     .neq("status", "cancelled")
     .lt("starts_at", new Date(dayEnd).toISOString())
     .gt("ends_at", new Date(dayStart).toISOString());
   if (error) throw new Error("Réservations indisponibles");
   busy.push(
-    ...(reserved ?? []).map((b) => ({
+    ...(reserved ?? []).filter((b) => b.id !== exclude?.bookingId).map((b) => ({
       start: Date.parse(b.starts_at),
       end: Date.parse(b.ends_at),
     })),
