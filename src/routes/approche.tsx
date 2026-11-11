@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { HeartHandshake, ShieldCheck, Footprints } from "lucide-react";
 import { ContactBand } from "@/components/site-shell";
 import { commitment, pageMeta, practiceIntro, SHARE_IMAGE } from "@/lib/site-content";
-import carePhoto from "@/assets/pedicure-care.jpg";
+import carePhoto from "@/assets/pedicure-care.webp";
 
 export const Route = createFileRoute("/approche")({ staticData: { sitemap: true }, head: () => pageMeta("Mon approche — Ô Cœur du Pied", "Diplômée et passionnée par la santé du pied : rigueur clinique, protocoles d’hygiène et de stérilisation, écoute attentive et intervention sur-mesure au cabinet ou à domicile.", SHARE_IMAGE, "/approche"), component: Approche });
 function Approche() {

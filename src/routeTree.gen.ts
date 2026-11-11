@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ApprocheRouteImport } from './routes/approche'
 import { Route as ConfidentialiteRouteImport } from './routes/confidentialite'
+import { Route as ConseilsRouteImport } from './routes/conseils'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as DiscuterAvecIaRouteImport } from './routes/discuter-avec-ia'
 import { Route as EquipeRouteImport } from './routes/equipe'
@@ -21,12 +22,15 @@ import { Route as GererRendezVousRouteImport } from './routes/gerer-rendez-vous'
 import { Route as MentionsLegalesRouteImport } from './routes/mentions-legales'
 import { Route as OutilsRouteImport } from './routes/outils'
 import { Route as PaiementRouteImport } from './routes/paiement'
+import { Route as PedicureADomicileRouteImport } from './routes/pedicure-a-domicile'
 import { Route as ReglementRouteImport } from './routes/reglement'
 import { Route as RendezVousRouteImport } from './routes/rendez-vous'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SoinsRouteImport } from './routes/soins'
 import { Route as TarifsRouteImport } from './routes/tarifs'
+import { Route as ConseilsSlugRouteImport } from './routes/conseils_.$slug'
+import { Route as PedicureADomicileCommuneRouteImport } from './routes/pedicure-a-domicile_.$commune'
 import { Route as SoinsSlugRouteImport } from './routes/soins_.$slug'
 import { Route as ApiPublicAssistantRouteImport } from './routes/api.public.assistant'
 import { Route as ApiPublicJobsBookingRemindersRouteImport } from './routes/api/public/jobs/booking-reminders'
@@ -51,6 +55,11 @@ const ApprocheRoute = ApprocheRouteImport.update({
 const ConfidentialiteRoute = ConfidentialiteRouteImport.update({
   id: '/confidentialite',
   path: '/confidentialite',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConseilsRoute = ConseilsRouteImport.update({
+  id: '/conseils',
+  path: '/conseils',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContactRoute = ContactRouteImport.update({
@@ -93,6 +102,11 @@ const PaiementRoute = PaiementRouteImport.update({
   path: '/paiement',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PedicureADomicileRoute = PedicureADomicileRouteImport.update({
+  id: '/pedicure-a-domicile',
+  path: '/pedicure-a-domicile',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReglementRoute = ReglementRouteImport.update({
   id: '/reglement',
   path: '/reglement',
@@ -123,6 +137,17 @@ const TarifsRoute = TarifsRouteImport.update({
   path: '/tarifs',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConseilsSlugRoute = ConseilsSlugRouteImport.update({
+  id: '/conseils_/$slug',
+  path: '/conseils/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PedicureADomicileCommuneRoute =
+  PedicureADomicileCommuneRouteImport.update({
+    id: '/pedicure-a-domicile_/$commune',
+    path: '/pedicure-a-domicile/$commune',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const SoinsSlugRoute = SoinsSlugRouteImport.update({
   id: '/soins_/$slug',
   path: '/soins/$slug',
@@ -157,6 +182,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/approche': typeof ApprocheRoute
   '/confidentialite': typeof ConfidentialiteRoute
+  '/conseils': typeof ConseilsRoute
   '/contact': typeof ContactRoute
   '/discuter-avec-ia': typeof DiscuterAvecIaRoute
   '/equipe': typeof EquipeRoute
@@ -165,12 +191,15 @@ export interface FileRoutesByFullPath {
   '/mentions-legales': typeof MentionsLegalesRoute
   '/outils': typeof OutilsRoute
   '/paiement': typeof PaiementRoute
+  '/pedicure-a-domicile': typeof PedicureADomicileRoute
   '/reglement': typeof ReglementRoute
   '/rendez-vous': typeof RendezVousRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/soins': typeof SoinsRoute
   '/tarifs': typeof TarifsRoute
+  '/conseils/$slug': typeof ConseilsSlugRoute
+  '/pedicure-a-domicile/$commune': typeof PedicureADomicileCommuneRoute
   '/soins/$slug': typeof SoinsSlugRoute
   '/api/public/assistant': typeof ApiPublicAssistantRoute
   '/api/public/jobs/booking-reminders': typeof ApiPublicJobsBookingRemindersRoute
@@ -182,6 +211,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/approche': typeof ApprocheRoute
   '/confidentialite': typeof ConfidentialiteRoute
+  '/conseils': typeof ConseilsRoute
   '/contact': typeof ContactRoute
   '/discuter-avec-ia': typeof DiscuterAvecIaRoute
   '/equipe': typeof EquipeRoute
@@ -190,12 +220,15 @@ export interface FileRoutesByTo {
   '/mentions-legales': typeof MentionsLegalesRoute
   '/outils': typeof OutilsRoute
   '/paiement': typeof PaiementRoute
+  '/pedicure-a-domicile': typeof PedicureADomicileRoute
   '/reglement': typeof ReglementRoute
   '/rendez-vous': typeof RendezVousRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/soins': typeof SoinsRoute
   '/tarifs': typeof TarifsRoute
+  '/conseils/$slug': typeof ConseilsSlugRoute
+  '/pedicure-a-domicile/$commune': typeof PedicureADomicileCommuneRoute
   '/soins/$slug': typeof SoinsSlugRoute
   '/api/public/assistant': typeof ApiPublicAssistantRoute
   '/api/public/jobs/booking-reminders': typeof ApiPublicJobsBookingRemindersRoute
@@ -208,6 +241,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/approche': typeof ApprocheRoute
   '/confidentialite': typeof ConfidentialiteRoute
+  '/conseils': typeof ConseilsRoute
   '/contact': typeof ContactRoute
   '/discuter-avec-ia': typeof DiscuterAvecIaRoute
   '/equipe': typeof EquipeRoute
@@ -216,12 +250,15 @@ export interface FileRoutesById {
   '/mentions-legales': typeof MentionsLegalesRoute
   '/outils': typeof OutilsRoute
   '/paiement': typeof PaiementRoute
+  '/pedicure-a-domicile': typeof PedicureADomicileRoute
   '/reglement': typeof ReglementRoute
   '/rendez-vous': typeof RendezVousRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/soins': typeof SoinsRoute
   '/tarifs': typeof TarifsRoute
+  '/conseils_/$slug': typeof ConseilsSlugRoute
+  '/pedicure-a-domicile_/$commune': typeof PedicureADomicileCommuneRoute
   '/soins_/$slug': typeof SoinsSlugRoute
   '/api/public/assistant': typeof ApiPublicAssistantRoute
   '/api/public/jobs/booking-reminders': typeof ApiPublicJobsBookingRemindersRoute
@@ -235,6 +272,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/approche'
     | '/confidentialite'
+    | '/conseils'
     | '/contact'
     | '/discuter-avec-ia'
     | '/equipe'
@@ -243,12 +281,15 @@ export interface FileRouteTypes {
     | '/mentions-legales'
     | '/outils'
     | '/paiement'
+    | '/pedicure-a-domicile'
     | '/reglement'
     | '/rendez-vous'
     | '/reset-password'
     | '/sitemap.xml'
     | '/soins'
     | '/tarifs'
+    | '/conseils/$slug'
+    | '/pedicure-a-domicile/$commune'
     | '/soins/$slug'
     | '/api/public/assistant'
     | '/api/public/jobs/booking-reminders'
@@ -260,6 +301,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/approche'
     | '/confidentialite'
+    | '/conseils'
     | '/contact'
     | '/discuter-avec-ia'
     | '/equipe'
@@ -268,12 +310,15 @@ export interface FileRouteTypes {
     | '/mentions-legales'
     | '/outils'
     | '/paiement'
+    | '/pedicure-a-domicile'
     | '/reglement'
     | '/rendez-vous'
     | '/reset-password'
     | '/sitemap.xml'
     | '/soins'
     | '/tarifs'
+    | '/conseils/$slug'
+    | '/pedicure-a-domicile/$commune'
     | '/soins/$slug'
     | '/api/public/assistant'
     | '/api/public/jobs/booking-reminders'
@@ -285,6 +330,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/approche'
     | '/confidentialite'
+    | '/conseils'
     | '/contact'
     | '/discuter-avec-ia'
     | '/equipe'
@@ -293,12 +339,15 @@ export interface FileRouteTypes {
     | '/mentions-legales'
     | '/outils'
     | '/paiement'
+    | '/pedicure-a-domicile'
     | '/reglement'
     | '/rendez-vous'
     | '/reset-password'
     | '/sitemap.xml'
     | '/soins'
     | '/tarifs'
+    | '/conseils_/$slug'
+    | '/pedicure-a-domicile_/$commune'
     | '/soins_/$slug'
     | '/api/public/assistant'
     | '/api/public/jobs/booking-reminders'
@@ -311,6 +360,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   ApprocheRoute: typeof ApprocheRoute
   ConfidentialiteRoute: typeof ConfidentialiteRoute
+  ConseilsRoute: typeof ConseilsRoute
   ContactRoute: typeof ContactRoute
   DiscuterAvecIaRoute: typeof DiscuterAvecIaRoute
   EquipeRoute: typeof EquipeRoute
@@ -319,12 +369,15 @@ export interface RootRouteChildren {
   MentionsLegalesRoute: typeof MentionsLegalesRoute
   OutilsRoute: typeof OutilsRoute
   PaiementRoute: typeof PaiementRoute
+  PedicureADomicileRoute: typeof PedicureADomicileRoute
   ReglementRoute: typeof ReglementRoute
   RendezVousRoute: typeof RendezVousRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SoinsRoute: typeof SoinsRoute
   TarifsRoute: typeof TarifsRoute
+  ConseilsSlugRoute: typeof ConseilsSlugRoute
+  PedicureADomicileCommuneRoute: typeof PedicureADomicileCommuneRoute
   SoinsSlugRoute: typeof SoinsSlugRoute
   ApiPublicAssistantRoute: typeof ApiPublicAssistantRoute
   ApiPublicJobsBookingRemindersRoute: typeof ApiPublicJobsBookingRemindersRoute
@@ -360,6 +413,13 @@ declare module '@tanstack/react-router' {
       path: '/confidentialite'
       fullPath: '/confidentialite'
       preLoaderRoute: typeof ConfidentialiteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/conseils': {
+      id: '/conseils'
+      path: '/conseils'
+      fullPath: '/conseils'
+      preLoaderRoute: typeof ConseilsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/contact': {
@@ -418,6 +478,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PaiementRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pedicure-a-domicile': {
+      id: '/pedicure-a-domicile'
+      path: '/pedicure-a-domicile'
+      fullPath: '/pedicure-a-domicile'
+      preLoaderRoute: typeof PedicureADomicileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reglement': {
       id: '/reglement'
       path: '/reglement'
@@ -458,6 +525,20 @@ declare module '@tanstack/react-router' {
       path: '/tarifs'
       fullPath: '/tarifs'
       preLoaderRoute: typeof TarifsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/conseils_/$slug': {
+      id: '/conseils_/$slug'
+      path: '/conseils/$slug'
+      fullPath: '/conseils/$slug'
+      preLoaderRoute: typeof ConseilsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pedicure-a-domicile_/$commune': {
+      id: '/pedicure-a-domicile_/$commune'
+      path: '/pedicure-a-domicile/$commune'
+      fullPath: '/pedicure-a-domicile/$commune'
+      preLoaderRoute: typeof PedicureADomicileCommuneRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/soins_/$slug': {
@@ -503,6 +584,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   ApprocheRoute: ApprocheRoute,
   ConfidentialiteRoute: ConfidentialiteRoute,
+  ConseilsRoute: ConseilsRoute,
   ContactRoute: ContactRoute,
   DiscuterAvecIaRoute: DiscuterAvecIaRoute,
   EquipeRoute: EquipeRoute,
@@ -511,12 +593,15 @@ const rootRouteChildren: RootRouteChildren = {
   MentionsLegalesRoute: MentionsLegalesRoute,
   OutilsRoute: OutilsRoute,
   PaiementRoute: PaiementRoute,
+  PedicureADomicileRoute: PedicureADomicileRoute,
   ReglementRoute: ReglementRoute,
   RendezVousRoute: RendezVousRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SoinsRoute: SoinsRoute,
   TarifsRoute: TarifsRoute,
+  ConseilsSlugRoute: ConseilsSlugRoute,
+  PedicureADomicileCommuneRoute: PedicureADomicileCommuneRoute,
   SoinsSlugRoute: SoinsSlugRoute,
   ApiPublicAssistantRoute: ApiPublicAssistantRoute,
   ApiPublicJobsBookingRemindersRoute: ApiPublicJobsBookingRemindersRoute,

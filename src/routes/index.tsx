@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { ContactBand } from "@/components/site-shell";
 import { carePages, MEDICAL_REMINDER } from "@/lib/care-pages";
 import { CABINET, SITE_URL, careCoverage, careItems, pageMeta, practiceIntro, SHARE_IMAGE, specializations } from "@/lib/site-content";
-import carePhoto from "@/assets/pedicure-care.jpg";
+import carePhoto from "@/assets/pedicure-care.webp";
 import logoAsset from "@/assets/logo.png.asset.json";
 
 // Aucune donnée inventée : horaires, géolocalisation et fourchette de prix ajoutés quand ils seront fournis.

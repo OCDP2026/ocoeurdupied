@@ -1,13 +1,13 @@
-import imgCabinet from "@/assets/soin-cabinet.jpg";
-import imgDomicile from "@/assets/soin-domicile.jpg";
-import imgOngle from "@/assets/soin-ongle.jpg";
-import imgDiabetique from "@/assets/soin-diabetique.jpg";
-import imgCutane from "@/assets/soin-cutane.jpg";
-import imgBilan from "@/assets/bilan-podologique.jpg";
-import imgOrthonyxie from "@/assets/soin-orthonyxie.jpg";
-import imgPansement from "@/assets/soin-pansement.jpg";
-import imgSportif from "@/assets/soin-sportif.jpg";
-import imgEnfant from "@/assets/soin-enfant.jpg";
+import imgCabinet from "@/assets/soin-cabinet.webp";
+import imgDomicile from "@/assets/soin-domicile.webp";
+import imgOngle from "@/assets/soin-ongle.webp";
+import imgDiabetique from "@/assets/soin-diabetique.webp";
+import imgCutane from "@/assets/soin-cutane.webp";
+import imgBilan from "@/assets/bilan-podologique.webp";
+import imgOrthonyxie from "@/assets/soin-orthonyxie.webp";
+import imgPansement from "@/assets/soin-pansement.webp";
+import imgSportif from "@/assets/soin-sportif.webp";
+import imgEnfant from "@/assets/soin-enfant.webp";
 import feetGuide from "@/assets/guide-pieds-a-risques.pdf.asset.json";
 
 export const careItems = [
@@ -97,7 +97,7 @@ export const homeVisitNote = "À domicile, le paiement s’effectue à la fin du
 export const SHARE_IMAGE = "https://ocoeurdupied.be/og-image.jpg";
 
 export const SITE_URL = "https://ocoeurdupied.be";
-export const CABINET = { name: "Ô Cœur du Pied", street: "Eeuwfeestlaan 6", postalCode: "1860", city: "Meise", phone: "0476 79 43 09", phoneHref: "tel:+32476794309", email: "info.ocdp@gmail.com", vat: "[À COMPLÉTER]", googleUrl: "https://share.google/wqZiQa7VoYQXDxTXB" };
+export const CABINET = { name: "Ô Cœur du Pied", street: "Eeuwfeestlaan 6", postalCode: "1860", city: "Meise", phone: "0476 79 43 09", phoneHref: "tel:+32476794309", email: "info.ocdp@gmail.com", vat: "BE0761576494", editor: "S. Lincz", googleUrl: "https://share.google/wqZiQa7VoYQXDxTXB" };
 
 export function pageMeta(title: string, description: string, image?: string, path?: string, noindex = false) {
   const url = path ? `${SITE_URL}${path}` : undefined;

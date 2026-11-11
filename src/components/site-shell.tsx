@@ -39,6 +39,12 @@ export function SiteHeader() {
       <Link to="/contact" className="nav-link" onClick={() => setOpen(false)}>
         Contact
       </Link>
+      <Link to="/pedicure-a-domicile" className="nav-link" onClick={() => setOpen(false)}>
+        À domicile
+      </Link>
+      <Link to="/conseils" className="nav-link" onClick={() => setOpen(false)}>
+        Conseils
+      </Link>
       <Link to="/tarifs" className="nav-link" onClick={() => setOpen(false)}>
         Tarifs
       </Link>
@@ -128,6 +134,8 @@ export function SiteFooter() {
           <Link to="/approche">Mon approche</Link>
           <Link to="/equipe">L’équipe</Link>
           <Link to="/contact">Contact</Link>
+          <Link to="/pedicure-a-domicile">Soins à domicile</Link>
+          <Link to="/conseils">Conseils</Link>
           <Link to="/tarifs">Tarifs</Link>
           <Link to="/faq">FAQ</Link>
           {carePages.map((c) => (

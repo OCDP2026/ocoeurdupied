@@ -1,13 +1,13 @@
-import child from "@/assets/soin-enfant.jpg";
-import nail from "@/assets/soin-ongle.jpg";
-import diabetes from "@/assets/soin-diabetique.jpg";
-import orthonyxia from "@/assets/soin-orthonyxie.jpg";
-import sport from "@/assets/soin-sportif.jpg";
-import orthoplasty from "@/assets/specialisation-orthoplastie.jpg";
-import geriatric from "@/assets/specialisation-geriatrique.jpg";
-import oncology from "@/assets/specialisation-oncologique.jpg";
-import fungal from "@/assets/specialisation-mycoses.jpg";
-import fissures from "@/assets/specialisation-crevasses.jpg";
+import child from "@/assets/soin-enfant.webp";
+import nail from "@/assets/soin-ongle.webp";
+import diabetes from "@/assets/soin-diabetique.webp";
+import orthonyxia from "@/assets/soin-orthonyxie.webp";
+import sport from "@/assets/soin-sportif.webp";
+import orthoplasty from "@/assets/specialisation-orthoplastie.webp";
+import geriatric from "@/assets/specialisation-geriatrique.webp";
+import oncology from "@/assets/specialisation-oncologique.webp";
+import fungal from "@/assets/specialisation-mycoses.webp";
+import fissures from "@/assets/specialisation-crevasses.webp";
 
 /** Reuse approved artwork; keep illustration selection independent of medical advice. */
 export const specializationImages: Record<string, string> = {

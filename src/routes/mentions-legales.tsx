@@ -12,7 +12,8 @@ function Page() {
     <section className="page-intro"><div className="site-width"><h1>Mentions légales</h1></div></section>
     <section className="site-width section-space help-width care-article">
       <p>{CABINET.name} — {CABINET.street}, {CABINET.postalCode} {CABINET.city}. Téléphone : {CABINET.phone}. E-mail : {CABINET.email}.</p>
-      <p>Numéro d’entreprise : {CABINET.vat}. Responsable : [À COMPLÉTER].</p>
+      <p>Nom commercial : {CABINET.name}, édité par {CABINET.editor}. Numéro d’entreprise (BCE) : {CABINET.vat}.</p>
+      <p>Les soins sont dispensés par des praticiennes indépendantes effectuant leurs prestations en leur nom propre.</p>
       <p>Hébergement : Lovable. Le contenu de ce site est fourni à titre informatif et ne remplace pas un avis médical.</p>
     </section>
   </main>;
