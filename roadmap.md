@@ -1,4 +1,6 @@
 # Site Ô Cœur du Pied
+## Vérification des e-mails du 11 novembre
+- [x] Domaine notify.ocoeurdupied.be actif ; réservation fictive réalisée sur le site en ligne, lien personnel ouvert, déplacement puis annulation vérifiés ; trois événements d’envoi confirmés vers l’adresse de test fournie. La réception dans la boîte du destinataire reste à confirmer ; aucun ancien rendez-vous renvoyé automatiquement.
 ## Espace équipe et outils
 - [x] Ajouter un accès visible « Admin · Équipe » dans le menu et en bas du site.
 - [ ] Créer l’espace Outils réservé à toute l’équipe : agenda Google, commentaires, anamnèse progressive, photos par visite conservées dans Drive, lien dossier depuis l’événement et itinéraires Google Maps/Waze. Nécessite une connexion Drive et des accès personnels sécurisés pour les collègues ; ne pas utiliser de mot de passe collectif pour les dossiers médicaux.
