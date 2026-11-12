@@ -21,7 +21,7 @@ function Page() {
   return <main>
     <section className="page-intro"><div className="site-width"><p className="eyebrow"><Link to="/conseils">Conseils</Link></p><h1>{a.h1}</h1><p className="section-description">{a.description}</p></div></section>
     <article className="site-width section-space help-width care-article">
-      {a.sections.map((s) => <section key={s.h}><h2>{s.h}</h2>{s.p.map((p) => <p key={p}>{p}</p>)}</section>)}
+      {a.sections.map((s) => <section key={s.h || s.p[0]}>{s.h && <h2>{s.h}</h2>}{s.p.map((p) => <p key={p}>{p}</p>)}</section>)}
       <p><strong>Ces conseils sont généraux et ne remplacent pas un avis médical.</strong></p>
       {a.care && <p>En savoir plus : <Link to="/soins/$slug" params={{ slug: a.care }}>notre soin associé</Link>.</p>}
       <div className="help-actions"><Button asChild variant="medical" size="medical"><Link to="/rendez-vous"><CalendarDays />Prendre rendez-vous</Link></Button></div>

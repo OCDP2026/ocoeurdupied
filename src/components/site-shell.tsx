@@ -31,7 +31,7 @@ export function SiteHeader() {
         Les soins
       </Link>
       <Link to="/approche" className="nav-link" onClick={() => setOpen(false)}>
-        Mon approche
+        Notre approche
       </Link>
       <Link to="/equipe" className="nav-link" onClick={() => setOpen(false)}>
         L’équipe
@@ -131,7 +131,7 @@ export function SiteFooter() {
         <Brand />
         <nav className="footer-nav" aria-label="Navigation de pied de page">
           <Link to="/soins">Les soins</Link>
-          <Link to="/approche">Mon approche</Link>
+          <Link to="/approche">Notre approche</Link>
           <Link to="/equipe">L’équipe</Link>
           <Link to="/contact">Contact</Link>
           <Link to="/pedicure-a-domicile">Soins à domicile</Link>
@@ -167,7 +167,7 @@ export function SiteFooter() {
       </address>
       <div className="footer-bottom">
         <span>© {new Date().getFullYear()} Ô Cœur du Pied. Tous droits réservés.</span>
-        <span>Pédicure médicale spécialisée · La santé de vos pieds au cœur de mon attention.</span>
+        <span>Pédicure médicale spécialisée · La santé de vos pieds au cœur de notre attention.</span>
       </div>
     </footer>
   );

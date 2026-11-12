@@ -71,6 +71,9 @@
   --popover-foreground: oklch(0.129 0.042 264.695);
   --primary: oklch(0.43 0.058 155);
   --primary-foreground: oklch(0.995 0.002 140);
+  --chat-user-bg: oklch(0.43 0.058 155);
+  --chat-user-fg: #ffffff;
+  --btn-solid-fg: #ffffff;
   --secondary: oklch(0.955 0.017 145);
   --secondary-foreground: oklch(0.38 0.045 155);
   --muted: oklch(0.976 0.005 115);
@@ -343,7 +346,11 @@
 .assistant-welcome p { font-size:14px; color:var(--muted-foreground); }
 .assistant-suggestions { display:flex; flex-wrap:wrap; gap:10px; margin-top:26px; }
 .assistant-suggestions button { white-space:normal; height:auto; min-height:36px; text-align:left; }
-.chat-user { background:var(--primary) !important; color:var(--primary-foreground) !important; }
+/* Bulle patient : couleurs fixes, indépendantes du thème, pour rester toujours lisible. */
+.chat-user { background:var(--chat-user-bg) !important; color:var(--chat-user-fg) !important; max-width:85%; overflow-wrap:anywhere; white-space:pre-wrap; }
+.chat-user *, .chat-user p, .chat-user a, .chat-user strong { color:var(--chat-user-fg) !important; }
+/* Boutons pleins : texte toujours blanc, même dans un lien ou un article. */
+.btn-solid, .btn-solid:hover, .btn-solid:visited, .btn-solid *, a.btn-solid { color:var(--btn-solid-fg) !important; text-decoration:none !important; }
 .footer-nav { flex-wrap:wrap; gap:16px; max-width:720px; }
 .desktop-nav { gap:18px; }
 @media(max-width:1150px) { .desktop-nav { display:none; } .mobile-toggle { display:inline-flex; } .mobile-nav { position:absolute; top:104px; inset-inline:0; background:var(--background); z-index:30; padding:24px; border-bottom:1px solid var(--border); display:flex; flex-direction:column; gap:12px; } }
@@ -382,6 +389,6 @@
 .care-article h3 { margin-top: 1.25rem; font-weight: 600; color: var(--foreground); }
 .care-article p, .care-article li { font-size: 1.0625rem; line-height: 1.8; color: var(--muted-foreground); margin-top: .5rem; }
 .care-article ul { list-style: disc; padding-left: 1.25rem; }
-.care-article a { color: var(--primary); text-decoration: underline; }
+.care-article a:not(.btn-solid):not([data-slot="button"]) { color: var(--primary); text-decoration: underline; }
 .call-mobile { display: none; }
 @media (max-width: 1150px) { .call-mobile { display: inline-flex; } }

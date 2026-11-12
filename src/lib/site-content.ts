@@ -17,11 +17,10 @@ export const careItems = [
 ];
 
 export const practiceIntro = [
-  "Diplômée et passionnée par la santé du pied, je vous reçois au cabinet et me déplace à votre domicile (Bruxelles et Brabant flamand) pour une prise en charge experte, minutieuse et résolument humaine.",
-  "Mon approche associe une rigueur stricte — observation des protocoles d’hygiène et de stérilisation — à une écoute attentive. Chaque pied est unique : je construis mon intervention sur-mesure pour vous offrir un soulagement durable et préserver votre mobilité au quotidien.",
+  "Diplômées et passionnées par la santé du pied, nous vous recevons au cabinet et nous déplaçons à votre domicile (Bruxelles et Brabant flamand) pour une prise en charge minutieuse et résolument humaine. Soucieuses de maintenir un niveau d'exigence élevé, nous suivons régulièrement des formations continues pour actualiser nos compétences et intégrer les dernières évolutions de notre secteur afin de vous offrir les soins les plus adaptés à vos besoins. Notre approche associe une rigueur stricte — application irréprochable des protocoles d'hygiène et de stérilisation — à une écoute attentive. Chaque pied est unique : nous construisons chaque intervention sur mesure. De plus, nous travaillons en synergie avec un réseau pluridisciplinaire de professionnels de la santé (médecins, infirmiers, kinésithérapeutes, orthopédistes, chirurgiens) afin de vous orienter directement vers l'interlocuteur pertinent dès que votre situation nécessite une prise en charge complémentaire.",
 ];
 
-export const commitment = "Qu’il s’agisse d’une urgence douloureuse, d’un soin d’entretien ou d’un accompagnement préventif, je m’engage à vous prodiguer des soins de précision dans une atmosphère bienveillante.";
+export const commitment = "Qu’il s’agisse d’une urgence douloureuse, d’un soin d’entretien ou d’un accompagnement préventif, nous nous engageons à vous prodiguer des soins de précision dans une atmosphère bienveillante.";
 
 export const careCoverage = "Soins de pédicurie médicale spécialisée au cabinet et à domicile (Bruxelles & Brabant flamand).";
 
