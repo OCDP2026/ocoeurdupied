@@ -87,6 +87,8 @@ export const changeManagedBooking = createServerFn({ method: "POST" })
     const { data: locked, error: lockError } = await supabaseAdmin
       .from("bookings")
       .update({
+        last_actor_name: "Patient (lien personnel)",
+        last_actor_id: null,
         operation_id: operation,
         status: "changing",
         ...(data.action === "reschedule" && data.start !== undefined

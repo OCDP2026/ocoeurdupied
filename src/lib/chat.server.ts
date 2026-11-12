@@ -1,5 +1,6 @@
 import { convertToModelMessages, validateUIMessages } from "ai";
 import { z } from "zod";
+import { parseChatInput } from "./chat-input";
 import { createResponsesCall } from "./ai/responses.server.ts";
 import { faqItems, policyArticles } from "./cabinet-policy";
 import { careItems, expertiseItems, techniques, careCoverage } from "./site-content";
@@ -25,29 +26,7 @@ export async function handleChat(request: Request) {
       return new Response("Cet échange est trop long. Veuillez commencer un nouvel échange.", {
         status: 400,
       });
-    const input = z
-      .object({
-        messages: z
-          .array(
-            z
-              .object({
-                id: z.string().max(200),
-                role: z.enum(["user", "assistant"]),
-                parts: z
-                  .array(
-                    z
-                      .object({ type: z.string().max(50), text: z.string().max(12000) })
-                      .passthrough(),
-                  )
-                  .max(50),
-              })
-              .passthrough(),
-          )
-          .min(1)
-          .max(100),
-      })
-      .parse(JSON.parse(raw));
-    const messages = await validateUIMessages({ messages: input.messages });
+    const messages = await validateUIMessages({ messages: parseChatInput(JSON.parse(raw)) });
     const context = JSON.stringify({
       faqItems,
       policyArticles,
@@ -61,7 +40,7 @@ export async function handleChat(request: Request) {
       request,
       { apiKey: key, baseURL: "https://ai.gateway.lovable.dev/v1", model: "openai/gpt-6-astra" },
       await convertToModelMessages(messages),
-      instructions,
+      `${instructions} Style : réponds directement à la question, en quelques phrases concrètes. Écris au nom de l’équipe (« nous »). Évite les superlatifs, les promesses de résultat, les introductions toutes faites et les répétitions des conditions qui ne concernent pas la question. Ne répète pas une salutation à chaque réponse.`,
       messages,
       async (status, message) => {
         if (status === 402 || status === 403) {

@@ -109,8 +109,8 @@ export function ContactBand() {
     <section className="contact-band">
       <div className="site-width">
         <div>
-          <h2>Faites le premier pas vers plus de confort.</h2>
-          <p>Un moment dédié à vos pieds, une attention dédiée à vous.</p>
+          <h2>Prenons soin de vos pieds.</h2>
+          <p>Au cabinet à Meise ou chez vous. Choisissez votre rendez-vous.</p>
         </div>
         <Button variant="medical" size="medical" asChild>
           <Link to="/rendez-vous">

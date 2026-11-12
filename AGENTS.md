@@ -10,6 +10,9 @@
 <!-- LOVABLE:END -->
 
 ## Application rules
+- Monthly accounts are linked to bookings, explicitly marked performed, and editable only by active assigned practitioners or admins; CSV export neutralizes spreadsheet formulas.
+- Booking audit entries are append-only trigger records; resolve authenticated actors from protected team membership, and tag patient actions only after validating their private token.
+- Patient chat validation accepts AI SDK step-start and reasoning parts with their metadata so accumulated multi-turn messages remain valid without transcript storage.
 - Patient AI uses AI Elements and a server-only streaming gateway with session-only messages; no transcript storage, so no patient history is retained by this application.
 - Patient booking changes require a high-entropy private token stored only as a hash; reserve time ranges before narrowly patching Google events to preserve their existing notes and attachments.
 - Keep cancellation amounts and 24-hour thresholds in the browser-safe cabinet policy module shared by the form, FAQ, regulations, AI context and server validation.

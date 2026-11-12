@@ -103,6 +103,7 @@ export const createBooking = createServerFn({ method: "POST" })
     const { data: reservation, error: reserveError } = await supabaseAdmin
       .from("bookings")
       .insert({
+        last_actor_name: "Patient (réservation en ligne)",
         management_token_hash: managementHash,
         terms_accepted_at: new Date().toISOString(),
         practitioner: p.name,

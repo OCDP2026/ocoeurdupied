@@ -38,6 +38,94 @@ export type Database = {
         }
         Relationships: []
       }
+      booking_accounts: {
+        Row: {
+          amount_cents: number
+          booking_id: string
+          charge_mode: string
+          commission_percent: number
+          performed: boolean
+          rent_cents: number
+          updated_at: string
+          updated_by: string
+        }
+        Insert: {
+          amount_cents: number
+          booking_id: string
+          charge_mode?: string
+          commission_percent?: number
+          performed?: boolean
+          rent_cents?: number
+          updated_at?: string
+          updated_by?: string
+        }
+        Update: {
+          amount_cents?: number
+          booking_id?: string
+          charge_mode?: string
+          commission_percent?: number
+          performed?: boolean
+          rent_cents?: number
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_accounts_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: true
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      booking_history: {
+        Row: {
+          action: string
+          actor_id: string | null
+          actor_name: string
+          booking_id: string
+          created_at: string
+          id: string
+          new_start: string | null
+          new_status: string | null
+          old_start: string | null
+          old_status: string | null
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          actor_name: string
+          booking_id: string
+          created_at?: string
+          id?: string
+          new_start?: string | null
+          new_status?: string | null
+          old_start?: string | null
+          old_status?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          actor_name?: string
+          booking_id?: string
+          created_at?: string
+          id?: string
+          new_start?: string | null
+          new_status?: string | null
+          old_start?: string | null
+          old_status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_history_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bookings: {
         Row: {
           address: string
@@ -53,6 +141,8 @@ export type Database = {
           ends_at: string
           first_name: string
           id: string
+          last_actor_id: string | null
+          last_actor_name: string | null
           last_name: string
           location: string
           management_token_hash: string | null
@@ -84,6 +174,8 @@ export type Database = {
           ends_at: string
           first_name: string
           id?: string
+          last_actor_id?: string | null
+          last_actor_name?: string | null
           last_name: string
           location: string
           management_token_hash?: string | null
@@ -115,6 +207,8 @@ export type Database = {
           ends_at?: string
           first_name?: string
           id?: string
+          last_actor_id?: string | null
+          last_actor_name?: string | null
           last_name?: string
           location?: string
           management_token_hash?: string | null
@@ -238,6 +332,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_access_booking: { Args: { _booking_id: string }; Returns: boolean }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

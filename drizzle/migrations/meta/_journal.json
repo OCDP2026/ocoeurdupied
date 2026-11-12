@@ -43,6 +43,13 @@
       "when": 1794142841437,
       "tag": "0005_team_access_and_daily_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794445303482,
+      "tag": "0006_booking_audit_and_monthly_accounts",
+      "breakpoints": true
     }
   ]
 }

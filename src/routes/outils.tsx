@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { TeamLogin } from "@/components/team-login";
+import { TeamBookings } from "@/components/team-bookings";
 
 export const Route = createFileRoute("/outils")({
   staticData: { sitemap: false },
@@ -92,6 +93,7 @@ function Tools({ session }: { session: Session }) {
         )}
         <Button variant="ghost" onClick={() => supabase.auth.signOut()}>Se déconnecter</Button>
       </div>
+      <TeamBookings />
       <DailyChat userId={session.user.id} name={state.name} />
       {state.admin && <AccessManager />}
     </div>

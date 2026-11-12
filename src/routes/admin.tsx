@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { TeamLogin } from "@/components/team-login";
 import { getTeamData } from "@/lib/booking.functions";
 import { adminCategories, postalCodeOf, type AdminFilter } from "@/lib/admin-bookings";
+import { BookingHistory } from "@/components/team-bookings";
 
 export const Route = createFileRoute("/admin")({
   staticData: { sitemap: false },
@@ -133,6 +134,7 @@ function Dashboard() {
                     )}
                     {cats.includes("modified") && <span className="block">Modifié ({b.reschedule_count}×)</span>}
                     {cats.length === 0 && <span>Confirmé</span>}
+                    <details><summary className="cursor-pointer py-2 underline">Historique</summary><BookingHistory bookingId={b.id} /></details>
                   </td>
                 </tr>
               );

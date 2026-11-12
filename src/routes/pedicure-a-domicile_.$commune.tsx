@@ -18,7 +18,8 @@ export const Route = createFileRoute("/pedicure-a-domicile_/$commune")({
 });
 
 function Page() {
-  const z = zoneBySlug(Route.useLoaderData().slug)!;
+  const z = zoneBySlug(Route.useLoaderData().slug);
+  if (!z) return null;
   const near = homeZones.filter((o) => o.slug !== z.slug && o.region === z.region).sort((a, b) => Math.hypot(a.lat - z.lat, a.lng - z.lng) - Math.hypot(b.lat - z.lat, b.lng - z.lng)).slice(0, 6);
   return <main>
     <section className="page-intro"><div className="site-width"><p className="eyebrow"><Link to="/pedicure-a-domicile">Soins à domicile</Link></p><h1>Pédicure médicale à domicile à {z.name}</h1><p className="section-description">Code postal {z.code} · {z.region}</p></div></section>
