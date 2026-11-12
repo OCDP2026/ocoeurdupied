@@ -79,6 +79,38 @@ export type Database = {
           },
         ]
       }
+      booking_anamneses: {
+        Row: {
+          booking_id: string
+          dossier: Json
+          updated_at: string
+          updated_by: string
+          version: number
+        }
+        Insert: {
+          booking_id: string
+          dossier?: Json
+          updated_at?: string
+          updated_by?: string
+          version?: number
+        }
+        Update: {
+          booking_id?: string
+          dossier?: Json
+          updated_at?: string
+          updated_by?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_anamneses_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: true
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       booking_history: {
         Row: {
           action: string
@@ -134,6 +166,7 @@ export type Database = {
           cancellation_fee_cents: number
           cancelled_at: string | null
           care: string
+          change_original_start: string | null
           checkout_session_id: string | null
           created_at: string
           deposit_paid_cents: number
@@ -167,6 +200,7 @@ export type Database = {
           cancellation_fee_cents?: number
           cancelled_at?: string | null
           care: string
+          change_original_start?: string | null
           checkout_session_id?: string | null
           created_at?: string
           deposit_paid_cents?: number
@@ -200,6 +234,7 @@ export type Database = {
           cancellation_fee_cents?: number
           cancelled_at?: string | null
           care?: string
+          change_original_start?: string | null
           checkout_session_id?: string | null
           created_at?: string
           deposit_paid_cents?: number

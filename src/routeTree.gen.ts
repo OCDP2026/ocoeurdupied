@@ -29,6 +29,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SoinsRouteImport } from './routes/soins'
 import { Route as TarifsRouteImport } from './routes/tarifs'
+import { Route as AnamneseBookingIdRouteImport } from './routes/anamnese.$bookingId'
 import { Route as ConseilsSlugRouteImport } from './routes/conseils_.$slug'
 import { Route as PedicureADomicileCommuneRouteImport } from './routes/pedicure-a-domicile_.$commune'
 import { Route as SoinsSlugRouteImport } from './routes/soins_.$slug'
@@ -137,6 +138,11 @@ const TarifsRoute = TarifsRouteImport.update({
   path: '/tarifs',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AnamneseBookingIdRoute = AnamneseBookingIdRouteImport.update({
+  id: '/anamnese/$bookingId',
+  path: '/anamnese/$bookingId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ConseilsSlugRoute = ConseilsSlugRouteImport.update({
   id: '/conseils_/$slug',
   path: '/conseils/$slug',
@@ -198,6 +204,7 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/soins': typeof SoinsRoute
   '/tarifs': typeof TarifsRoute
+  '/anamnese/$bookingId': typeof AnamneseBookingIdRoute
   '/conseils/$slug': typeof ConseilsSlugRoute
   '/pedicure-a-domicile/$commune': typeof PedicureADomicileCommuneRoute
   '/soins/$slug': typeof SoinsSlugRoute
@@ -227,6 +234,7 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/soins': typeof SoinsRoute
   '/tarifs': typeof TarifsRoute
+  '/anamnese/$bookingId': typeof AnamneseBookingIdRoute
   '/conseils/$slug': typeof ConseilsSlugRoute
   '/pedicure-a-domicile/$commune': typeof PedicureADomicileCommuneRoute
   '/soins/$slug': typeof SoinsSlugRoute
@@ -257,6 +265,7 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/soins': typeof SoinsRoute
   '/tarifs': typeof TarifsRoute
+  '/anamnese/$bookingId': typeof AnamneseBookingIdRoute
   '/conseils_/$slug': typeof ConseilsSlugRoute
   '/pedicure-a-domicile_/$commune': typeof PedicureADomicileCommuneRoute
   '/soins_/$slug': typeof SoinsSlugRoute
@@ -288,6 +297,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/soins'
     | '/tarifs'
+    | '/anamnese/$bookingId'
     | '/conseils/$slug'
     | '/pedicure-a-domicile/$commune'
     | '/soins/$slug'
@@ -317,6 +327,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/soins'
     | '/tarifs'
+    | '/anamnese/$bookingId'
     | '/conseils/$slug'
     | '/pedicure-a-domicile/$commune'
     | '/soins/$slug'
@@ -346,6 +357,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/soins'
     | '/tarifs'
+    | '/anamnese/$bookingId'
     | '/conseils_/$slug'
     | '/pedicure-a-domicile_/$commune'
     | '/soins_/$slug'
@@ -376,6 +388,7 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SoinsRoute: typeof SoinsRoute
   TarifsRoute: typeof TarifsRoute
+  AnamneseBookingIdRoute: typeof AnamneseBookingIdRoute
   ConseilsSlugRoute: typeof ConseilsSlugRoute
   PedicureADomicileCommuneRoute: typeof PedicureADomicileCommuneRoute
   SoinsSlugRoute: typeof SoinsSlugRoute
@@ -527,6 +540,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TarifsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/anamnese/$bookingId': {
+      id: '/anamnese/$bookingId'
+      path: '/anamnese/$bookingId'
+      fullPath: '/anamnese/$bookingId'
+      preLoaderRoute: typeof AnamneseBookingIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/conseils_/$slug': {
       id: '/conseils_/$slug'
       path: '/conseils/$slug'
@@ -600,6 +620,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SoinsRoute: SoinsRoute,
   TarifsRoute: TarifsRoute,
+  AnamneseBookingIdRoute: AnamneseBookingIdRoute,
   ConseilsSlugRoute: ConseilsSlugRoute,
   PedicureADomicileCommuneRoute: PedicureADomicileCommuneRoute,
   SoinsSlugRoute: SoinsSlugRoute,

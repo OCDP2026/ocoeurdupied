@@ -1,0 +1,193 @@
+import { AlertTriangle, History, User, Phone, Stethoscope, ClipboardCheck, Plus, Trash2, Check, Bandage } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, Field, Choice, PhotoPicker } from "./form";
+import { ACTES, uid, type Patient, type Visit } from "@/lib/anamnesis/model";
+import { PRACTITIONERS } from "@/lib/anamnesis/podology";
+type SetP = <K extends keyof Patient>(k: K, v: Patient[K]) => void;
+type SetV = <K extends keyof Visit>(k: K, v: Visit[K]) => void;
+
+export function IdentityStep({ p, set }: { p: Patient; set: SetP }) {
+  return (
+    <>
+      <Card title="Alerte allergies" icon={<AlertTriangle size={18} />}>
+        <div className="flex gap-2">
+          <Button variant="medicalOutline" className={p.allergie === false ? "chip chip-on" : "chip"} onClick={() => set("allergie", false)}>Non</Button>
+          <Button variant="medicalOutline" className={p.allergie === true ? "chip chip-danger" : "chip"} onClick={() => set("allergie", true)}>Oui</Button>
+        </div>
+        {p.allergie && (
+          <Field label="Précisez les allergies *">
+            <textarea required className={`input ${!p.allergieDetail ? "border-destructive" : ""}`} value={p.allergieDetail} onChange={(e) => set("allergieDetail", e.target.value)} />
+            {!p.allergieDetail && <span className="text-xs text-destructive">Champ obligatoire</span>}
+          </Field>
+        )}
+      </Card>
+      <Card title="Identité & coordonnées" icon={<User size={18} />}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Nom"><input className="input" value={p.nom} onChange={(e) => set("nom", e.target.value)} /></Field>
+          <Field label="Prénom"><input className="input" value={p.prenom} onChange={(e) => set("prenom", e.target.value)} /></Field>
+          <Field label="Date de naissance"><input type="date" className="input" value={p.naissance} onChange={(e) => set("naissance", e.target.value)} /></Field>
+          <Field label="Téléphone">
+            <div className="flex gap-2">
+              <input type="tel" inputMode="tel" className="input" value={p.tel} onChange={(e) => set("tel", e.target.value)} />
+              {p.tel && <a href={`tel:${p.tel.replace(/\s/g, "")}`} className="btn-primary px-3" aria-label="Appeler"><Phone size={18} /></a>}
+            </div>
+          </Field>
+          <Field label="Email"><input type="email" className="input" value={p.email} onChange={(e) => set("email", e.target.value)} /></Field>
+          <Field label="Mutuelle"><input className="input" value={p.mutuelle} onChange={(e) => set("mutuelle", e.target.value)} /></Field>
+        </div>
+        <Field label="Adresse"><input className="input" value={p.adresse} onChange={(e) => set("adresse", e.target.value)} /></Field>
+        <Field label="Médecin référant"><input className="input" value={p.medecin} onChange={(e) => set("medecin", e.target.value)} /></Field>
+      </Card>
+
+    </>
+  );
+}
+
+export function HistoryStep({ p, set }: { p: Patient; set: SetP }) {
+  return (
+    <>
+      <Card title="Antécédents chirurgicaux" icon={<History size={18} />}>
+        {p.chirurgies.map((c, i) => {
+          const up = (k: keyof typeof c, v: string) => set("chirurgies", p.chirurgies.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+          return (
+            <div key={c.id} className="grid grid-cols-[1fr_7rem_auto] gap-2 rounded-xl bg-secondary/50 p-3">
+              <input className="input" placeholder="Intervention" value={c.label} onChange={(e) => up("label", e.target.value)} />
+              <input className="input" placeholder="Année" inputMode="numeric" maxLength={4} value={c.annee} onChange={(e) => up("annee", e.target.value)} />
+              <Button variant="medicalOutline" className="btn-ghost justify-center px-3 text-destructive" aria-label="Retirer" onClick={() => set("chirurgies", p.chirurgies.filter((_, j) => j !== i))}><Trash2 size={18} /></Button>
+            </div>
+          );
+        })}
+        <Button variant="medicalOutline" className="chip" onClick={() => set("chirurgies", [...p.chirurgies, { id: uid(), label: "", annee: "" }])}><Plus size={14} /> Ajouter un antécédent chirurgical</Button>
+      </Card>
+      <Card title="Pathologies antérieures et actuelles">
+        {p.pathologiesList.map((pa, i) => {
+          const up = (k: keyof typeof pa, v: string) => set("pathologiesList", p.pathologiesList.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+          return (
+            <div key={pa.id} className="space-y-2 rounded-xl bg-secondary/50 p-3">
+              <div className="flex gap-2">
+                <input className="input" placeholder="Pathologie" value={pa.label} onChange={(e) => up("label", e.target.value)} />
+                <Button variant="medicalOutline" className="btn-ghost justify-center px-3 text-destructive" aria-label="Retirer" onClick={() => set("pathologiesList", p.pathologiesList.filter((_, j) => j !== i))}><Trash2 size={18} /></Button>
+              </div>
+              <div className="flex gap-2">
+                {(["Antérieure", "Actuelle"] as const).map((per) => (
+                  <Button variant="medicalOutline" key={per} className={pa.periode === per ? "chip chip-on" : "chip"} onClick={() => up("periode", per)}>{per}</Button>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+        <Button variant="medicalOutline" className="chip" onClick={() => set("pathologiesList", [...p.pathologiesList, { id: uid(), label: "", periode: "Actuelle" }])}><Plus size={14} /> Ajouter une pathologie</Button>
+      </Card>
+      <Card title="Médications en cours">
+        {p.medications.map((m, i) => {
+          const up = (k: keyof typeof m, v: string) => set("medications", p.medications.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+          return (
+            <div key={i} className="grid gap-2 rounded-xl bg-secondary/50 p-3 sm:grid-cols-[1fr_auto_1fr_auto]">
+              <input className="input" placeholder="Nom" value={m.name} onChange={(e) => up("name", e.target.value)} />
+              <input type="date" className="input" value={m.start} onChange={(e) => up("start", e.target.value)} />
+              <input className="input" placeholder="Raison" value={m.reason} onChange={(e) => up("reason", e.target.value)} />
+              <Button variant="medicalOutline" className="btn-ghost justify-center text-destructive" aria-label="Retirer" onClick={() => set("medications", p.medications.filter((_, j) => j !== i))}><Trash2 size={18} /></Button>
+            </div>
+          );
+        })}
+        <Button variant="medicalOutline" className="chip" onClick={() => set("medications", [...p.medications, { name: "", start: "", reason: "" }])}><Plus size={14} /> Ajouter un médicament</Button>
+      </Card>
+    </>
+  );
+}
+
+export function ConsultStep({ v, setV }: { v: Visit; setV: SetV }) {
+  return (
+    <Card title="Consultation podologique" icon={<Stethoscope size={18} />}>
+      <Field label="Date de la visite"><input type="date" className="input" value={v.date} onChange={(e) => setV("date", e.target.value)} /></Field>
+      <div className="space-y-2"><span className="text-sm font-semibold">Praticienne</span><div className="flex flex-wrap gap-2">{PRACTITIONERS.map((pr) => <Button key={pr.name} variant={v.praticienne === pr.name ? "secondary" : "outline"} onClick={() => setV("praticienne", v.praticienne === pr.name ? "" : pr.name)} aria-pressed={v.praticienne === pr.name}><span className={`size-3 rounded-full ${pr.className}`} aria-hidden="true" />{pr.name}</Button>)}</div></div>
+      <Field label="Lieu de la visite"><Choice value={v.lieu} options={["Cabinet", "Domicile", "Résidence"] as const} onChange={(x) => setV("lieu", x)} /></Field>
+      <Field label="Raison de la visite / plainte du patient" hint="Ce que le patient exprime">
+        <textarea className="input min-h-28" value={v.motif} onChange={(e) => setV("motif", e.target.value)} />
+      </Field>
+    </Card>
+  );
+}
+
+export function ActsStep({ v, setV }: { v: Visit; setV: SetV }) {
+  const toggle = (a: string) => setV("actes", v.actes.includes(a) ? v.actes.filter((x) => x !== a) : [...v.actes, a]);
+  return (
+    <>
+      <Card title="Actes techniques pratiqués" icon={<ClipboardCheck size={18} />}>
+        <div className="grid grid-cols-2 gap-2">
+          {ACTES.map((a) => (
+            <Button variant="medicalOutline" key={a} onClick={() => toggle(a)} className={v.actes.includes(a) ? "check check-on" : "check"}>
+              <span className="check-box">{v.actes.includes(a) && <Check size={14} />}</span>{a}
+            </Button>
+          ))}
+        </div>
+        {v.actes.includes("Autre") && <input className="input" placeholder="Précisez…" value={v.acteAutre} onChange={(e) => setV("acteAutre", e.target.value)} />}
+      </Card>
+      <Card title="Photos de soin — Avant / Après">
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="rounded-xl bg-secondary/40 p-3"><PhotoPicker label="AVANT le soin" photos={v.photosAvant} onChange={(x) => setV("photosAvant", x)} /></div>
+          <div className="rounded-xl bg-accent/40 p-3"><PhotoPicker label="APRÈS le soin" photos={v.photosApres} onChange={(x) => setV("photosApres", x)} /></div>
+        </div>
+        {v.photosAvant.length > 0 && v.photosApres.length > 0 && <Compare v={v} />}
+      </Card>
+      <Card title="Plan & suivi">
+        <Field label="Plan de soin proposé"><textarea className="input" value={v.planSoin} onChange={(e) => setV("planSoin", e.target.value)} /></Field>
+        <Field label="Protocole / consignes entre les séances"><textarea className="input" value={v.consignes} onChange={(e) => setV("consignes", e.target.value)} /></Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Suivi proposé"><input className="input" placeholder="ex. toutes les 6 semaines" value={v.suivi} onChange={(e) => setV("suivi", e.target.value)} /></Field>
+          </div>
+      </Card>
+    </>
+  );
+}
+
+function Compare({ v }: { v: Visit }) {
+  const n = Math.max(v.photosAvant.length, v.photosApres.length);
+  return (
+    <div className="space-y-2">
+      <p className="text-sm font-semibold">Comparaison côte à côte</p>
+      {Array.from({ length: n }).map((_, i) => (
+        <div key={i} className="grid grid-cols-2 gap-2">
+          {[v.photosAvant[i], v.photosApres[i]].map((ph, j) => (
+            <div key={j} className="relative aspect-[4/3] overflow-hidden rounded-xl border bg-muted">
+              {ph && <img src={ph.data} alt="" className="h-full w-full object-cover" />}
+              <span className="absolute left-2 top-2 rounded-full bg-background/90 px-2 text-xs font-bold text-primary">{j ? "Après" : "Avant"}</span>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function DressingStep({ v, setV }: { v: Visit; setV: SetV }) {
+  return (
+    <>
+      <Card title="Pansement" icon={<Bandage size={18} />}>
+        <Field label="Type de pansement"><Choice value={v.pansement} options={["Aucun", "Décharge", "Compresse humide", "Autre"] as const} onChange={(x) => setV("pansement", x)} /></Field>
+        {v.pansement === "Autre" && <input className="input" placeholder="Précisez…" value={v.pansementAutre} onChange={(e) => setV("pansementAutre", e.target.value)} />}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Produits utilisés"><input className="input" value={v.produits} onChange={(e) => setV("produits", e.target.value)} /></Field>
+          <Field label="Localisation précise"><input className="input" list="zones" placeholder="ex. Hallux droit, face médiale" value={v.localisation} onChange={(e) => setV("localisation", e.target.value)} /></Field>
+        </div>
+        <datalist id="zones">
+          {["Hallux droit", "Hallux gauche", "2e orteil", "3e orteil", "4e orteil", "5e orteil", "Plante – avant-pied", "Talon", "Face dorsale", "Malléole"].map((z) => <option key={z} value={z} />)}
+        </datalist>
+        <PhotoPicker label="Photos du pansement / lésion" photos={v.photosPansement} onChange={(x) => setV("photosPansement", x)} />
+        <Field label="Transmissions & protocole de suivi" hint="Consignes infirmière/patient, fréquence de changement…">
+          <textarea className="input min-h-28" value={v.transmissions} onChange={(e) => setV("transmissions", e.target.value)} />
+        </Field>
+      </Card>
+      <Card title="Appareillages">
+        <Field label="Type"><Choice value={v.appareillageType || ("Aucun" as const)} options={["Aucun", "Orthoplastie", "Orthonixie"] as const} onChange={(x) => setV("appareillageType", x === "Aucun" ? "" : x)} /></Field>
+        {v.appareillageType && (
+          <>
+            <Field label="Date de pose"><input type="date" className="input" value={v.appareillageDate} onChange={(e) => setV("appareillageDate", e.target.value)} /></Field>
+            <Field label="Remarques et suivi"><textarea className="input" value={v.appareillageRemarques} onChange={(e) => setV("appareillageRemarques", e.target.value)} /></Field>
+          </>
+        )}
+      </Card>
+    </>
+  );
+}
+

@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
@@ -124,7 +124,7 @@ function Dashboard() {
                   <td className="p-3 capitalize">{dateFmt.format(new Date(b.starts_at))}</td>
                   <td className="p-3">{timeFmt.format(new Date(b.starts_at))}</td>
                   <td className="p-3">{postalCodeOf(b.address) ?? "—"}</td>
-                  <td className="p-3">{b.first_name} {b.last_name}</td>
+                  <td className="p-3">{b.first_name} {b.last_name}<Button asChild variant="link"><Link to="/anamnese/$bookingId" params={{ bookingId: b.id }}>Anamnèse</Link></Button></td>
                   <td className="p-3 capitalize">{b.practitioner}</td>
                   <td className="p-3 capitalize">{b.location}</td>
                   <td className="p-3">

@@ -89,6 +89,7 @@ export const changeManagedBooking = createServerFn({ method: "POST" })
       .update({
         last_actor_name: "Patient (lien personnel)",
         last_actor_id: null,
+        change_original_start: b.starts_at,
         operation_id: operation,
         status: "changing",
         ...(data.action === "reschedule" && data.start !== undefined

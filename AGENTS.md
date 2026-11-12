@@ -10,6 +10,7 @@
 <!-- LOVABLE:END -->
 
 ## Application rules
+- Reuse Care Compass clinical form steps and field model under anamnesis modules; persist booking-linked records through authenticated RLS with optimistic version checks, never through source IndexedDB or public Drive access.
 - Monthly accounts are linked to bookings, explicitly marked performed, and editable only by active assigned practitioners or admins; CSV export neutralizes spreadsheet formulas.
 - Booking audit entries are append-only trigger records; resolve authenticated actors from protected team membership, and tag patient actions only after validating their private token.
 - Patient chat validation accepts AI SDK step-start and reasoning parts with their metadata so accumulated multi-turn messages remain valid without transcript storage.

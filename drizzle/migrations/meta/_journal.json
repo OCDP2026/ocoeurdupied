@@ -50,6 +50,20 @@
       "when": 1794445303482,
       "tag": "0006_booking_audit_and_monthly_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794445887609,
+      "tag": "0007_private_booking_anamnesis",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1794446037343,
+      "tag": "0008_secure_cabinet_access_and_audit_ranges",
+      "breakpoints": true
     }
   ]
 }
