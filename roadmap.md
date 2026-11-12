@@ -11,3 +11,11 @@
 - [x] Ajouter les prestations mensuelles, montants et commissions/loyer modifiables, avec téléchargement.
 - [x] Importer les six étapes du formulaire existant de Coeur Pied Care Compass et vérifier leur enregistrement privé depuis un rendez-vous.
 - [ ] Importer les dossiers déjà remplis dans Care Compass : export nécessaire depuis l’autre projet (ses données ne sont pas incluses dans la copie du formulaire).
+
+# Étape 3 : corrections après audit
+- [x] Admin retiré du menu/pied de page ; badge masqué ; adresse officielle sur toutes les pages
+- [x] Menu à 6 entrées, petit bouton de discussion, aide en ligne cachée des moteurs
+- [x] 8 secteurs à domicile + redirections des 63 anciennes pages
+- [x] Encadré médecin, mutuelle, 1733/112, texte de partage des coordonnées, formulaire revu
+- [x] 5 articles 600-900 mots, signés et datés
+- [ ] En attente cliente : vraie photo équipe/cabinet ; photo, formation, expérience, langues de Peggy et Lucie ; nom et n° d’entreprise de chaque praticienne
