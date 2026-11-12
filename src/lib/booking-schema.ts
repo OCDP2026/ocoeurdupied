@@ -26,18 +26,16 @@ export const bookingSchema = z
     firstName: z.string().trim().min(1).max(80),
     lastName: z.string().trim().min(1).max(80),
     birthDate: dateSchema,
-    street: z.string().trim().min(3).max(200),
-    postalCode: z
-      .string()
-      .trim()
-      .regex(/^[1-9]\d{3}$/),
-    city: z.string().trim().min(2).max(100),
+    // Adresse demandée uniquement pour un soin à domicile.
+    street: z.string().trim().max(200).optional().default(""),
+    postalCode: z.string().trim().max(4).optional().default(""),
+    city: z.string().trim().max(100).optional().default(""),
     phone: z
       .string()
       .trim()
       .regex(/^[+0-9 ()./-]{8,20}$/),
     email: z.string().trim().email().max(255),
-    referral: z.enum(referralOptions),
+    referral: z.union([z.enum(referralOptions), z.literal("")]).optional().default(""),
     referralOther: z.string().trim().max(200).optional(),
     notes: z.string().trim().max(1000).optional(),
   })
@@ -45,11 +43,13 @@ export const bookingSchema = z
     message: "Précisez brièvement le motif",
     path: ["reasonOther"],
   })
-  .refine((d) => d.referral !== "Autre" || (d.referralOther?.length ?? 0) > 1, {
-    message: "Précisez",
-    path: ["referralOther"],
-  })
-  .refine((d) => !isPhoneOnlyPostalCode(d.postalCode), {
+  .refine(
+    (d) =>
+      d.location !== "domicile" ||
+      (d.street.length >= 3 && /^[1-9]\d{3}$/.test(d.postalCode) && d.city.length >= 2),
+    { message: "Adresse complète nécessaire pour un soin à domicile", path: ["street"] },
+  )
+  .refine((d) => d.location !== "domicile" || !isPhoneOnlyPostalCode(d.postalCode), {
     message: "Pour ce code postal, merci d'appeler le 0476 79 43 09",
     path: ["postalCode"],
   })

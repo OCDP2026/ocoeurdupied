@@ -10,7 +10,7 @@ import { IdentityStep, HistoryStep, ConsultStep, ActsStep, DressingStep } from "
 import { PodologyEvaluation } from "@/components/anamnesis/podology-evaluation";
 import { pageMeta } from "@/lib/site-content";
 
-export const Route = createFileRoute("/anamnese/$bookingId")({ staticData: { sitemap: false }, head: () => pageMeta("Anamnèse privée — Ô Cœur du Pied", "Fiche clinique privée, réservée aux praticiennes autorisées.", undefined, undefined, true), component: Page });
+export const Route = createFileRoute("/anamnese/$bookingId")({ staticData: { sitemap: false }, head: ({ params }) => pageMeta("Anamnèse privée — Ô Cœur du Pied", "Fiche clinique privée, réservée aux praticiennes autorisées.", undefined, `/anamnese/${params.bookingId}`, true), component: Page });
 function Page() {
   const { bookingId } = Route.useParams();
   const [signedIn, setSignedIn] = useState<boolean | null>(null);

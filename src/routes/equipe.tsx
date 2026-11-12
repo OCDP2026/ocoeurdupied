@@ -8,7 +8,7 @@ function Equipe() {
     <section className="page-intro"><div className="site-width"><p className="eyebrow">L’équipe</p><h1>Peggy et Lucie,<br />vos pédicures médicales.</h1><p className="section-description">Ô Cœur du Pied · Soins au cabinet et à domicile</p></div></section>
     <section className="site-width section-space">
       <p>{teamPresentation}</p>
-      <div className="team-grid">{teamMembers.map((member) => <article className="team-card" key={member.name}><span className="team-monogram" aria-hidden="true">{member.initial}</span><h3>{member.name}</h3><p className="team-role">Pédicure médicale spécialisée</p><p>Soins au cabinet de Meise et à domicile.</p></article>)}</div>
+      <div className="team-grid">{teamMembers.map((member) => <article className="team-card" key={member.name}><h3>{member.name}</h3><p className="team-role">Pédicure médicale spécialisée</p><p>Soins au cabinet de Meise et à domicile.</p></article>)}</div>
       <div className="team-dynamic">
         <h2>Notre façon de travailler</h2>
         <p>{teamDynamicText}</p>

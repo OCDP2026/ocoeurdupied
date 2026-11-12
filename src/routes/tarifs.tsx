@@ -17,7 +17,7 @@ function Tarifs() {
     <section className="site-width section-space help-width care-article">
       <h2>Prix des soins</h2>
       <table className="w-full text-left"><tbody>{rows.map(([n, p]) => <tr key={n} className="border-b border-border"><td className="py-3 pr-4">{n}</td><td className="py-3 font-semibold">{p}</td></tr>)}</tbody></table>
-      <h2>Paiement</h2><p>Au cabinet comme à domicile, le paiement se fait à la fin du soin : en espèces ou par application mobile (Bancontact, Payconiq ou QR code).</p><p>À domicile : frais de parking éventuels à la charge du patient.</p>
+      <h2>Paiement</h2><p>Au cabinet comme à domicile, le paiement se fait à la fin du soin : en espèces ou par application mobile (Bancontact, Payconiq ou QR code).</p><p>À domicile : frais de parking éventuels à la charge du patient. Ce rappel est aussi affiché dans le formulaire, avant de confirmer le rendez-vous.</p>
       <p>Plus de détails dans le <Link to="/reglement">règlement du cabinet</Link> et la <Link to="/faq">FAQ</Link>.</p>
       <div className="help-actions"><Button asChild variant="medical" size="medical"><Link to="/rendez-vous"><CalendarDays />Prendre rendez-vous</Link></Button></div>
     </section>

@@ -66,14 +66,21 @@ export const createBooking = createServerFn({ method: "POST" })
     const p = practitioners.find((x) => x.id === data.practitioner);
     if (!p) throw new Error("Praticienne inconnue");
     const end = data.start + duration * 60000;
-    const address = `${data.street}, ${data.postalCode} ${data.city}`;
+    const address =
+      data.location === "domicile"
+        ? `${data.street}, ${data.postalCode} ${data.city}`
+        : "Cabinet (Meise)";
     const care = [
       BASE_CARE.label,
       ...consultationReasons
         .filter((r) => data.reasons.includes(r.id))
         .map((r) => (r.id === "autre" ? `Autre : ${data.reasonOther}` : r.label)),
     ].join(" — ");
-    const referral = data.referral === "Autre" ? `Autre : ${data.referralOther}` : data.referral;
+    const referral = !data.referral
+      ? "Non précisé"
+      : data.referral === "Autre"
+        ? `Autre : ${data.referralOther}`
+        : data.referral;
     const description = [
       `Réservé en ligne — ${p.name}`,
       `Lieu : ${data.location === "cabinet" ? "Cabinet (Meise)" : "À domicile"}`,
@@ -117,7 +124,7 @@ export const createBooking = createServerFn({ method: "POST" })
         address,
         phone: data.phone,
         email: data.email,
-        referral: data.referral,
+        referral: data.referral || "Non précisé",
         referral_other: data.referralOther || null,
         notes: data.notes || null,
       })

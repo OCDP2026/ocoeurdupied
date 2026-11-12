@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Menu, X, ArrowUpRight, CalendarDays, Phone } from "lucide-react";
+import { Menu, X, ArrowUpRight, CalendarDays, Phone, MessageCircle } from "lucide-react";
 import { CABINET } from "@/lib/site-content";
 import { carePages } from "@/lib/care-pages";
 import { useState } from "react";
@@ -24,38 +24,20 @@ export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const links = (
     <>
-      <Link to="/" className="nav-link" onClick={() => setOpen(false)}>
-        Accueil
-      </Link>
       <Link to="/soins" className="nav-link" onClick={() => setOpen(false)}>
-        Les soins
-      </Link>
-      <Link to="/approche" className="nav-link" onClick={() => setOpen(false)}>
-        Notre approche
-      </Link>
-      <Link to="/equipe" className="nav-link" onClick={() => setOpen(false)}>
-        L’équipe
-      </Link>
-      <Link to="/contact" className="nav-link" onClick={() => setOpen(false)}>
-        Contact
+        Soins
       </Link>
       <Link to="/pedicure-a-domicile" className="nav-link" onClick={() => setOpen(false)}>
         À domicile
       </Link>
-      <Link to="/conseils" className="nav-link" onClick={() => setOpen(false)}>
-        Conseils
+      <Link to="/equipe" className="nav-link" onClick={() => setOpen(false)}>
+        Équipe
       </Link>
       <Link to="/tarifs" className="nav-link" onClick={() => setOpen(false)}>
-        Tarifs
+        Tarifs et FAQ
       </Link>
-      <Link to="/faq" className="nav-link" onClick={() => setOpen(false)}>
-        FAQ
-      </Link>
-      <Link to="/discuter-avec-ia" className="nav-link" onClick={() => setOpen(false)}>
-        Discuter avec l’IA
-      </Link>
-      <Link to="/admin" className="nav-link" onClick={() => setOpen(false)}>
-        Admin · Équipe
+      <Link to="/contact" className="nav-link" onClick={() => setOpen(false)}>
+        Contact
       </Link>
     </>
   );
@@ -143,10 +125,8 @@ export function SiteFooter() {
               {c.h1.split(/[,:]/)[0] ?? c.h1}
             </Link>
           ))}
-          <Link to="/discuter-avec-ia">Discuter avec l’IA</Link>
           <Link to="/gerer-rendez-vous">Gérer mon rendez-vous</Link>
           <Link to="/reglement">Règlement du cabinet & CGV</Link>
-          <Link to="/admin">Admin · Espace équipe</Link>
           <Link to="/mentions-legales">Mentions légales</Link>
           <Link to="/confidentialite">Confidentialité</Link>
           <a
@@ -167,8 +147,19 @@ export function SiteFooter() {
       </address>
       <div className="footer-bottom">
         <span>© {new Date().getFullYear()} Ô Cœur du Pied. Tous droits réservés.</span>
-        <span>Pédicure médicale spécialisée · La santé de vos pieds au cœur de notre attention.</span>
+        <span>La santé de vos pieds au cœur de notre attention.</span>
       </div>
     </footer>
+  );
+}
+
+export function ChatButton() {
+  return (
+    <Button className="chat-fab" variant="medical" size="sm" asChild>
+      <Link to="/discuter-avec-ia" aria-label="Poser une question à notre aide en ligne">
+        <MessageCircle />
+        Une question ?
+      </Link>
+    </Button>
   );
 }

@@ -21,6 +21,7 @@ export const Route = createFileRoute("/outils")({
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex, nofollow" },
     ],
+    links: [{ rel: "canonical", href: "https://ocoeurdupied.be/outils" }],
   }),
   component: OutilsPage,
 });

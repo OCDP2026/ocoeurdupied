@@ -12,7 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { SiteHeader, SiteFooter } from "@/components/site-shell";
+import { ChatButton, SiteHeader, SiteFooter } from "@/components/site-shell";
 
 function NotFoundComponent() {
   return (
@@ -144,6 +144,7 @@ function RootComponent() {
       <SiteHeader />
       <Outlet />
       <SiteFooter />
+      <ChatButton />
     </QueryClientProvider>
   );
 }

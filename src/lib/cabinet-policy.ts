@@ -108,6 +108,11 @@ export const faqItems = [
       "Pour demander une exonération après une annulation tardive, envoyez un justificatif médical valide à info.ocdp@gmail.com dans les 24 heures suivant l’annulation. Le cabinet examine la demande. En cas de plaie, infection, rougeur importante ou douleur aiguë, consultez rapidement un médecin ; pour une urgence grave, appelez le 112.",
   },
   {
+    question: "Les soins sont-ils remboursés par la mutuelle ?",
+    answer:
+      "Si vous êtes diabétique, renseignez-vous auprès de votre mutuelle sur la prise en charge des soins de pieds dans le cadre de votre suivi du diabète.",
+  },
+  {
     question: "Comment payer un soin à domicile ?",
     answer:
       "Le paiement du soin s’effectue sur place à la fin du soin, en espèces ou par application mobile / QR code bancaire. Pour connaître le tarif correspondant à vos besoins, contactez le cabinet.",

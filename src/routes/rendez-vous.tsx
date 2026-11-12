@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarCheck, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { pageMeta } from "@/lib/site-content";
+import { PRIVACY_NOTICE, pageMeta } from "@/lib/site-content";
 import { createBooking, getOpenWeekdays, getSlots } from "@/lib/booking.functions";
 import {
   BASE_CARE,
@@ -71,6 +71,32 @@ function Booking() {
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [managementToken, setManagementToken] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [searchingFirst, setSearchingFirst] = useState(false);
+  const pendingStart = useRef<number | null>(null);
+  const [firstMessage, setFirstMessage] = useState<string | null>(null);
+
+  // Parcourt les jours ouverts dans l'ordre et sélectionne le premier créneau libre.
+  async function findFirstAvailable() {
+    if (!practitioner) return;
+    setSearchingFirst(true);
+    setFirstMessage(null);
+    for (const d of dates) {
+      try {
+        const r = await fetchSlots({ data: { date: d.date, practitioner, location } });
+        if (!r.error && r.slots.length > 0) {
+          pendingStart.current = r.slots[0] ?? null;
+          if (date === d.date) setStart(pendingStart.current);
+          setDate(d.date);
+          setSearchingFirst(false);
+          return;
+        }
+      } catch {
+        /* jour suivant */
+      }
+    }
+    setSearchingFirst(false);
+    setFirstMessage("Aucun créneau libre en ligne pour le moment. Appelez le 0476 79 43 09.");
+  }
 
   useEffect(() => {
     fetchWeekdays()
@@ -96,6 +122,9 @@ function Booking() {
         if (live) {
           setSlots(r.slots);
           setSlotError(r.error);
+          const pending = pendingStart.current;
+          pendingStart.current = null;
+          if (pending !== null && r.slots.includes(pending)) setStart(pending);
         }
       })
       .catch(() => {
@@ -144,7 +173,7 @@ function Booking() {
           reasons,
           date,
           start,
-          referral: form.referral as (typeof referralOptions)[number],
+          referral: form.referral as (typeof referralOptions)[number] | "",
         },
       });
       if (r.ok) {
@@ -295,9 +324,24 @@ function Booking() {
           </div>
         </fieldset>
 
-        {practitioner && (
-          <fieldset className="booking-step">
-            <legend>3. Date et heure</legend>
+        <fieldset className="booking-step">
+          <legend>3. Date et heure</legend>
+          {!practitioner ? (
+            <p className="booking-hint">Choisissez d’abord votre praticienne.</p>
+          ) : (
+            <>
+            <div className="help-actions">
+              <Button
+                type="button"
+                variant="medical"
+                onClick={() => void findFirstAvailable()}
+                disabled={searchingFirst || dates.length === 0}
+              >
+                {searchingFirst ? <Loader2 className="animate-spin" /> : <CalendarCheck />}
+                Première disponibilité
+              </Button>
+            </div>
+            {firstMessage && <p className="booking-hint">{firstMessage}</p>}
             <div className="booking-dates">
               {dates.map((d) => {
                 const [y, m, dd] = parseYmd(d.date);
@@ -350,123 +394,85 @@ function Booking() {
               </a>{" "}
               ou{" "}
               <Link className="help-link" to="/discuter-avec-ia">
-                interrogez l’IA de notre site
+                posez votre question à notre aide en ligne
               </Link>
               .
             </p>
-          </fieldset>
-        )}
+            </>
+          )}
+        </fieldset>
 
         <fieldset className="booking-step">
           <legend>4. Vos coordonnées</legend>
+          <p className="booking-hint">
+            {PRIVACY_NOTICE}{" "}
+            <Link className="help-link" to="/confidentialite">
+              Notre politique de confidentialité
+            </Link>
+            .
+          </p>
           <div className="booking-fields">
             <label>
               Prénom *
-              <input
-                required
-                maxLength={80}
-                value={form.firstName}
-                onChange={set("firstName")}
-                autoComplete="given-name"
-              />
+              <input required maxLength={80} value={form.firstName} onChange={set("firstName")} autoComplete="given-name" />
             </label>
             <label>
               Nom *
-              <input
-                required
-                maxLength={80}
-                value={form.lastName}
-                onChange={set("lastName")}
-                autoComplete="family-name"
-              />
-            </label>
-            <label>
-              Date de naissance *
-              <input
-                required
-                type="date"
-                value={form.birthDate}
-                onChange={set("birthDate")}
-                max={new Date().toISOString().slice(0, 10)}
-              />
+              <input required maxLength={80} value={form.lastName} onChange={set("lastName")} autoComplete="family-name" />
             </label>
             <label>
               Téléphone *
-              <input
-                required
-                type="tel"
-                maxLength={20}
-                value={form.phone}
-                onChange={set("phone")}
-                autoComplete="tel"
-              />
-            </label>
-            <label className="wide">
-              Adresse (rue et numéro) *
-              <input
-                required
-                maxLength={200}
-                value={form.street}
-                onChange={set("street")}
-                autoComplete="street-address"
-              />
+              <input required type="tel" maxLength={20} value={form.phone} onChange={set("phone")} autoComplete="tel" />
             </label>
             <label>
-              Code postal *
-              <input
-                required
-                inputMode="numeric"
-                pattern="[1-9][0-9]{3}"
-                maxLength={4}
-                value={form.postalCode}
-                onChange={set("postalCode")}
-                autoComplete="postal-code"
-              />
-              {isPhoneOnlyPostalCode(form.postalCode) && (
-                <span role="alert">
-                  La réservation en ligne n'est pas possible pour ce code postal. Merci d'appeler
-                  le <a href="tel:+32476794309">0476 79 43 09</a>.
-                </span>
-              )}
-              {isOnlinePostalCode(form.postalCode) && (
-                <span>
-                  Vous ne trouvez pas le créneau qui vous convient ? Appelez le{" "}
-                  <a href="tel:+32476794309">0476 79 43 09</a> : nos agendas évoluent en
-                  permanence.
-                </span>
-              )}
-            </label>
-            <label>
-              Commune / Ville *
-              <input
-                required
-                maxLength={100}
-                value={form.city}
-                onChange={set("city")}
-                list="booking-cities"
-                autoComplete="address-level2"
-              />
-              <datalist id="booking-cities">
-                {citiesForPostalCode(form.postalCode).map((city) => (
-                  <option key={city} value={city} />
-                ))}
-              </datalist>
-            </label>
-            <label className="wide">
               Adresse e-mail *
-              <input
-                required
-                type="email"
-                maxLength={255}
-                value={form.email}
-                onChange={set("email")}
-                autoComplete="email"
-              />
+              <input required type="email" maxLength={255} value={form.email} onChange={set("email")} autoComplete="email" />
             </label>
+            <label>
+              Date de naissance *
+              <input required type="date" value={form.birthDate} onChange={set("birthDate")} max={new Date().toISOString().slice(0, 10)} />
+            </label>
+            {location === "domicile" && (
+              <>
+                <p className="booking-hint wide">
+                  <strong>Soin à domicile : 60 €. Les frais de parking éventuels sont à votre charge.</strong>{" "}
+                  Indiquez dans les commentaires s’il est difficile de se garer dans votre rue.
+                </p>
+                <label className="wide">
+                  Adresse du soin (rue et numéro) *
+                  <input required maxLength={200} value={form.street} onChange={set("street")} autoComplete="street-address" />
+                </label>
+                <label>
+                  Code postal *
+                  <input required inputMode="numeric" pattern="[1-9][0-9]{3}" maxLength={4} value={form.postalCode} onChange={set("postalCode")} autoComplete="postal-code" />
+                  {isPhoneOnlyPostalCode(form.postalCode) && (
+                    <span role="alert">
+                      La réservation en ligne n'est pas possible pour ce code postal. Merci d'appeler
+                      le <a href="tel:+32476794309">0476 79 43 09</a>.
+                    </span>
+                  )}
+                  {isOnlinePostalCode(form.postalCode) && (
+                    <span>
+                      Vous ne trouvez pas le créneau qui vous convient ? Appelez le{" "}
+                      <a href="tel:+32476794309">0476 79 43 09</a>.
+                    </span>
+                  )}
+                </label>
+                <label>
+                  Commune *
+                  <input required maxLength={100} value={form.city} onChange={set("city")} list="booking-cities" autoComplete="address-level2" />
+                  <datalist id="booking-cities">
+                    {citiesForPostalCode(form.postalCode).map((city) => (
+                      <option key={city} value={city} />
+                    ))}
+                  </datalist>
+                </label>
+              </>
+            )}
             <label className="wide">
-              Où avez-vous entendu parler de nous ? *
-              <select required value={form.referral} onChange={set("referral")}>
-                <option value="">Sélectionnez…</option>
+              Où avez-vous entendu parler de nous ? (facultatif)
+              <select value={form.referral} onChange={set("referral")}>
+                <option value="">Je préfère ne pas répondre</option>
                 {referralOptions.map((o) => (
                   <option key={o} value={o}>
                     {o === "Autre" ? "Autre (précisez)" : o}
@@ -476,13 +482,8 @@ function Booking() {
             </label>
             {form.referral === "Autre" && (
               <label className="wide">
-                Précisez *
-                <input
-                  required
-                  maxLength={200}
-                  value={form.referralOther}
-                  onChange={set("referralOther")}
-                />
+                Précisez (facultatif)
+                <input maxLength={200} value={form.referralOther} onChange={set("referralOther")} />
               </label>
             )}
             <label className="wide">

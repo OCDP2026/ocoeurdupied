@@ -37,7 +37,7 @@ describe("Conditions de réservation", () => {
   it.each(["firstName", "lastName", "birthDate", "street", "postalCode", "city", "phone"])(
     "requires %s",
     (field) => {
-      expect(bookingSchema.safeParse({ ...valid, [field]: "" }).success).toBe(false);
+      expect(bookingSchema.safeParse({ ...valid, location: "domicile", [field]: "" }).success).toBe(false);
     },
   );
   it("accepts several reasons without extending the 45-minute care", () => {
@@ -90,6 +90,6 @@ describe("Conditions de réservation", () => {
     expect(citiesForPostalCode("2970")).toContain("Schilde");
     expect(citiesForPostalCode("2970").length).toBeGreaterThan(1);
     expect(citiesForPostalCode("186")).toEqual([]);
-    expect(bookingSchema.safeParse({ ...valid, postalCode: "123" }).success).toBe(false);
+    expect(bookingSchema.safeParse({ ...valid, location: "domicile", postalCode: "123" }).success).toBe(false);
   });
 });

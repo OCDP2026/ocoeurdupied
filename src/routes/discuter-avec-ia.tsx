@@ -21,11 +21,11 @@ import { Button } from "@/components/ui/button";
 import { pageMeta } from "@/lib/site-content";
 import logo from "@/assets/logo.png.asset.json";
 export const Route = createFileRoute("/discuter-avec-ia")({
-  staticData: { sitemap: true },
+  staticData: { sitemap: false },
   head: () =>
     pageMeta(
       "Discuter avec l’IA — Ô Cœur du Pied",
-      "Posez vos questions sur les soins, la prise de rendez-vous et les conditions du cabinet Ô Cœur du Pied.", undefined, "/discuter-avec-ia"
+      "Posez vos questions sur les soins, la prise de rendez-vous et les conditions du cabinet Ô Cœur du Pied.", undefined, "/discuter-avec-ia", true
     ),
   component: Assistant,
 });
@@ -65,7 +65,7 @@ function Assistant() {
       </section>
       <section className="site-width assistant-layout">
         <aside className="assistant-aside">
-          <img src={logo.url} alt="Ô Cœur du Pied" width={64} height={76} />
+          <img src={logo.url} alt="Ô Cœur du Pied" width={64} height={76} loading="lazy" />
           <h2>L’accueil Ô Cœur du Pied</h2>
           <p>
             Une réponse médicale personnalisée nécessite l’avis d’un professionnel. N’envoyez ni

@@ -12,6 +12,8 @@ export const Route = createFileRoute("/gerer-rendez-vous")({
     ...pageMeta(
       "Gérer mon rendez-vous — Ô Cœur du Pied",
       "Modifier ou annuler votre rendez-vous avec votre lien privé.",
+      undefined,
+      "/gerer-rendez-vous",
     ),
     meta: [
       ...pageMeta(

@@ -4,7 +4,7 @@ import { techniques } from "@/lib/site-content";
 describe("Durées des prestations du document fourni", () => {
   it.each([
     ["au cabinet", "45 min"],
-    ["à domicile", "45 min"],
+    ["à domicile", "1 h"],
     ["ongle incarné", "15 min en plus du soin de base"],
     ["affections cutanées complexes", "15 min en plus du soin de base"],
     ["patient diabétique", "15 min en plus du soin de base"],

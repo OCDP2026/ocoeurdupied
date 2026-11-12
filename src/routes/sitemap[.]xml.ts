@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getRouterInstance } from "@tanstack/react-start";
 import { carePages } from "@/lib/care-pages";
-import { articles, homeZones } from "@/lib/seo-local";
+import { articles } from "@/lib/seo-local";
+import { homeSectors } from "@/lib/home-sectors";
 import { sitemapStaticPaths, sitemapXML, type SitemapEntry } from "@/lib/sitemap";
 
 const BASE_URL = "https://ocoeurdupied.be";
@@ -20,7 +21,7 @@ export const Route = createFileRoute("/sitemap.xml")({
         const router = await getRouterInstance();
         const entries: SitemapEntry[] = sitemapStaticPaths(router).map((path) => ({ path }));
         for (const c of carePages) entries.push({ path: `/soins/${c.slug}` });
-        for (const z of homeZones) entries.push({ path: `/pedicure-a-domicile/${z.slug}` });
+        for (const s of homeSectors) entries.push({ path: `/pedicure-a-domicile/${s.slug}` });
         for (const a of articles) entries.push({ path: `/conseils/${a.slug}` });
         // Add queries for dynamic pages selected for SEO, using sitemapPathForLocation.
         if (entries.length === 0) {
