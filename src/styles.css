@@ -404,3 +404,10 @@
 .care-alert a { text-decoration: underline; font-weight: 600; }
 .chat-fab { position: fixed; right: 1rem; bottom: 1rem; z-index: 40; box-shadow: var(--shadow-lg, 0 8px 24px rgb(0 0 0 / .15)); }
 .article-byline { margin-top: .75rem; font-size: .95rem; color: var(--muted-foreground); }
+
+/* Private team controls: glove-friendly targets, without changing public pages. */
+.team-private button, .team-private [data-slot="button"], .team-private input:not([type="checkbox"]), .team-private select { min-height:48px; }
+.team-private button, .team-private [data-slot="button"] { min-width:48px; white-space:normal; height:auto; }
+.team-private input[type="checkbox"] { width:24px; height:24px; flex-shrink:0; }
+.team-private label:has(input[type="checkbox"]) { min-height:48px; }
+.team-private { overflow-wrap:anywhere; }

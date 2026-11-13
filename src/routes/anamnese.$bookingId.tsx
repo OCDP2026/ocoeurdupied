@@ -2,6 +2,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { TeamSecurity } from "@/components/team-security";
+import { ClinicalSharing } from "@/components/clinical-sharing";
+import { storeClinicalPhotos, loadClinicalPhotos } from "@/lib/clinical-photos";
 import { TeamLogin } from "@/components/team-login";
 import { supabase } from "@/integrations/supabase/client";
 import { getAnamnesis, saveAnamnesis } from "@/lib/anamnesis.functions";
@@ -19,7 +22,7 @@ function Page() {
     const { data } = supabase.auth.onAuthStateChange((_event, session) => setSignedIn(!!session));
     return () => data.subscription.unsubscribe();
   }, []);
-  return <main className="site-width section-space"><h1>Anamnèse</h1>{signedIn === null ? <p>Chargement…</p> : signedIn ? <Dossier key={bookingId} bookingId={bookingId} /> : <TeamLogin returnPath={`/anamnese/${bookingId}`} />}</main>;
+  return <main className="site-width section-space team-private"><h1>Anamnèse</h1>{signedIn === null ? <p>Chargement…</p> : signedIn ? <TeamSecurity><Dossier key={bookingId} bookingId={bookingId} /></TeamSecurity> : <TeamLogin returnPath={`/anamnese/${bookingId}`} />}</main>;
 }
 function Dossier({ bookingId }: { bookingId: string }) {
   const load = useServerFn(getAnamnesis);
@@ -33,10 +36,11 @@ function Dossier({ bookingId }: { bookingId: string }) {
   const [dirty, setDirty] = useState(false);
   useEffect(() => {
     let active = true;
-    load({ data: { bookingId } }).then(({ booking: b, record }) => {
+    load({ data: { bookingId } }).then(async ({ booking: b, record }) => {
       if (!active) return;
       const p = record ? migratePatient(record.dossier as unknown as Patient) : { ...newPatient(), id: b.id, nom: b.last_name, prenom: b.first_name, naissance: b.birth_date, adresse: b.address, tel: b.phone, email: b.email ?? "", visits: [{ ...newVisit(), date: new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Brussels", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(b.starts_at)), praticienne: b.practitioner === "Peggy" || b.practitioner === "Lucie" || b.practitioner === "Sophie" ? b.practitioner : "", lieu: b.location === "domicile" ? "Domicile" : "Cabinet", motif: b.care } as Visit] };
-      setPatient(p); setVersion(record?.version ?? 0);
+      const hydrated = await loadClinicalPhotos(p);
+      if (active) { setPatient(hydrated); setVersion(record?.version ?? 0); }
     }).catch(e => { if (active) setError(e instanceof Error ? e.message : "Chargement impossible."); });
     return () => { active = false; };
   }, [bookingId, load]);
@@ -58,9 +62,10 @@ function Dossier({ bookingId }: { bookingId: string }) {
     {error && <p role="alert" className="text-destructive">{error}</p>}{notice && <p role="status">{notice}</p>}
     <div className="flex flex-wrap gap-3"><Button variant="medical" disabled={busy || !dirty} onClick={async () => {
       setBusy(true); setError("");
-      try { const result = await save({ data: { bookingId, version, dossier: patient } }); setVersion(result.version); setDirty(false); setNotice("Fiche enregistrée."); }
+      try { const stored = await storeClinicalPhotos(patient, bookingId); const result = await save({ data: { bookingId, version, dossier: stored } }); setPatient(await loadClinicalPhotos(stored)); setVersion(result.version); setDirty(false); setNotice("Fiche enregistrée."); }
       catch (e) { setError(e instanceof Error ? e.message : "Enregistrement impossible."); }
       finally { setBusy(false); }
     }}>{busy ? "Enregistrement…" : "Enregistrer la fiche"}</Button><p className="self-center text-sm">{dirty ? "Modifications non enregistrées." : "Fiche à jour."}</p></div>
+    <ClinicalSharing bookingId={bookingId} />
   </div>;
 }

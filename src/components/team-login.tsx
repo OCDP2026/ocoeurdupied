@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function TeamLogin({ returnPath = "/admin" }: { returnPath?: string }) {
+export function TeamLogin(_props: { returnPath?: string }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -34,23 +34,6 @@ export function TeamLogin({ returnPath = "/admin" }: { returnPath?: string }) {
       {info && <p className="text-sm">{info}</p>}
       <Button variant="medical" type="submit" disabled={busy}>
         Se connecter
-      </Button>
-      <Button
-        type="button"
-        variant="medicalOutline"
-        disabled={busy || !email || password.length < 8}
-        onClick={async () => {
-          setError("");
-          const { error } = await supabase.auth.signUp({
-            email,
-            password,
-            options: { emailRedirectTo: `${window.location.origin}${returnPath}` },
-          });
-          if (error) setError("La création de l’accès a échoué (mot de passe de 8 caractères minimum).");
-          else setInfo("Un e-mail de confirmation vous a été envoyé. Cliquez sur le lien puis revenez ici.");
-        }}
-      >
-        Créer mon accès (première fois)
       </Button>
       <Button
         type="button"

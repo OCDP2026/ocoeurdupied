@@ -1,6 +1,6 @@
 // Original Care Compass field model; persistence is handled by authenticated server functions.
 import { emptyFoot, type FootEvaluation } from "./podology";
-export type Photo = { id: string; data: string };
+export type Photo = { id: string; data: string; storagePath?: string };
 export type Medication = { name: string; start: string; reason: string };
 export type Chirurgie = { id: string; label: string; annee: string };
 export type Pathologie = { id: string; label: string; periode: "Antérieure" | "Actuelle" };
@@ -114,7 +114,7 @@ export function compressImage(file: File, max = 1280): Promise<string> {
       if (!ctx) { URL.revokeObjectURL(img.src); rej(new Error("Photo non disponible")); return; }
       ctx.drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(img.src);
-      res(c.toDataURL("image/jpeg", 0.78));
+      res(c.toDataURL("image/webp", 0.78));
     };
     img.onerror = rej;
     img.src = URL.createObjectURL(file);

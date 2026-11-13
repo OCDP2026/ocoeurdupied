@@ -13,9 +13,7 @@ import { requiresDeposit } from "./cabinet-policy";
 import { bookingSchema, dateSchema, patientPractitionerIds } from "./booking-schema";
 
 export const getOpenWeekdays = createServerFn({ method: "GET" }).handler(async () => {
-  const { openingHours } = await import("./booking-availability.server");
-  const hours = await openingHours();
-  return hours.filter((h) => h.is_open).map((h) => h.weekday);
+  return [0,1,2,3,4,5,6];
 });
 
 export const getSlots = createServerFn({ method: "POST" })
@@ -23,27 +21,29 @@ export const getSlots = createServerFn({ method: "POST" })
     z
       .object({
         date: dateSchema,
-        practitioner: z.enum(patientPractitionerIds),
+        practitioner: z.enum(patientPractitionerIds).nullable(),
         location: z.enum(["cabinet", "domicile"]),
+        postalCode: z.string().max(4).optional(),
       })
       .parse(d),
   )
   .handler(async ({ data }) => {
     try {
       const { freeSlots } = await import("./booking-availability.server");
+      const { sectorForCode } = await import('./home-sectors');
+      const sector = data.postalCode ? sectorForCode(data.postalCode)?.slug : undefined;
+      const ids = data.practitioner ? [data.practitioner] : patientPractitionerIds;
+      const choices = (await Promise.all(ids.map(async practitioner => ({ practitioner, slots: await freeSlots(data.date, practitioner, appointmentDuration(data.location), data.location, sector ? { sector } : undefined) })))).flatMap(p => p.slots.map(start => ({ start, practitioner: p.practitioner })));
       return {
-        slots: await freeSlots(
-          data.date,
-          data.practitioner,
-          appointmentDuration(data.location),
-          data.location,
-        ),
+        slots: [...new Set(choices.map(c => c.start))].sort((a,b) => a-b),
+        choices,
         error: null as string | null,
       };
     } catch (e) {
       console.error(e);
       return {
         slots: [] as number[],
+        choices: [] as { start: number; practitioner: (typeof patientPractitionerIds)[number] }[],
         error: "Les disponibilités ne peuvent pas être chargées pour le moment.",
       };
     }
@@ -60,7 +60,9 @@ export const createBooking = createServerFn({ method: "POST" })
       };
     const duration = appointmentDuration(data.location);
     const { freeSlots } = await import("./booking-availability.server");
-    const slots = await freeSlots(data.date, data.practitioner, duration, data.location);
+    const { sectorForCode } = await import('./home-sectors');
+    const sector = data.location === 'domicile' ? sectorForCode(data.postalCode)?.slug : undefined;
+    const slots = await freeSlots(data.date, data.practitioner, duration, data.location, sector ? { sector } : undefined);
     if (!slots.includes(data.start))
       return { ok: false as const, error: "Ce créneau vient d’être pris. Choisissez-en un autre." };
     const p = practitioners.find((x) => x.id === data.practitioner);
@@ -76,25 +78,6 @@ export const createBooking = createServerFn({ method: "POST" })
         .filter((r) => data.reasons.includes(r.id))
         .map((r) => (r.id === "autre" ? `Autre : ${data.reasonOther}` : r.label)),
     ].join(" — ");
-    const referral = !data.referral
-      ? "Non précisé"
-      : data.referral === "Autre"
-        ? `Autre : ${data.referralOther}`
-        : data.referral;
-    const description = [
-      `Réservé en ligne — ${p.name}`,
-      `Lieu : ${data.location === "cabinet" ? "Cabinet (Meise)" : "À domicile"}`,
-      `Soin : ${care}`,
-      `Patient : ${data.firstName} ${data.lastName}`,
-      `Né(e) le : ${data.birthDate}`,
-      `Adresse : ${address}`,
-      `Tél : ${data.phone}`,
-      data.email ? `E-mail : ${data.email}` : "",
-      `Nous a connus via : ${referral}`,
-      data.notes ? `Remarque : ${data.notes}` : "",
-    ]
-      .filter(Boolean)
-      .join("\n");
     const { insertEvent } = await import("./google-calendar.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const managementToken = Array.from(crypto.getRandomValues(new Uint8Array(32)))
@@ -116,6 +99,7 @@ export const createBooking = createServerFn({ method: "POST" })
         practitioner: p.name,
         location: data.location,
         care,
+        sector: data.location === "domicile" ? (await import("./home-sectors")).sectorForCode(data.postalCode)?.slug ?? null : null,
         starts_at: new Date(data.start).toISOString(),
         ends_at: new Date(end).toISOString(),
         first_name: data.firstName,
@@ -140,10 +124,9 @@ export const createBooking = createServerFn({ method: "POST" })
     try {
       const event = await insertEvent(p.id, {
         id: reservation.id.replaceAll("-", ""),
-        summary: `${p.name} — ${data.firstName} ${data.lastName} (${data.location === "cabinet" ? "Cabinet" : "Domicile"})`,
-        description,
+        summary: `${data.lastName.slice(0,1).toUpperCase()}.${data.firstName.slice(0,1).toUpperCase()}. — ${data.location === "cabinet" ? "Cabinet" : "Domicile"}`,
         colorId: p.bookingColorId,
-        location: data.location === "domicile" ? address : "Eeuwfeestlaan 6, 1860 Meise",
+
         start: { dateTime: new Date(data.start).toISOString(), timeZone: "Europe/Brussels" },
         end: { dateTime: new Date(end).toISOString(), timeZone: "Europe/Brussels" },
       });
@@ -195,12 +178,13 @@ export const getTeamData = createServerFn({ method: "GET" })
       _user_id: context.userId,
       _role: "admin",
     });
-    if (!isAdmin) return { isAdmin: false, hours: [], bookings: [] };
+    const { data: allowed } = await context.supabase.rpc('is_team_member', { _user_id: context.userId });
+    if (!isAdmin || !allowed) return { isAdmin: false, hours: [], bookings: [] };
     const [{ data: hours }, { data: bookings }] = await Promise.all([
       context.supabase.from("opening_hours").select("*").order("weekday"),
       context.supabase
         .from("bookings")
-        .select("*")
+        .select("id,created_at,practitioner,location,starts_at,ends_at,first_name,last_name,address,phone,email,status,cancelled_at,cancellation_fee_cents,medical_deadline,deposit_paid_cents,payment_environment,rescheduled_at,reschedule_count")
         .order("starts_at", { ascending: false })
         .limit(200),
     ]);

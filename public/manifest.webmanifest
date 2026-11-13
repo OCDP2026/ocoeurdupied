@@ -1,0 +1,12 @@
+{
+  "id": "/outils",
+  "name": "Ô Cœur du Pied — Équipe",
+  "short_name": "ÔCDP Équipe",
+  "start_url": "/outils",
+  "scope": "/",
+  "display": "standalone",
+  "icons": [
+    { "src": "/team-icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/team-icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -33,6 +33,7 @@ export type CalEvent = {
   practitioner?: "lucie" | "peggy" | "sophie";
   location?: string;
   description?: string;
+  summary?: string;
   start: { date?: string; dateTime?: string };
   end: { date?: string; dateTime?: string };
 };
@@ -105,8 +106,8 @@ export async function insertEvent(practitioner: string, body: Record<string, unk
   });
   if (!res.ok) {
     const text = await res.text();
-    console.error(`Calendar insert failed [${res.status}]: ${text}`);
-    throw new Error(`Impossible d’inscrire le rendez-vous [${res.status}]: ${text}`);
+      console.error(`Calendar insert failed [${res.status}]`);
+      throw new Error(`Impossible d’inscrire le rendez-vous [${res.status}]`);
   }
   return (await res.json()) as { id: string };
 }

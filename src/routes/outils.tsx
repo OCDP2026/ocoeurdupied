@@ -7,6 +7,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { TeamLogin } from "@/components/team-login";
+import { TeamSecurity } from "@/components/team-security";
+import { TeamAvailability } from "@/components/team-availability";
+import { inviteTeamMember } from "@/lib/team-management.functions";
+import { useServerFn } from "@tanstack/react-start";
 import { TeamBookings } from "@/components/team-bookings";
 
 export const Route = createFileRoute("/outils")({
@@ -44,7 +48,7 @@ function OutilsPage() {
     return () => data.subscription.unsubscribe();
   }, []);
   return (
-    <main>
+    <main className="team-private">
       <section className="page-intro">
         <div className="site-width">
           <p className="eyebrow">Espace réservé à l’équipe</p>
@@ -52,7 +56,7 @@ function OutilsPage() {
         </div>
       </section>
       <section className="site-width section-space">
-        {!ready ? null : session ? <Tools session={session} /> : <TeamLogin returnPath="/outils" />}
+        {!ready ? null : session ? <TeamSecurity><Tools session={session} /></TeamSecurity> : <TeamLogin returnPath="/outils" />}
       </section>
     </main>
   );
@@ -94,6 +98,7 @@ function Tools({ session }: { session: Session }) {
         )}
         <Button variant="ghost" onClick={() => supabase.auth.signOut()}>Se déconnecter</Button>
       </div>
+      <TeamAvailability admin={state.admin} userId={session.user.id} />
       <TeamBookings />
       <DailyChat userId={session.user.id} name={state.name} />
       {state.admin && <AccessManager />}
@@ -188,6 +193,8 @@ function DailyChat({ userId, name }: { userId: string; name: string }) {
 }
 
 function AccessManager() {
+  const invite = useServerFn(inviteTeamMember);
+  const [role, setRole] = useState<"praticienne" | "renfort" | "responsable" | "admin">("praticienne");
   const [members, setMembers] = useState<Member[]>([]);
   const [email, setEmail] = useState("");
   const [nameField, setNameField] = useState("");
@@ -203,10 +210,7 @@ function AccessManager() {
   return (
     <div className="grid gap-4">
       <h2>Accès de l’équipe</h2>
-      <p className="text-muted-foreground">
-        Vos deux adresses (info.ocdp@gmail.com et sophielincz.ocdp@gmail.com) ont toujours accès. Ajoutez ici chaque
-        collègue : elle crée ensuite son propre mot de passe avec « Créer mon accès » sur cette page.
-      </p>
+
       <ul className="grid gap-2">
         {members.length === 0 && <li className="text-muted-foreground">Aucune collègue ajoutée.</li>}
         {members.map((m) => (
@@ -233,16 +237,10 @@ function AccessManager() {
         onSubmit={async (e) => {
           e.preventDefault();
           setMsg("");
-          const { error } = await supabase
-            .from("team_members")
-            .insert({ email: email.trim(), display_name: nameField.trim() });
-          if (error) setMsg("Ajout impossible (cette adresse est peut-être déjà dans la liste).");
-          else {
-            setEmail("");
-            setNameField("");
-            setMsg("Collègue ajoutée.");
-            load();
-          }
+          try {
+            await invite({ data: { email: email.trim(), name: nameField.trim(), role, isPublic: false } });
+            setEmail(""); setNameField(""); setMsg("Invitation envoyée. La collègue choisit son mot de passe par e-mail."); await load();
+          } catch (e) { setMsg(e instanceof Error ? e.message : "Invitation impossible."); }
         }}
       >
         <div className="grid gap-1">
@@ -253,7 +251,7 @@ function AccessManager() {
           <Label htmlFor="m-email">Adresse e-mail</Label>
           <Input id="m-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
-        <Button variant="medical" type="submit">Ajouter</Button>
+        <div className="grid gap-1"><Label htmlFor="m-role">Rôle</Label><select id="m-role" className="rounded-md border border-input bg-background p-3" value={role} onChange={e => { const v = e.target.value; if (v === "praticienne" || v === "renfort" || v === "responsable" || v === "admin") setRole(v); }}><option value="praticienne">Praticienne</option><option value="renfort">Renfort (non public)</option><option value="responsable">Responsable</option><option value="admin">Administration (sans accès clinique)</option></select></div><Button variant="medical" type="submit">Inviter</Button>
         {msg && <p className="w-full text-sm">{msg}</p>}
       </form>
     </div>

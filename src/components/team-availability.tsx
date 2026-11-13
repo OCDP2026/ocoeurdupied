@@ -1,0 +1,44 @@
+import { useEffect, useState } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { homeSectors } from '@/lib/home-sectors';
+import { upcomingDates, brusselsToUtc } from '@/lib/booking-rules';
+import type { Window } from '@/lib/availability';
+const days = ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+const kinds: Record<string,string> = { cabinet:'Cabinet', domicile:'Tournée à domicile', flexible:'Flexible', indisponible:'Jour off / indisponible' };
+type Member = { id: string; user_id: string | null; display_name: string; is_public: boolean };
+export function TeamAvailability({ admin, userId }: { admin: boolean; userId: string }) {
+  const [members,setMembers] = useState<Member[]>([]);
+  const [member,setMember] = useState('');
+  const [windows,setWindows] = useState<Window[]>([]);
+  const [weekday,setWeekday] = useState('1');
+  const [date,setDate] = useState('');
+  const [start,setStart] = useState('');
+  const [end,setEnd] = useState('');
+  const [kind,setKind] = useState('domicile');
+  const [sectors,setSectors] = useState<string[]>([]);
+  const [message,setMessage] = useState('');
+  const [capacity,setCapacity] = useState(1);
+  const [occupation,setOccupation] = useState<{id:string;starts_at:string;ends_at:string;practitioner:string}[]>([]);
+  const refresh = async () => { const { data,error } = await supabase.from('availability_windows').select('*').eq('active',true).order('starts'); if (error) setMessage('Les plages ne peuvent pas être chargées.'); else setWindows(data ?? []); };
+  useEffect(() => { void (async () => {
+    const { data } = await supabase.from('team_members').select('id,user_id,display_name,is_public').eq('active',true); setMembers(data ?? []); setMember((data ?? []).find(m => m.user_id === userId)?.id ?? (admin ? data?.[0]?.id ?? '' : '')); await refresh();
+    const { data: resource } = await supabase.from('cabinet_resources').select('capacity').eq('id','cabinet').maybeSingle(); setCapacity(resource?.capacity ?? 1);
+    if (admin) { const { data: rows } = await supabase.from('bookings').select('id,starts_at,ends_at,practitioner').eq('location','cabinet').neq('status','cancelled').gte('starts_at',new Date().toISOString()).order('starts_at').limit(100); setOccupation(rows ?? []); }
+  })(); }, [userId,admin]);
+  const shown = windows.filter(w => w.member_id === member);
+  const today = upcomingDates(Date.now(),1)[0]?.date ?? '';
+  const week = upcomingDates(brusselsToUtc(today,12*60),7);
+  return <section className="grid gap-5"><h2 className="text-2xl font-semibold">Mes disponibilités</h2><Label htmlFor="availability-member">Planning de</Label><select id="availability-member" className="rounded-md border border-input bg-background p-3" value={member} onChange={e => setMember(e.target.value)}>{members.filter(m => admin || m.user_id===userId).map(m => <option key={m.id} value={m.id}>{m.display_name}{!m.is_public ? ' · non public' : ''}</option>)}</select><div className="grid gap-3">{week.map(d => {
+    const list = shown.filter(w => w.exception_date===d.date || (w.exception_date===null && w.weekday===d.weekday));
+    return <div key={d.date} className="border-b border-border pb-3"><h3 className="font-semibold">{days[d.weekday]} {new Date(`${d.date}T12:00:00`).toLocaleDateString('fr-BE')}</h3>{!list.length && <p className="text-muted-foreground">Aucune plage autorisée</p>}{list.map(w => <p key={w.id} className={w.kind==='indisponible' ? 'text-destructive font-semibold' : ''}>{w.starts.slice(0,5)}–{w.ends.slice(0,5)} · {kinds[w.kind]}{w.sectors.length ? ` · ${w.sectors.map(s => homeSectors.find(h=>h.slug===s)?.name ?? s).join(', ')}` : ''}</p>)}</div>;
+  })}</div><form className="grid gap-3" onSubmit={async e => { e.preventDefault(); setMessage(''); const { error } = await supabase.from('availability_windows').insert({ member_id: member, weekday: date ? null : Number(weekday), exception_date: date || null, starts: start, ends: end, kind, sectors: kind==='domicile'||kind==='flexible' ? sectors : [] }); setMessage(error ? `La plage n’a pas été enregistrée. ${error.message.includes('rendez-vous') ? 'Déplacez les rendez-vous concernés avant de bloquer un jour.' : 'Vérifiez les heures et votre accès.'}` : 'Plage enregistrée.'); if (!error) await refresh(); }}>
+    <h3 className="font-semibold">Ajouter une plage</h3><Label htmlFor="availability-day">Jour habituel</Label><select id="availability-day" className="rounded-md border border-input bg-background p-3" value={weekday} onChange={e=>setWeekday(e.target.value)}>{days.map((d,i)=><option key={d} value={i}>{d}</option>)}</select><Label htmlFor="availability-exception">Date exceptionnelle (sinon chaque semaine)</Label><Input id="availability-exception" type="date" value={date} onChange={e=>setDate(e.target.value)} /><Label htmlFor="availability-start">Début</Label><Input id="availability-start" required type="time" value={start} onChange={e=>setStart(e.target.value)} /><Label htmlFor="availability-end">Fin</Label><Input id="availability-end" required type="time" value={end} onChange={e=>setEnd(e.target.value)} /><Label htmlFor="availability-kind">Type de plage</Label><select id="availability-kind" className="rounded-md border border-input bg-background p-3" value={kind} onChange={e=>setKind(e.target.value)}>{Object.entries(kinds).map(([k,label])=><option key={k} value={k}>{label}</option>)}</select>{(kind==='domicile'||kind==='flexible') && <fieldset className="grid gap-2"><legend>Secteurs de tournée (aucun coché : tous)</legend>{homeSectors.map(s=><label key={s.slug} className="flex items-center gap-3"><input type="checkbox" checked={sectors.includes(s.slug)} onChange={e=>setSectors(e.target.checked ? [...sectors,s.slug] : sectors.filter(x=>x!==s.slug))} />{s.name}</label>)}</fieldset>}<Button variant="medical" type="submit" disabled={!member}>Enregistrer la plage</Button></form>
+    <ul className="grid gap-3">{shown.map(w=><li key={w.id} className="flex flex-wrap items-center gap-3 border-t border-border pt-3"><span>{w.exception_date ?? days[w.weekday ?? 0]} · {w.starts.slice(0,5)}–{w.ends.slice(0,5)} · {kinds[w.kind]}</span><Button variant="medicalOutline" onClick={async ()=>{ const { error }=await supabase.from('availability_windows').update({active:false}).eq('id',w.id); setMessage(error ? 'Retrait refusé : vérifiez les rendez-vous associés.' : 'Plage retirée.'); if(!error) await refresh(); }}>Retirer cette plage</Button></li>)}</ul>
+    {admin && <><h2 className="text-2xl font-semibold">Cabinet : couverture de la semaine</h2><div className="grid gap-2">{week.map(d=>{ const names=members.filter(m=>m.is_public && ['lucie','peggy'].includes(m.display_name.toLowerCase()) && windows.some(w=>w.member_id===m.id && w.active && ['cabinet','flexible'].includes(w.kind) && (w.exception_date===d.date || (!w.exception_date && w.weekday===d.weekday))) && !windows.some(w=>w.member_id===m.id && w.kind==='indisponible' && (w.exception_date===d.date || (!w.exception_date && w.weekday===d.weekday)))).map(m=>m.display_name); return <p key={d.date} className={names.length ? '' : 'text-destructive font-semibold'}>{days[d.weekday]} · {names.length ? names.join(', ') : 'Aucune couverture autorisée'}</p>; })}</div><form className="flex flex-wrap items-end gap-3" onSubmit={async e=>{ e.preventDefault(); const { error }=await supabase.rpc('set_cabinet_capacity',{_capacity:capacity}); setMessage(error ? 'Capacité non modifiée.' : 'Capacité enregistrée.'); }}><div className="grid gap-2"><Label htmlFor="cabinet-capacity">Nombre de fauteuils</Label><Input id="cabinet-capacity" type="number" min={1} max={10} required value={capacity} onChange={e=>setCapacity(Number(e.target.value))} /></div><Button variant="medical" type="submit">Enregistrer</Button></form></>}
+    {admin && <section className="grid gap-3"><h3 className="font-semibold">Occupation du cabinet</h3>{week.map(d => { const rows = occupation.filter(b => new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Brussels'}).format(new Date(b.starts_at)) === d.date); return <div key={d.date} className="border-b border-border pb-3"><h4 className="font-semibold">{days[d.weekday]}</h4>{!rows.length && <p className="text-muted-foreground">Aucun rendez-vous</p>}{rows.map(b => <p key={b.id}>{new Date(b.starts_at).toLocaleTimeString('fr-BE',{timeZone:'Europe/Brussels',hour:'2-digit',minute:'2-digit'})}–{new Date(b.ends_at).toLocaleTimeString('fr-BE',{timeZone:'Europe/Brussels',hour:'2-digit',minute:'2-digit'})} · {b.practitioner}</p>)}</div>; })}</section>}
+    {message && <p role="status">{message}</p>}
+  </section>;
+}

@@ -79,7 +79,7 @@ export const changeManagedBooking = createServerFn({ method: "POST" })
         practitioner,
         (Date.parse(b.ends_at) - Date.parse(b.starts_at)) / 60000,
         b.location === "domicile" ? "domicile" : "cabinet",
-        { bookingId: b.id, eventId: b.calendar_event_id },
+        { bookingId: b.id, eventId: b.calendar_event_id, ...(b.sector ? { sector: b.sector } : {}) },
       );
       if (!slots.includes(data.start)) return { error: "Ce créneau n’est plus disponible." };
     }
@@ -202,7 +202,7 @@ export const getManagedSlots = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: b } = await supabaseAdmin
       .from("bookings")
-      .select("id,calendar_event_id,starts_at,ends_at,practitioner,location,status")
+      .select("id,calendar_event_id,starts_at,ends_at,practitioner,location,status,sector")
       .eq("management_token_hash", hash)
       .maybeSingle();
     if (!b || b.status !== "confirmed") return { slots: [] as number[], error: "Lien invalide." };
@@ -213,7 +213,7 @@ export const getManagedSlots = createServerFn({ method: "POST" })
         b.practitioner === "Lucie" ? "lucie" : "peggy",
         (Date.parse(b.ends_at) - Date.parse(b.starts_at)) / 60000,
         b.location === "domicile" ? "domicile" : "cabinet",
-        { bookingId: b.id, eventId: b.calendar_event_id },
+        { bookingId: b.id, eventId: b.calendar_event_id, ...(b.sector ? { sector: b.sector } : {}) },
       );
       return { slots: slots.filter((s) => s !== Date.parse(b.starts_at)) };
     } catch {

@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { availabilitySlots } from './availability';
 
 import {
   brusselsToUtc,
@@ -46,18 +47,17 @@ export async function freeSlots(
   practitioner: PractitionerId,
   duration: number,
   location: BookingLocation,
-  exclude?: { bookingId?: string; eventId?: string | null },
+  exclude?: { bookingId?: string; eventId?: string | null; sector?: string },
 ) {
   if (!upcomingDates(Date.now()).some((day) => day.date === date)) return [];
   const hours = await openingHours();
   const [y, m, d] = parseYmd(date);
   const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
   const h = hours.find((x) => x.weekday === weekday);
-  if (!h?.is_open) return [];
   const dayStart = brusselsToUtc(date, 0),
     dayEnd = brusselsToUtc(date, 24 * 60);
-  const open = brusselsToUtc(date, timeToMinutes(h.open_time)),
-    close = brusselsToUtc(date, timeToMinutes(h.close_time));
+  const open = h?.is_open ? brusselsToUtc(date, timeToMinutes(h.open_time)) : null,
+    close = h?.is_open ? brusselsToUtc(date, timeToMinutes(h.close_time)) : null;
   const { listEvents } = await import("./google-calendar.server");
   const events = await listEvents(
     new Date(dayStart - 86400000).toISOString(),
@@ -72,24 +72,24 @@ export async function freeSlots(
       if (!e.start.dateTime || !e.end.dateTime)
         throw new Error("Événement incomplet dans l’agenda");
       // Fixed travel allowance around existing appointments for home visits.
-      const pad =
-        location === "domicile" || e.description?.includes("Lieu : À domicile") ? 15 * 60000 : 0;
+      const pad = e.description?.includes("Lieu : À domicile") || e.summary?.includes('Domicile') ? 30 * 60000 : 0;
       return { start: Date.parse(e.start.dateTime) - pad, end: Date.parse(e.end.dateTime) + pad };
     });
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: reserved, error } = await supabaseAdmin
     .from("bookings")
-    .select("id,starts_at,ends_at")
-    .eq("practitioner", practitioners.find((p) => p.id === practitioner)?.name ?? "")
+    .select("id,starts_at,ends_at,practitioner,location")
     .neq("status", "cancelled")
-    .lt("starts_at", new Date(dayEnd).toISOString())
-    .gt("ends_at", new Date(dayStart).toISOString());
+    .lt("starts_at", new Date(dayEnd + 86400000).toISOString())
+    .gt("ends_at", new Date(dayStart - 86400000).toISOString());
   if (error) throw new Error("Réservations indisponibles");
-  busy.push(
-    ...(reserved ?? []).filter((b) => b.id !== exclude?.bookingId).map((b) => ({
-      start: Date.parse(b.starts_at),
-      end: Date.parse(b.ends_at),
-    })),
-  );
-  return computeSlots(open, close, duration, busy, Date.now());
+  const [{ data: members, error: memberError }, { data: windows, error: windowError }, { data: resource, error: resourceError }] = await Promise.all([
+    supabaseAdmin.from('team_members').select('id,display_name,is_public').eq('active',true),
+    supabaseAdmin.from('availability_windows').select('*').eq('active',true),
+    supabaseAdmin.from('cabinet_resources').select('capacity').eq('id','cabinet').maybeSingle(),
+  ]);
+  if (memberError || windowError || resourceError) throw new Error('Plages indisponibles');
+  const member = members?.find(m => m.display_name.toLowerCase() === practitioner && m.is_public);
+  if (!member) return [];
+  return availabilitySlots({ date, memberId: member.id, name: member.display_name, location, windows: windows ?? [], bookings: reserved ?? [], busy, duration, now: Date.now(), cabinetOpen: open, cabinetClose: close, capacity: resource?.capacity ?? 1, sector: exclude?.sector, excludeId: exclude?.bookingId });
 }

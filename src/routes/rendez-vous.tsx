@@ -47,6 +47,8 @@ function Booking() {
   const [location, setLocation] = useState<"cabinet" | "domicile">("cabinet");
   const [reasons, setReasons] = useState<string[]>([]);
   const [practitioner, setPractitioner] = useState<PractitionerId | null>(null);
+  const [assigned, setAssigned] = useState<PractitionerId | null>(null);
+  const [choices, setChoices] = useState<{start: number; practitioner: PractitionerId}[]>([]);
   const [openDays, setOpenDays] = useState<number[] | null>(null);
   const [date, setDate] = useState<string | null>(null);
   const [slots, setSlots] = useState<number[] | null>(null);
@@ -77,14 +79,14 @@ function Booking() {
 
   // Parcourt les jours ouverts dans l'ordre et sélectionne le premier créneau libre.
   async function findFirstAvailable() {
-    if (!practitioner) return;
     setSearchingFirst(true);
     setFirstMessage(null);
     for (const d of dates) {
       try {
-        const r = await fetchSlots({ data: { date: d.date, practitioner, location } });
+        const r = await fetchSlots({ data: { date: d.date, practitioner, location, postalCode: form.postalCode } });
         if (!r.error && r.slots.length > 0) {
           pendingStart.current = r.slots[0] ?? null;
+          setAssigned(r.choices.find(c => c.start === pendingStart.current)?.practitioner ?? practitioner);
           if (date === d.date) setStart(pendingStart.current);
           setDate(d.date);
           setSearchingFirst(false);
@@ -110,21 +112,22 @@ function Booking() {
 
   useEffect(() => {
     setStart(null);
-    if (!practitioner || !date) {
+    if (!date) {
       setSlots(null);
       return;
     }
     let live = true;
     setSlots(null);
     setSlotError(null);
-    fetchSlots({ data: { date, practitioner, location } })
+    fetchSlots({ data: { date, practitioner, location, postalCode: form.postalCode } })
       .then((r) => {
         if (live) {
           setSlots(r.slots);
+          setChoices(r.choices);
           setSlotError(r.error);
           const pending = pendingStart.current;
           pendingStart.current = null;
-          if (pending !== null && r.slots.includes(pending)) setStart(pending);
+          if (pending !== null && r.slots.includes(pending)) { setStart(pending); setAssigned(r.choices.find(c => c.start === pending)?.practitioner ?? practitioner); }
         }
       })
       .catch(() => {
@@ -136,7 +139,7 @@ function Booking() {
     return () => {
       live = false;
     };
-  }, [practitioner, date, location, fetchSlots]);
+  }, [practitioner, date, location, form.postalCode, fetchSlots]);
 
   const set =
     (k: keyof typeof form) =>
@@ -151,7 +154,7 @@ function Booking() {
   const complete = bookingSchema.safeParse({
     ...form,
     acceptTerms,
-    practitioner,
+    practitioner: assigned ?? practitioner,
     location,
     reasons,
     date,
@@ -160,7 +163,8 @@ function Booking() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!complete || !practitioner || start === null || !date) return;
+    const selected = assigned ?? practitioner;
+    if (!complete || !selected || start === null || !date) return;
     setSending(true);
     setError(null);
     try {
@@ -168,7 +172,7 @@ function Booking() {
         data: {
           ...form,
           acceptTerms: true,
-          practitioner,
+          practitioner: selected,
           location,
           reasons,
           date,
@@ -182,8 +186,9 @@ function Booking() {
       } else {
         setError(r.error);
         setStart(null);
-        const refreshed = await fetchSlots({ data: { date, practitioner, location } });
+        const refreshed = await fetchSlots({ data: { date, practitioner, location, postalCode: form.postalCode } });
         setSlots(refreshed.slots);
+        setChoices(refreshed.choices);
         setSlotError(refreshed.error);
       }
     } catch {
@@ -307,8 +312,9 @@ function Booking() {
         </fieldset>
 
         <fieldset className="booking-step">
-          <legend>2. Votre praticienne</legend>
+          <legend>2. Votre praticienne (facultatif)</legend>
           <div className="booking-choices">
+            <Button variant="medicalOutline" type="button" className="booking-chip" aria-pressed={practitioner === null} onClick={() => { setPractitioner(null); setAssigned(null); }}>Sans préférence</Button>
             {patientPractitioners.map((p) => (
               <Button
                 variant="medicalOutline"
@@ -326,9 +332,7 @@ function Booking() {
 
         <fieldset className="booking-step">
           <legend>3. Date et heure</legend>
-          {!practitioner ? (
-            <p className="booking-hint">Choisissez d’abord votre praticienne.</p>
-          ) : (
+          {(
             <>
             <div className="help-actions">
               <Button
@@ -370,6 +374,8 @@ function Booking() {
               ) : slots.length === 0 ? (
                 <p className="booking-hint">
                   Aucun créneau libre ce jour-là. Essayez une autre date.
+                  <Button variant="medicalOutline" type="button" onClick={() => void findFirstAvailable()}>Prochaine disponibilité</Button>
+                  <Button variant="medicalOutline" type="button" onClick={() => setLocation(location === 'cabinet' ? 'domicile' : 'cabinet')}>{location === 'cabinet' ? 'Essayer à domicile' : 'Essayer au cabinet'}</Button>
                 </p>
               ) : (
                 <div className="booking-slots">
@@ -380,13 +386,14 @@ function Booking() {
                       key={s}
                       className="booking-chip"
                       aria-pressed={start === s}
-                      onClick={() => setStart(s)}
+                      onClick={() => { setStart(s); setAssigned(choices.find(c => c.start === s)?.practitioner ?? practitioner); }}
                     >
                       {formatTime(s)}
                     </Button>
                   ))}
                 </div>
               ))}
+            {start !== null && assigned && <p className="booking-hint">Votre soin sera assuré par <strong>{patientPractitioners.find(p => p.id === assigned)?.name}</strong>.</p>}
             <p className="booking-hint">
               Vous ne trouvez pas de créneau correspondant à vos souhaits ?{" "}
               <a className="help-link" href="tel:+32476794309">

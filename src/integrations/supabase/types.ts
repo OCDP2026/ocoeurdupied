@@ -38,6 +38,53 @@ export type Database = {
         }
         Relationships: []
       }
+      availability_windows: {
+        Row: {
+          active: boolean
+          created_at: string
+          ends: string
+          exception_date: string | null
+          id: string
+          kind: string
+          member_id: string
+          sectors: string[]
+          starts: string
+          weekday: number | null
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          ends: string
+          exception_date?: string | null
+          id?: string
+          kind: string
+          member_id: string
+          sectors?: string[]
+          starts: string
+          weekday?: number | null
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          ends?: string
+          exception_date?: string | null
+          id?: string
+          kind?: string
+          member_id?: string
+          sectors?: string[]
+          starts?: string
+          weekday?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "availability_windows_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       booking_accounts: {
         Row: {
           amount_cents: number
@@ -161,6 +208,7 @@ export type Database = {
       bookings: {
         Row: {
           address: string
+          availability_id: string | null
           birth_date: string
           calendar_event_id: string | null
           cancellation_fee_cents: number
@@ -182,19 +230,24 @@ export type Database = {
           medical_deadline: string | null
           notes: string | null
           operation_id: string | null
+          patient_id: string | null
           payment_environment: string | null
           phone: string
           practitioner: string
+          practitioner_key: string | null
           referral: string
           referral_other: string | null
           reschedule_count: number
           rescheduled_at: string | null
+          reserved_window: unknown
+          sector: string | null
           starts_at: string
           status: string
           terms_accepted_at: string | null
         }
         Insert: {
           address: string
+          availability_id?: string | null
           birth_date: string
           calendar_event_id?: string | null
           cancellation_fee_cents?: number
@@ -216,19 +269,24 @@ export type Database = {
           medical_deadline?: string | null
           notes?: string | null
           operation_id?: string | null
+          patient_id?: string | null
           payment_environment?: string | null
           phone: string
           practitioner: string
+          practitioner_key?: string | null
           referral: string
           referral_other?: string | null
           reschedule_count?: number
           rescheduled_at?: string | null
+          reserved_window?: unknown
+          sector?: string | null
           starts_at: string
           status?: string
           terms_accepted_at?: string | null
         }
         Update: {
           address?: string
+          availability_id?: string | null
           birth_date?: string
           calendar_event_id?: string | null
           cancellation_fee_cents?: number
@@ -250,18 +308,137 @@ export type Database = {
           medical_deadline?: string | null
           notes?: string | null
           operation_id?: string | null
+          patient_id?: string | null
           payment_environment?: string | null
           phone?: string
           practitioner?: string
+          practitioner_key?: string | null
           referral?: string
           referral_other?: string | null
           reschedule_count?: number
           rescheduled_at?: string | null
+          reserved_window?: unknown
+          sector?: string | null
           starts_at?: string
           status?: string
           terms_accepted_at?: string | null
         }
+        Relationships: [
+          {
+            foreignKeyName: "bookings_availability_id_fkey"
+            columns: ["availability_id"]
+            isOneToOne: false
+            referencedRelation: "availability_windows"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bookings_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patient_identities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cabinet_resources: {
+        Row: {
+          capacity: number
+          id: string
+        }
+        Insert: {
+          capacity?: number
+          id?: string
+        }
+        Update: {
+          capacity?: number
+          id?: string
+        }
         Relationships: []
+      }
+      clinical_shares: {
+        Row: {
+          booking_id: string
+          consent_at: string
+          consent_by: string
+          consent_method: string
+          consent_obtained: boolean
+          created_at: string
+          ends_at: string | null
+          id: string
+          recipient_id: string
+          revoked_at: string | null
+          starts_at: string
+        }
+        Insert: {
+          booking_id: string
+          consent_at: string
+          consent_by?: string
+          consent_method: string
+          consent_obtained?: boolean
+          created_at?: string
+          ends_at?: string | null
+          id?: string
+          recipient_id: string
+          revoked_at?: string | null
+          starts_at: string
+        }
+        Update: {
+          booking_id?: string
+          consent_at?: string
+          consent_by?: string
+          consent_method?: string
+          consent_obtained?: boolean
+          created_at?: string
+          ends_at?: string | null
+          id?: string
+          recipient_id?: string
+          revoked_at?: string | null
+          starts_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clinical_shares_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dossier_audit: {
+        Row: {
+          action: string
+          actor_id: string
+          actor_name: string
+          booking_id: string | null
+          created_at: string
+          id: string
+        }
+        Insert: {
+          action: string
+          actor_id: string
+          actor_name: string
+          booking_id?: string | null
+          created_at?: string
+          id?: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          actor_name?: string
+          booking_id?: string | null
+          created_at?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dossier_audit_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       opening_hours: {
         Row: {
@@ -287,6 +464,30 @@ export type Database = {
         }
         Relationships: []
       }
+      patient_identities: {
+        Row: {
+          created_at: string
+          email_key: string
+          id: string
+          normalized_name: string
+          phone_key: string
+        }
+        Insert: {
+          created_at?: string
+          email_key: string
+          id?: string
+          normalized_name: string
+          phone_key: string
+        }
+        Update: {
+          created_at?: string
+          email_key?: string
+          id?: string
+          normalized_name?: string
+          phone_key?: string
+        }
+        Relationships: []
+      }
       team_members: {
         Row: {
           active: boolean
@@ -294,7 +495,9 @@ export type Database = {
           display_name: string
           email: string
           id: string
+          is_public: boolean
           updated_at: string
+          user_id: string | null
         }
         Insert: {
           active?: boolean
@@ -302,7 +505,9 @@ export type Database = {
           display_name: string
           email: string
           id?: string
+          is_public?: boolean
           updated_at?: string
+          user_id?: string | null
         }
         Update: {
           active?: boolean
@@ -310,7 +515,9 @@ export type Database = {
           display_name?: string
           email?: string
           id?: string
+          is_public?: boolean
           updated_at?: string
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -367,7 +574,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      audit_dossier: {
+        Args: { _action: string; _booking_id: string }
+        Returns: undefined
+      }
       can_access_booking: { Args: { _booking_id: string }; Returns: boolean }
+      can_access_clinical: { Args: { _booking_id: string }; Returns: boolean }
+      can_manage_clinical_share: {
+        Args: { _booking_id: string }
+        Returns: boolean
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -376,9 +592,16 @@ export type Database = {
         Returns: boolean
       }
       is_team_member: { Args: { _user_id: string }; Returns: boolean }
+      read_clinical_dossier: { Args: { _booking_id: string }; Returns: Json }
+      set_cabinet_capacity: { Args: { _capacity: number }; Returns: undefined }
+      signed_clinical_photo: { Args: { _path: string }; Returns: boolean }
+      write_clinical_dossier: {
+        Args: { _booking_id: string; _dossier: Json; _version: number }
+        Returns: number
+      }
     }
     Enums: {
-      app_role: "admin"
+      app_role: "admin" | "responsable" | "praticienne" | "renfort"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -506,7 +729,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin"],
+      app_role: ["admin", "responsable", "praticienne", "renfort"],
     },
   },
 } as const

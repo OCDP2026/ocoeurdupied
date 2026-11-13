@@ -64,6 +64,41 @@
       "when": 1794446037343,
       "tag": "0008_secure_cabinet_access_and_audit_ranges",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1794578051181,
+      "tag": "0009_team_access_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1794578116436,
+      "tag": "0010_clinical_access_consent_and_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1794578154941,
+      "tag": "0011_flexible_availability_and_transactional_reservations",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1794578225992,
+      "tag": "0012_private_clinical_files_and_role_binding",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1794578466339,
+      "tag": "0013_home_priority_guard",
+      "breakpoints": true
     }
   ]
 }

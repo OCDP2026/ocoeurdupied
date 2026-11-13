@@ -21,12 +21,14 @@
 - [ ] En attente cliente : vraie photo équipe/cabinet ; photo, formation, expérience, langues de Peggy et Lucie ; nom et n° d’entreprise de chaque praticienne
 
 # Espace équipe, sécurité et disponibilités
-- [ ] Remplacer la création libre des comptes par des invitations administratives ; rôles séparés et double authentification obligatoire pour admin/responsable.
-- [ ] Séparer accès logistique et clinique ; partage consenti daté, responsable distincte de l’admin, audit des consultations et modifications.
-- [ ] Vérifier l’hébergement européen ; photos privées et liens temporaires ; déconnexion après 15 minutes et installation sur téléphone sans mode hors connexion.
-- [ ] Ajouter plages hebdomadaires cabinet/domicile/flexible/indisponible, exceptions et renfort non public ; horaires réels à fournir.
-- [ ] Verrouiller les jours off de Peggy, Lucie et Sophie ; donner priorité aux tournées par secteur ; ne jamais affecter automatiquement Sophie au cabinet ; plages souples modifiables dans Mes disponibilités.
-- [ ] Garantir réservations croisées et capacité du fauteuil dans la base, marges domicile de 30 minutes et tests de concurrence.
-- [ ] Adapter uniquement la réservation publique : praticienne facultative, prochaine disponibilité/autre lieu, identité dans confirmations, rapprochement des patients.
-- [ ] Ajouter vues mobiles disponibilités et couverture du cabinet ; Google à sens unique avec titres minimaux, arrêt des imports à confirmer avec les réservations externes existantes.
-- [ ] Vérifier les parcours connectés et les autorisations de chaque rôle ; Doctoranytime nécessite vérification de son raccordement avant toute garantie externe.
+- [x] Invitations administratives, rôles séparés, création libre désactivée et double vérification imposée pour admin/responsable.
+- [x] Accès logistique distinct de la clinique, partage consenti daté et audit des dossiers et photos.
+- [x] Hébergement européen confirmé par les informations du service, photos privées et liens temporaires, déconnexion après 15 minutes ; installation téléphone sans copie hors connexion.
+- [x] Écran Mes disponibilités : plages cabinet/domicile/flexible/indisponible, exceptions, secteurs, renfort non public.
+- [x] Jours off protégés, priorité des tournées, Sophie exclue des affectations automatiques ; règles testées.
+- [x] Contrôles transactionnels des chevauchements et capacité du fauteuil ; marges domicile de 30 minutes ; tests des calculs.
+- [x] Réservation avec praticienne facultative, prochaine disponibilité/autre lieu, identité dans confirmations, rapprochement des patients.
+- [x] Vues mobiles de disponibilité, couverture et occupation du cabinet ; nouveaux titres Google minimaux.
+- [ ] Saisir les horaires et jours off réels : données non fournies ; aucune plage inventée, les réservations restent bloquées sans plage autorisée.
+- [ ] Valider les parcours privés complets et réservations simultanées avec ces horaires : Sophie doit terminer sa double vérification ; aucun rendez-vous réel de test créé.
+- [ ] Arrêt des lectures externes : confirmer le traitement des rendez-vous TimeTree/Doctoranytime déjà existants avant de retirer leur protection contre les doubles réservations.

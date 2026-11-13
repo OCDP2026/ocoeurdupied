@@ -29,3 +29,8 @@
 - Read private iCal feeds server-side alongside live Google API events; fail closed on unreadable feeds and never write projected iCal data back, preserving source attachments and messages. Keep private URLs only in encrypted secrets.
 - Keep address validation and locality lookup browser-safe, storing the assembled address and logistics notes in the existing booking fields.
 - Use location-specific fixed reservation blocks shared by page and server; never describe a fixed home allowance as route-based travel calculation.
+- Keep individual scheduling logic in the browser-safe availability module and mirror its checks in transaction-locked booking triggers, so displayed slots and committed reservations obey the same constraints.
+- Read and write clinical dossiers only through audited consent-aware SQL functions; logistical queries project explicitly granted columns so administration cannot read clinical data.
+- Gate private team screens with TeamSecurity and database-enforced assurance; invite accounts through an authorized server function, never expose public signup.
+- Upload clinical photos to the private clinical-photos bucket and persist storage paths, not embedded images or signed URLs, so photo access can expire and follow dossier permissions.
+- The team install manifest never enables offline patient caching, so closing or revoking a session does not leave an offline dossier copy.

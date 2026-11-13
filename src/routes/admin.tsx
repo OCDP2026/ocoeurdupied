@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { TeamSecurity } from "@/components/team-security";
 import { TeamLogin } from "@/components/team-login";
 import { getTeamData } from "@/lib/booking.functions";
 import { adminCategories, postalCodeOf, type AdminFilter } from "@/lib/admin-bookings";
@@ -48,7 +49,7 @@ function AdminPage() {
   }, []);
 
   return (
-    <main>
+    <main className="team-private">
       <section className="page-intro">
         <div className="site-width">
           <p className="eyebrow">Espace réservé à l’équipe</p>
@@ -56,7 +57,7 @@ function AdminPage() {
         </div>
       </section>
       <section className="site-width section-space">
-        {!ready ? null : session ? <Dashboard /> : <TeamLogin />}
+        {!ready ? null : session ? <TeamSecurity><Dashboard /></TeamSecurity> : <TeamLogin />}
       </section>
     </main>
   );
