@@ -25,6 +25,7 @@
 - [ ] Séparer accès logistique et clinique ; partage consenti daté, responsable distincte de l’admin, audit des consultations et modifications.
 - [ ] Vérifier l’hébergement européen ; photos privées et liens temporaires ; déconnexion après 15 minutes et installation sur téléphone sans mode hors connexion.
 - [ ] Ajouter plages hebdomadaires cabinet/domicile/flexible/indisponible, exceptions et renfort non public ; horaires réels à fournir.
+- [ ] Verrouiller les jours off de Peggy, Lucie et Sophie ; donner priorité aux tournées par secteur ; ne jamais affecter automatiquement Sophie au cabinet ; plages souples modifiables dans Mes disponibilités.
 - [ ] Garantir réservations croisées et capacité du fauteuil dans la base, marges domicile de 30 minutes et tests de concurrence.
 - [ ] Adapter uniquement la réservation publique : praticienne facultative, prochaine disponibilité/autre lieu, identité dans confirmations, rapprochement des patients.
 - [ ] Ajouter vues mobiles disponibilités et couverture du cabinet ; Google à sens unique avec titres minimaux, arrêt des imports à confirmer avec les réservations externes existantes.
