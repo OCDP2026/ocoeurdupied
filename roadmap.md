@@ -19,3 +19,13 @@
 - [x] Encadré médecin, mutuelle, 1733/112, texte de partage des coordonnées, formulaire revu
 - [x] 5 articles 600-900 mots, signés et datés
 - [ ] En attente cliente : vraie photo équipe/cabinet ; photo, formation, expérience, langues de Peggy et Lucie ; nom et n° d’entreprise de chaque praticienne
+
+# Espace équipe, sécurité et disponibilités
+- [ ] Remplacer la création libre des comptes par des invitations administratives ; rôles séparés et double authentification obligatoire pour admin/responsable.
+- [ ] Séparer accès logistique et clinique ; partage consenti daté, responsable distincte de l’admin, audit des consultations et modifications.
+- [ ] Vérifier l’hébergement européen ; photos privées et liens temporaires ; déconnexion après 15 minutes et installation sur téléphone sans mode hors connexion.
+- [ ] Ajouter plages hebdomadaires cabinet/domicile/flexible/indisponible, exceptions et renfort non public ; horaires réels à fournir.
+- [ ] Garantir réservations croisées et capacité du fauteuil dans la base, marges domicile de 30 minutes et tests de concurrence.
+- [ ] Adapter uniquement la réservation publique : praticienne facultative, prochaine disponibilité/autre lieu, identité dans confirmations, rapprochement des patients.
+- [ ] Ajouter vues mobiles disponibilités et couverture du cabinet ; Google à sens unique avec titres minimaux, arrêt des imports à confirmer avec les réservations externes existantes.
+- [ ] Vérifier les parcours connectés et les autorisations de chaque rôle ; Doctoranytime nécessite vérification de son raccordement avant toute garantie externe.
