@@ -25,7 +25,8 @@ describe('Disponibilités sécurisées',()=>{
   it('bloque exactement 30 minutes avant et après un domicile',()=>{expect(TRAVEL_MINUTES).toBe(30);expect(paddedBooking(b)).toEqual({start:t(10,30),end:t(12,30)});const slots=availabilitySlots({...args,bookings:[b]});expect(slots).not.toContain(t(10,30));expect(slots).toContain(t(12,45));});
   it('une réservation cabinet bloque la même praticienne à domicile',()=>expect(availabilitySlots({...args,location:'domicile',duration:60,windows:[{...w,kind:'domicile'}],bookings:[{...b,location:'cabinet'}]})).not.toContain(t(11)));
   it('un fauteuil occupé par Lucie bloque le cabinet pour Peggy',()=>expect(availabilitySlots({...args,bookings:[{...b,practitioner:'Lucie',location:'cabinet'}]})).not.toContain(t(11,15)));
-  it('la capacité peut autoriser deux fauteuils',()=>expect(availabilitySlots({...args,capacity:2,bookings:[{...b,practitioner:'Lucie',location:'cabinet'}]})).toContain(t(11,15)));
+  it('le fauteuil reste unique même avec une ancienne capacité supérieure',()=>expect(availabilitySlots({...args,capacity:2,bookings:[{...b,practitioner:'Lucie',location:'cabinet'}]})).not.toContain(t(11,15)));
+  it('une demi-journée off ne bloque pas les soins de l’après-midi',()=>{const slots=availabilitySlots({...args,windows:[w,{...w,id:'off',kind:'indisponible',starts:'00:00',ends:'13:00'}]});expect(slots).not.toContain(t(12,45));expect(slots).toContain(t(13,30));});
   it('la première réservation fixe le lieu de la plage flexible',()=>expect(availabilitySlots({...args,windows:[{...w,kind:'flexible'}],bookings:[b]})).toEqual([]));
   it('les secteurs de tournée excluent un autre secteur',()=>expect(availabilitySlots({...args,location:'domicile',windows:[{...w,kind:'domicile',sectors:['meise-grimbergen']}],sector:'bruxelles-est'})).toEqual([]));
   it('les plages domicile ne sont pas utilisées pour combler le cabinet',()=>expect(availabilitySlots({...args,windows:[{...w,kind:'domicile'}]})).toEqual([]));

@@ -1,4 +1,5 @@
-export const TEAM_IDLE_MS = 15 * 60 * 1000;
+export const TEAM_IDLE_MS = 2 * 60 * 60 * 1000;
+export function teamSessionExpired(start: number, now: number) { return now >= start + TEAM_IDLE_MS; }
 export const PHOTO_LINK_SECONDS = 300;
 export type TeamRole = 'admin' | 'responsable' | 'praticienne' | 'renfort';
 export function requiresMfa(roles: readonly string[]) {

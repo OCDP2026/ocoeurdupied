@@ -35,3 +35,6 @@
 - Upload clinical photos to the private clinical-photos bucket and persist storage paths, not embedded images or signed URLs, so photo access can expire and follow dossier permissions.
 - The team install manifest never enables offline patient caching, so closing or revoking a session does not leave an offline dossier copy.
 - Edit exact availability times in the existing authenticated window model; retain database conflict guards and test minute-level boundaries so planning edits cannot bypass booking constraints.
+- Share the private workspace between admin and tools; practitioner selection filters data without impersonating accounts or bypassing clinical permissions.
+- Enforce the two-hour team session against auth session creation server-side; keep client expiry keyed by session identity across navigation, never trust client storage for authorization.
+- Export private activity from authenticated period queries and enforce a single cabinet chair in both slot calculations and transaction-locked booking guards.

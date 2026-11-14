@@ -37,7 +37,7 @@ export function availabilitySlots({ date, memberId, name, location, windows, boo
       if (location === 'cabinet') {
         const cabinet = bookings.filter(b => b.id !== excludeId && b.location === 'cabinet' && Date.parse(b.starts_at) < end && Date.parse(b.ends_at) > start);
         const moments = [start, ...cabinet.map(b => Date.parse(b.starts_at)).filter(t => t >= start && t < end)];
-        if (moments.some(t => cabinet.filter(b => Date.parse(b.starts_at) <= t && Date.parse(b.ends_at) > t).length >= capacity)) continue;
+        if (moments.some(t => cabinet.filter(b => Date.parse(b.starts_at) <= t && Date.parse(b.ends_at) > t).length >= Math.min(capacity, 1))) continue;
       }
       slots.add(start);
     }

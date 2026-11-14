@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getMonthlyBookings, saveBookingAccount } from "@/lib/team-accounts.functions";
 import { chargeCents, csvCell, defaultAccount, type AccountValues } from "@/lib/accounting";
+import { getTeamPeriod } from '@/lib/team-workspace.functions';
+import { downloadTeamBlob, exportTeamPdf, exportTeamExcel } from '@/lib/team-exports';
 
 type Booking = Awaited<ReturnType<typeof getMonthlyBookings>>[number];
 type Audit = { id: string; action: string; actor_name: string; created_at: string; old_start: string | null; new_start: string | null };
@@ -39,18 +41,25 @@ export function BookingHistory({ bookingId }: { bookingId: string }) {
   </div>;
 }
 
-export function TeamBookings() {
-  const load = useServerFn(getMonthlyBookings);
-  const [month, setMonth] = useState(() => new Intl.DateTimeFormat("fr-CA", { year: "numeric", month: "2-digit", timeZone: "Europe/Brussels" }).format(new Date()));
+export function TeamBookings({ selectedName }: { selectedName?: string | undefined } = {}) {
+  const load = useServerFn(getTeamPeriod);
+  const [month] = useState(() => new Intl.DateTimeFormat("fr-CA", { year: "numeric", month: "2-digit", timeZone: "Europe/Brussels" }).format(new Date()));
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [accounts, setAccounts] = useState<Record<string, AccountValues>>({});
-  const [practitioner, setPractitioner] = useState("all");
+  
+  const [from,setFrom]=useState(`${month}-01`);
+  const [until,setUntil]=useState(new Date(Number(month.slice(0,4)),Number(month.slice(5)),0).toLocaleDateString('en-CA'));
+  const [selected,setSelected]=useState<string[]>([]);
+  const [exporting,setExporting]=useState(false);
+  const [importRows,setImportRows]=useState<{booking_id:string;amount_cents:number;commission_percent:number;rent_cents:number;charge_mode:'fixed'|'percentage';performed:boolean}[]>([]);
+  const saveImport=useServerFn(saveBookingAccount);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const refresh = useCallback(async () => {
     setLoading(true); setError("");
     try {
-      const rows = await load({ data: { month } });
+      const resultPeriod = await load({ data: { from, until, practitioners: selectedName ? [selectedName] : selected } });
+      const rows = resultPeriod.bookings;
       const ids = rows.map(b => b.id);
       const result = ids.length ? await supabase.from("booking_accounts").select("*").in("booking_id", ids) : { data: [], error: null };
       if (result.error) throw new Error("Les prestations n’ont pas pu être chargées.");
@@ -60,27 +69,41 @@ export function TeamBookings() {
       setBookings(rows); setAccounts(values);
     } catch (e) { setBookings([]); setAccounts({}); setError(e instanceof Error ? e.message : "Chargement impossible."); }
     finally { setLoading(false); }
-  }, [load, month]);
+  }, [load, from,until,selectedName,selected]);
   useEffect(() => { void refresh(); }, [refresh]);
-  const shown = bookings.filter(b => practitioner === "all" || b.practitioner === practitioner);
-  const names = useMemo(() => [...new Set(bookings.map(b => b.practitioner))], [bookings]);
+  const shown = bookings.filter(b => !selectedName || b.practitioner.toLowerCase()===selectedName.toLowerCase());
+
   const completed = shown.filter(b => accounts[b.id]?.performed && b.status !== "cancelled");
   const total = completed.reduce((sum, b) => sum + (accounts[b.id]?.amount_cents ?? 0), 0);
   const charges = completed.reduce((sum, b) => sum + chargeCents(accounts[b.id] ?? defaultAccount(b.location)), 0);
-  function download() {
-    const lines = [["Date", "Patient", "Praticienne", "Lieu", "Situation", "Soin réalisé", "Montant EUR", "Commission ou loyer", "Pourcentage", "Charge EUR", "Solde EUR"], ...shown.map(b => {
+  const headers=["Référence", "Date", "Patient", "Praticienne", "Lieu", "Situation", "Soin réalisé", "Montant EUR", "Commission ou loyer", "Pourcentage", "Charge EUR", "Solde EUR"];
+  function exportRows() { return shown.map(b => {
       const a = accounts[b.id] ?? defaultAccount(b.location);
-      return [date.format(new Date(b.starts_at)), `${b.last_name} ${b.first_name}`, b.practitioner, b.location, b.status === "cancelled" ? "Annulé" : "Prévu", a.performed ? "Oui" : "Non", (a.amount_cents / 100).toFixed(2), a.charge_mode === "fixed" ? "Loyer fixe" : "Commission", a.charge_mode === "fixed" ? "" : a.commission_percent, (chargeCents(a) / 100).toFixed(2), ((a.amount_cents - chargeCents(a)) / 100).toFixed(2)];
-    })];
-    const url = URL.createObjectURL(new Blob(["\uFEFF" + lines.map(line => line.map(csvCell).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
-    const link = document.createElement("a"); link.href = url; link.download = `prestations-${month}.csv`; link.click(); URL.revokeObjectURL(url);
-  }
+      return [b.id,date.format(new Date(b.starts_at)), `${b.last_name} ${b.first_name}`, b.practitioner, b.location, b.status === "cancelled" ? "Annulé" : "Prévu", a.performed ? "Oui" : "Non", (a.amount_cents / 100).toFixed(2), a.charge_mode === "fixed" ? "Loyer fixe" : "Commission", a.charge_mode === "fixed" ? "" : a.commission_percent, (chargeCents(a) / 100).toFixed(2), ((a.amount_cents - chargeCents(a)) / 100).toFixed(2)];
+    }); }
+  function download() { downloadTeamBlob(new Blob(['\uFEFF'+[headers,...exportRows()].map(line=>line.map(csvCell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),`prestations-${from}-${until}.csv`); }
   return <section className="grid gap-5" aria-labelledby="team-bookings-title">
-    <h2 id="team-bookings-title">Rendez-vous et prestations du mois</h2>
+    <h2 id="team-bookings-title">Facturation</h2>
     <div className="flex flex-wrap items-end gap-3">
-      <div className="grid gap-1"><Label htmlFor="account-month">Mois</Label><Input id="account-month" type="month" value={month} onChange={e => { if (e.target.value) setMonth(e.target.value); }} /></div>
-      <div className="grid gap-1"><Label htmlFor="account-practitioner">Praticienne</Label><select id="account-practitioner" className="rounded-md border border-input bg-background p-2 text-foreground" value={practitioner} onChange={e => setPractitioner(e.target.value)}><option value="all">Toutes mes prestations accessibles</option>{names.map(name => <option key={name}>{name}</option>)}</select></div>
-      <Button variant="medicalOutline" onClick={download} disabled={loading || !!error || shown.length === 0}><Download />Télécharger le mois</Button>
+      <div className="grid gap-1"><Label htmlFor="account-from">Du</Label><Input id="account-from" type="date" value={from} onChange={e=>setFrom(e.target.value)} /></div>
+      <div className="grid gap-1"><Label htmlFor="account-until">Au (inclus)</Label><Input id="account-until" type="date" min={from} value={until} onChange={e=>setUntil(e.target.value)} /></div>
+      {!selectedName && <fieldset className="flex flex-wrap gap-3"><legend>Praticiennes</legend>{['Peggy','Lucie','Sophie'].map(n=><label key={n} className="planning-person flex items-center gap-2" data-person={n.toLowerCase()}><input type="checkbox" checked={selected.includes(n)} onChange={e=>setSelected(e.target.checked?[...selected,n]:selected.filter(p=>p!==n))} />{n}</label>)}</fieldset>}
+      <Button variant="medicalOutline" onClick={download} disabled={loading || !!error || !shown.length}><Download />CSV</Button>
+      <Button variant="medicalOutline" disabled={exporting||loading||!!error||!shown.length} onClick={async()=>{setExporting(true);try{await exportTeamExcel(headers,exportRows(),`prestations-${from}-${until}.xlsx`);}catch{setError('Le téléchargement Excel a échoué.');}finally{setExporting(false);}}}><Download />Excel</Button>
+      <Button variant="medicalOutline" disabled={exporting||loading||!!error||!shown.length} onClick={async()=>{setExporting(true);try{await exportTeamPdf(`Facturation · ${from} au ${until}`,headers.filter((_,i)=>i!==0),exportRows().map(r=>r.slice(1)),`prestations-${from}-${until}.pdf`);}catch{setError('Le téléchargement PDF a échoué.');}finally{setExporting(false);}}}><Download />PDF</Button>
+      <Label className="grid gap-2">Importer un tableau CSV ou Excel<Input type="file" accept=".csv,.xlsx" onChange={async e=>{
+        const file=e.target.files?.[0];if(!file)return;setError('');setImportRows([]);
+        try{
+          let matrix:unknown[][]=[];
+          if(file.name.toLowerCase().endsWith('.xlsx')){const {default:ExcelJS}=await import('exceljs');const wb=new ExcelJS.Workbook();await wb.xlsx.load(await file.arrayBuffer());const sheet=wb.worksheets[0];if(!sheet)throw new Error();sheet.eachRow(row=>{matrix.push(Array.from({length:12},(_,i)=>row.getCell(i+1).value));});}
+          else{const {default:Papa}=await import('papaparse');const parsed=Papa.parse<string[]>(await file.text(),{delimiter:';',skipEmptyLines:true});if(parsed.errors.length)throw new Error();matrix=parsed.data;}
+          if(String(matrix[0]?.[0]).replace(/^\uFEFF/,'')!=='Référence')throw new Error();
+          const values=matrix.slice(1).map(r=>{const id=String(r[0]);if(!shown.some(b=>b.id===id))throw new Error();const numeric=(v:unknown)=>{const n=Number(String(v).replace(',','.'));if(!Number.isFinite(n)||n<0)throw new Error();return n;};const mode=r[8]==='Loyer fixe'?'fixed' as const:'percentage' as const;const amount=Math.round(numeric(r[7])*100);const rate=mode==='fixed'?0:numeric(r[9]);if(rate>100||amount>10000000)throw new Error();return {booking_id:id,amount_cents:amount,commission_percent:rate,rent_cents:mode==='fixed'?Math.round(numeric(r[10])*100):0,charge_mode:mode,performed:r[6]==='Oui'};});
+          if(new Set(values.map(v=>v.booking_id)).size!==values.length)throw new Error();setImportRows(values);
+        }catch{setError('Import refusé : utilisez un tableau exporté depuis cette période, avec des références et montants valides.');}
+        e.target.value='';
+      }} /></Label>
+      {!!importRows.length&&<div className="grid gap-3"><p>{importRows.length} prestations à importer. Les réservations et les agendas ne seront pas modifiés.</p><Button variant="medical" disabled={exporting} onClick={async()=>{setExporting(true);let done=0;try{for(const row of importRows){await saveImport({data:row});done++;}setImportRows([]);await refresh();}catch{setError(`${done} prestations enregistrées. Import interrompu : vérifiez votre accès avant de reprendre.`);setImportRows(prev=>prev.slice(done));}finally{setExporting(false);}}}>Confirmer l’import des montants</Button><Button variant="medicalOutline" onClick={()=>setImportRows([])}>Annuler l’import</Button></div>}
     </div>
     {error && <p role="alert" className="text-destructive">{error}</p>}
     {loading ? <p>Chargement…</p> : <>
@@ -101,7 +124,7 @@ function AccountRow({ booking: b, value, onSaved }: { booking: Booking; value: A
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   return <>
-    <tr className="border-b border-border align-top">
+    <tr className="planning-account border-b border-border align-top" data-person={b.practitioner.toLowerCase()}>
       <td className="p-3">{date.format(new Date(b.starts_at))}<span className="block capitalize">{b.location}</span>{b.status === "cancelled" && <strong>Annulé</strong>}</td>
       <td className="p-3">{b.last_name} {b.first_name}<Button asChild variant="link" className="block px-0"><Link to="/anamnese/$bookingId" params={{ bookingId: b.id }}>Anamnèse</Link></Button></td><td className="p-3">{b.practitioner}</td>
       <td className="p-3"><Input aria-label={`Montant pour ${b.last_name}`} type="number" min="0" step="0.01" className="w-28" value={draft.amount_cents / 100} onChange={e => setDraft({ ...draft, amount_cents: Math.round(Number(e.target.value) * 100) })} />€</td>

@@ -4,10 +4,12 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { requiresMfa, TEAM_IDLE_MS } from '@/lib/team-security';
+import { requiresMfa, TEAM_IDLE_MS, teamSessionExpired } from '@/lib/team-security';
+import { useNavigate } from '@tanstack/react-router';
 
 export function TeamSecurity({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [state, setState] = useState<'loading' | 'denied' | 'mfa' | 'ready'>('loading');
   const [factor, setFactor] = useState('');
   const [qr, setQr] = useState('');
@@ -31,21 +33,33 @@ export function TeamSecurity({ children }: { children: ReactNode }) {
   }
   useEffect(() => { void check(); }, []);
   useEffect(() => {
-    let lastActivity = Date.now();
+    let started = Date.now();
+    let storageKey = '';
     let signingOut = false;
+    void supabase.auth.getSession().then(({data}) => {
+      if (!data.session) return;
+      try {
+        const payload = JSON.parse(atob(data.session.access_token.split('.')[1] ?? ''));
+        storageKey = `ocdp-team-session-${payload.session_id}`;
+        const saved = Number(localStorage.getItem(storageKey));
+        started = saved || Number(payload.iat) * 1000 || Date.now();
+        localStorage.setItem(storageKey, String(started));
+      } catch { started = Date.now(); }
+    });
     const expire = async () => {
       if (signingOut) return;
       signingOut = true; setState('denied');
+      if (storageKey) localStorage.removeItem(storageKey);
       await queryClient.cancelQueries(); queryClient.clear(); await supabase.auth.signOut();
-      window.location.assign('/admin');
+      await navigate({ to: '/admin', replace: true });
     };
-    const activity = () => { if (Date.now() - lastActivity >= TEAM_IDLE_MS) void expire(); else lastActivity = Date.now(); };
-    const interval = window.setInterval(() => { if (Date.now() - lastActivity >= TEAM_IDLE_MS) void expire(); }, 1000);
-    const visibility = () => { if (document.visibilityState === 'visible' && Date.now() - lastActivity >= TEAM_IDLE_MS) void expire(); };
+    const activity = () => { if (teamSessionExpired(started, Date.now())) void expire(); };
+    const interval = window.setInterval(() => { if (teamSessionExpired(started, Date.now())) void expire(); }, Math.min(TEAM_IDLE_MS, 1000));
+    const visibility = () => { if (document.visibilityState === 'visible') activity(); };
     for (const event of ['pointerdown','keydown','touchstart']) window.addEventListener(event, activity, { passive: true });
     document.addEventListener('visibilitychange', visibility);
     return () => { window.clearInterval(interval); for (const event of ['pointerdown','keydown','touchstart']) window.removeEventListener(event, activity); document.removeEventListener('visibilitychange', visibility); };
-  }, [queryClient]);
+  }, [queryClient, navigate]);
   if (state === 'loading') return <p>Vérification de votre accès…</p>;
   if (state === 'denied') return <div className="grid gap-4"><p>Ce compte n’a pas accès à cet espace.</p><Button variant="medicalOutline" onClick={() => supabase.auth.signOut()}>Se déconnecter</Button></div>;
   if (state === 'mfa') return <div className="mx-auto grid max-w-sm gap-4"><h2 className="text-xl font-semibold">Double vérification</h2>{!factor ? <Button variant="medical" disabled={busy} onClick={async () => {

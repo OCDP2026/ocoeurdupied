@@ -11,7 +11,7 @@ import { TeamSecurity } from "@/components/team-security";
 import { TeamAvailability } from "@/components/team-availability";
 import { inviteTeamMember } from "@/lib/team-management.functions";
 import { useServerFn } from "@tanstack/react-start";
-import { TeamBookings } from "@/components/team-bookings";
+import { TeamWorkspace } from "@/components/team-workspace";
 
 export const Route = createFileRoute("/outils")({
   staticData: { sitemap: false },
@@ -84,26 +84,7 @@ function Tools({ session }: { session: Session }) {
         <Button variant="medicalOutline" onClick={() => supabase.auth.signOut()}>Se déconnecter</Button>
       </div>
     );
-  return (
-    <div className="grid gap-10">
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="mr-auto">Bonjour {state.name}</p>
-        <Button variant="medical" asChild>
-          <a href="https://drive.google.com/drive/folders/1WLXG33LHaY0XZSVj1MgPctD1il-ERsHZ" target="_blank" rel="noreferrer">
-            Dossiers patients
-          </a>
-        </Button>
-        {state.admin && (
-          <Button variant="medicalOutline" asChild><Link to="/admin">Suivi des rendez-vous</Link></Button>
-        )}
-        <Button variant="ghost" onClick={() => supabase.auth.signOut()}>Se déconnecter</Button>
-      </div>
-      <TeamAvailability admin={state.admin} userId={session.user.id} />
-      <TeamBookings />
-      <DailyChat userId={session.user.id} name={state.name} />
-      {state.admin && <AccessManager />}
-    </div>
-  );
+  return <TeamWorkspace userId={session.user.id}>{state.admin && <AccessManager />}<DailyChat userId={session.user.id} name={state.name} /></TeamWorkspace>;
 }
 
 function DailyChat({ userId, name }: { userId: string; name: string }) {

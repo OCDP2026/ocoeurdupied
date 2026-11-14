@@ -21,11 +21,15 @@
 - [ ] En attente cliente : vraie photo équipe/cabinet ; photo, formation, expérience, langues de Peggy et Lucie ; nom et n° d’entreprise de chaque praticienne
 
 # Espace équipe, sécurité et disponibilités
+- [x] Refonte privée implémentée : six onglets administratrice, vue filtrée par praticienne, horaires récurrents et demi-journées off, facturation par période et exports CSV/Excel/PDF, import contrôlé avec confirmation.
+- [x] Session absolue de deux heures contrôlée côté données ; fauteuil unique verrouillé et présence cabinet affichée pour les urgences, sans affectation automatique de Sophie.
+- [ ] Vérifier les nouveaux onglets, imports et téléchargements dans le compte Sophie : double vérification obligatoire non terminée ; vérification complète non réalisée.
+- [ ] Temps de route réels entre S1–S8 : durées non fournies ; marges fixes existantes de 30 minutes conservées, aucun calcul de trajet inventé.
 - [x] Ajouter la modification des heures exactes par plage et les couleurs douces ; 18 tests réussis, dont limites 08:30–13:00 et horaires à la minute.
 - [ ] Vérifier l’enregistrement et la relecture des horaires depuis le compte Sophie : double vérification requise, accès non contourné.
 - [x] Invitations administratives, rôles séparés, création libre désactivée et double vérification imposée pour admin/responsable.
 - [x] Accès logistique distinct de la clinique, partage consenti daté et audit des dossiers et photos.
-- [x] Hébergement européen confirmé par les informations du service, photos privées et liens temporaires, déconnexion après 15 minutes ; installation téléphone sans copie hors connexion.
+- [x] Hébergement européen confirmé par les informations du service, photos privées et liens temporaires, session de deux heures ; installation téléphone sans copie hors connexion.
 - [x] Écran Mes disponibilités : plages cabinet/domicile/flexible/indisponible, exceptions, secteurs, renfort non public.
 - [x] Jours off protégés, priorité des tournées, Sophie exclue des affectations automatiques ; règles testées.
 - [x] Contrôles transactionnels des chevauchements et capacité du fauteuil ; marges domicile de 30 minutes ; tests des calculs.

@@ -440,3 +440,19 @@
 .team-availability .planning-person[data-person="lucie"] { background: var(--planning-lucie); }
 .team-availability .planning-person[data-person="sophie"] { background: var(--planning-sophie); }
 .team-availability input { min-width: 0; width: 100%; }
+.team-workspace { min-width: 0; }
+.team-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; border-bottom:1px solid var(--border); padding-bottom:20px; }
+.team-tabs [data-slot="button"] { justify-content:flex-start; text-align:left; }
+.team-week { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:10px; }
+.team-day { min-width:0; display:flex; flex-direction:column; gap:10px; border-top:2px solid var(--border); padding-top:12px; }
+.team-workspace .planning-window { padding:10px; border-radius:var(--radius); background:var(--muted); color:var(--planning-ink); }
+.team-workspace .planning-window[data-kind="cabinet"] { background:var(--planning-cabinet); }
+.team-workspace .planning-window[data-kind="domicile"] { background:var(--planning-domicile); }
+.team-workspace .planning-window[data-kind="indisponible"] { background:var(--planning-off); }
+.team-workspace .planning-person { display:inline-flex; padding:8px 10px; border-radius:var(--radius); color:var(--planning-ink); background:var(--muted); font-weight:600; }
+.team-workspace .planning-person[data-person="peggy"], .planning-account[data-person="peggy"] td:nth-child(3) { background:var(--planning-peggy); color:var(--planning-ink); }
+.team-workspace .planning-person[data-person="lucie"], .planning-account[data-person="lucie"] td:nth-child(3) { background:var(--planning-lucie); color:var(--planning-ink); }
+.team-workspace .planning-person[data-person="sophie"], .planning-account[data-person="sophie"] td:nth-child(3) { background:var(--planning-sophie); color:var(--planning-ink); }
+.team-workspace .planning-person[aria-pressed="true"] { outline:2px solid var(--primary); outline-offset:2px; }
+@media(max-width:1000px) { .team-week { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media(max-width:640px) { .team-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); } .team-week { grid-template-columns:1fr; } }
