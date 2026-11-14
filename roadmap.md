@@ -21,20 +21,22 @@
 - [ ] En attente cliente : vraie photo équipe/cabinet ; photo, formation, expérience, langues de Peggy et Lucie ; nom et n° d’entreprise de chaque praticienne
 
 # Espace équipe, sécurité et disponibilités
+- [x] Remplacer la double vérification et la limite de deux heures par la session persistante avec mot de passe ; conserver les accès individuels, révocations et permissions cliniques.
+- [x] Vérification finale : six onglets ouverts avec Sophie sans code, profils recliquables, saisie 08:30–13:00, exports CSV/Excel/PDF téléchargés, session conservée après actualisation et déconnexion explicite vérifiée.
 - [x] Refonte privée implémentée : six onglets administratrice, vue filtrée par praticienne, horaires récurrents et demi-journées off, facturation par période et exports CSV/Excel/PDF, import contrôlé avec confirmation.
-- [x] Session absolue de deux heures contrôlée côté données ; fauteuil unique verrouillé et présence cabinet affichée pour les urgences, sans affectation automatique de Sophie.
-- [ ] Vérifier les nouveaux onglets, imports et téléchargements dans le compte Sophie : double vérification obligatoire non terminée ; vérification complète non réalisée.
+- [x] Session persistante sans limite automatique ; fauteuil unique verrouillé et présence cabinet affichée pour les urgences, sans affectation automatique de Sophie.
+- [ ] Vérifier l’import des montants : nécessite un tableau validé par Sophie ; aucun montant réel modifié pour les tests.
 - [ ] Temps de route réels entre S1–S8 : durées non fournies ; marges fixes existantes de 30 minutes conservées, aucun calcul de trajet inventé.
 - [x] Ajouter la modification des heures exactes par plage et les couleurs douces ; 18 tests réussis, dont limites 08:30–13:00 et horaires à la minute.
-- [ ] Vérifier l’enregistrement et la relecture des horaires depuis le compte Sophie : double vérification requise, accès non contourné.
-- [x] Invitations administratives, rôles séparés, création libre désactivée et double vérification imposée pour admin/responsable.
+- [ ] Vérifier l’enregistrement et la relecture des horaires réels : attendre les plages confirmées par Sophie, aucune modification de planning réel pour les tests.
+- [x] Invitations administratives, rôles séparés, création libre désactivée et accès individuel par mot de passe sans double vérification.
 - [x] Accès logistique distinct de la clinique, partage consenti daté et audit des dossiers et photos.
-- [x] Hébergement européen confirmé par les informations du service, photos privées et liens temporaires, session de deux heures ; installation téléphone sans copie hors connexion.
+- [x] Hébergement européen confirmé par les informations du service, photos privées et liens temporaires, session persistante ; installation téléphone sans copie hors connexion.
 - [x] Écran Mes disponibilités : plages cabinet/domicile/flexible/indisponible, exceptions, secteurs, renfort non public.
 - [x] Jours off protégés, priorité des tournées, Sophie exclue des affectations automatiques ; règles testées.
 - [x] Contrôles transactionnels des chevauchements et capacité du fauteuil ; marges domicile de 30 minutes ; tests des calculs.
 - [x] Réservation avec praticienne facultative, prochaine disponibilité/autre lieu, identité dans confirmations, rapprochement des patients.
 - [x] Vues mobiles de disponibilité, couverture et occupation du cabinet ; nouveaux titres Google minimaux.
 - [ ] Saisir les horaires et jours off réels : données non fournies ; aucune plage inventée, les réservations restent bloquées sans plage autorisée.
-- [ ] Valider les parcours privés complets et réservations simultanées avec ces horaires : Sophie doit terminer sa double vérification ; aucun rendez-vous réel de test créé.
+- [ ] Valider les réservations simultanées avec les horaires réels confirmés : horaires à valider par Sophie ; aucun rendez-vous réel de test créé.
 - [ ] Arrêt des lectures externes : confirmer le traitement des rendez-vous TimeTree/Doctoranytime déjà existants avant de retirer leur protection contre les doubles réservations.

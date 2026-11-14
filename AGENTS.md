@@ -31,10 +31,10 @@
 - Use location-specific fixed reservation blocks shared by page and server; never describe a fixed home allowance as route-based travel calculation.
 - Keep individual scheduling logic in the browser-safe availability module and mirror its checks in transaction-locked booking triggers, so displayed slots and committed reservations obey the same constraints.
 - Read and write clinical dossiers only through audited consent-aware SQL functions; logistical queries project explicitly granted columns so administration cannot read clinical data.
-- Gate private team screens with TeamSecurity and database-enforced assurance; invite accounts through an authorized server function, never expose public signup.
+- Gate private team screens with TeamSecurity and database-enforced validated identity and active membership; invite accounts through an authorized server function, never expose public signup, so revoked accounts remain excluded.
 - Upload clinical photos to the private clinical-photos bucket and persist storage paths, not embedded images or signed URLs, so photo access can expire and follow dossier permissions.
 - The team install manifest never enables offline patient caching, so closing or revoking a session does not leave an offline dossier copy.
 - Edit exact availability times in the existing authenticated window model; retain database conflict guards and test minute-level boundaries so planning edits cannot bypass booking constraints.
 - Share the private workspace between admin and tools; practitioner selection filters data without impersonating accounts or bypassing clinical permissions.
-- Enforce the two-hour team session against auth session creation server-side; keep client expiry keyed by session identity across navigation, never trust client storage for authorization.
+- Delegate session persistence and token refresh to the generated auth client; do not add application age timers or MFA gates, while server-side validated identity, active membership and clinical consent checks preserve individual authorization.
 - Export private activity from authenticated period queries and enforce a single cabinet chair in both slot calculations and transaction-locked booking guards.
