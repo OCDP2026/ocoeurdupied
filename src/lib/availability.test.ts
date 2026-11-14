@@ -7,6 +7,16 @@ const w:Window={id:'window',member_id:'peggy',weekday:1,exception_date:null,star
 const b:Occupancy={id:'booking',practitioner:'Peggy',location:'domicile',starts_at:new Date(t(11)).toISOString(),ends_at:new Date(t(12)).toISOString()};
 const args={date,memberId:'peggy',name:'Peggy',location:'cabinet' as const,windows:[w],bookings:[] as Occupancy[],duration:45,now:t(5),cabinetOpen:t(9),cabinetClose:t(18)};
 describe('Disponibilités sécurisées',()=>{
+  it.each(['Peggy','Lucie','Sophie'])('respecte exactement 08:30–13:00 pour %s', name=>{
+    const slots=availabilitySlots({...args,name,cabinetOpen:t(8),windows:[{...w,starts:'08:30',ends:'13:00'}]});
+    expect(slots).toEqual([t(8,30),t(9,15),t(10),t(10,45),t(11,30),t(12,15)]);
+  });
+  it('une tournée 08:30–13:00 ne propose aucun soin dépassant 13:00',()=>{
+    expect(availabilitySlots({...args,location:'domicile',duration:60,windows:[{...w,kind:'domicile',starts:'08:30',ends:'13:00'}]})).toEqual([t(8,30),t(9,30),t(10,30),t(11,30)]);
+  });
+  it('respecte des heures libres à la minute sans arrondi ni passage entre demi-journées',()=>{
+    expect(availabilitySlots({...args,cabinetOpen:t(8),windows:[{...w,starts:'08:37',ends:'10:07'},{...w,id:'afternoon',starts:'14:12',ends:'15:42'}]})).toEqual([t(8,37),t(9,22),t(14,12),t(14,57)]);
+  });
   it('ne propose aucun créneau sans plage autorisée',()=>expect(availabilitySlots({...args,windows:[]})).toEqual([]));
   it.each(['Peggy','Lucie','Sophie'])('verrouille le jour off de %s pour les deux lieux',name=>{
     for(const location of ['cabinet','domicile'] as const) expect(availabilitySlots({...args,name,location,windows:[{...w,kind:'flexible'},{...w,id:'off',kind:'indisponible',starts:'00:00',ends:'23:59'}]})).toEqual([]);

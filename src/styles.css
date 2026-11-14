@@ -411,3 +411,32 @@
 .team-private input[type="checkbox"] { width:24px; height:24px; flex-shrink:0; }
 .team-private label:has(input[type="checkbox"]) { min-height:48px; }
 .team-private { overflow-wrap:anywhere; }
+
+/* Scheduling colors are scoped to private planning, never public pages. */
+:root {
+  --planning-cabinet: oklch(0.94 0.04 155);
+  --planning-domicile: oklch(0.94 0.035 235);
+  --planning-off: oklch(0.94 0.035 355);
+  --planning-peggy: oklch(0.94 0.075 95);
+  --planning-lucie: oklch(0.94 0.045 305);
+  --planning-sophie: oklch(0.88 0.055 250);
+  --planning-ink: oklch(0.28 0.025 245);
+}
+.dark {
+  --planning-cabinet: oklch(0.33 0.045 155);
+  --planning-domicile: oklch(0.33 0.045 235);
+  --planning-off: oklch(0.33 0.045 355);
+  --planning-peggy: oklch(0.33 0.055 95);
+  --planning-lucie: oklch(0.33 0.045 305);
+  --planning-sophie: oklch(0.38 0.065 250);
+  --planning-ink: oklch(0.96 0.01 245);
+}
+.team-availability .planning-window { padding: 8px 12px; border-radius: var(--radius); color: var(--planning-ink); background: var(--muted); }
+.team-availability .planning-window[data-kind="cabinet"] { background: var(--planning-cabinet); }
+.team-availability .planning-window[data-kind="domicile"] { background: var(--planning-domicile); }
+.team-availability .planning-window[data-kind="indisponible"] { background: var(--planning-off); }
+.team-availability .planning-person { padding: 8px 12px; border-radius: var(--radius); color: var(--planning-ink); background: var(--muted); font-weight: 600; }
+.team-availability .planning-person[data-person="peggy"] { background: var(--planning-peggy); }
+.team-availability .planning-person[data-person="lucie"] { background: var(--planning-lucie); }
+.team-availability .planning-person[data-person="sophie"] { background: var(--planning-sophie); }
+.team-availability input { min-width: 0; width: 100%; }

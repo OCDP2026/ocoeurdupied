@@ -34,3 +34,4 @@
 - Gate private team screens with TeamSecurity and database-enforced assurance; invite accounts through an authorized server function, never expose public signup.
 - Upload clinical photos to the private clinical-photos bucket and persist storage paths, not embedded images or signed URLs, so photo access can expire and follow dossier permissions.
 - The team install manifest never enables offline patient caching, so closing or revoking a session does not leave an offline dossier copy.
+- Edit exact availability times in the existing authenticated window model; retain database conflict guards and test minute-level boundaries so planning edits cannot bypass booking constraints.

@@ -21,6 +21,8 @@
 - [ ] En attente cliente : vraie photo équipe/cabinet ; photo, formation, expérience, langues de Peggy et Lucie ; nom et n° d’entreprise de chaque praticienne
 
 # Espace équipe, sécurité et disponibilités
+- [x] Ajouter la modification des heures exactes par plage et les couleurs douces ; 18 tests réussis, dont limites 08:30–13:00 et horaires à la minute.
+- [ ] Vérifier l’enregistrement et la relecture des horaires depuis le compte Sophie : double vérification requise, accès non contourné.
 - [x] Invitations administratives, rôles séparés, création libre désactivée et double vérification imposée pour admin/responsable.
 - [x] Accès logistique distinct de la clinique, partage consenti daté et audit des dossiers et photos.
 - [x] Hébergement européen confirmé par les informations du service, photos privées et liens temporaires, déconnexion après 15 minutes ; installation téléphone sans copie hors connexion.
