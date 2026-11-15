@@ -5,6 +5,11 @@
 - [ ] En attente cliente : Facebook plus tard ; www.ocoeurdupied.be (DNS) ; Search Console (la cliente le fera elle-même)
 
 # Améliorations de l’application
+- [ ] Demande globale : identification patient et tiers payant, dates des pathologies, évaluation gauche/droite côte à côte et partage à l’équipe autorisée.
+- [ ] Encaissement : tarif libre, parking, moyen de paiement, facture/reçu numéroté, archivage privé et présence dans la facturation.
+- [ ] Archivage Google Drive : vérifier le dossier cible et les droits cliniques avant toute copie ; conserver les dossiers lors des annulations.
+- [ ] Envoi des documents par e-mail et WhatsApp : préciser le mode WhatsApp et les informations légales des émettrices avant activation.
+- [ ] Espace mobile : Agenda, Anamnèse, Facturation, AVIS PS et Site Web ; gestion des rendez-vous avec contrôles existants du fauteuil unique.
 - [x] Corriger et vérifier plusieurs échanges successifs dans la discussion IA.
 - [x] Simplifier les principaux textes publics et les réponses de l’assistant.
 - [x] Ajouter un historique daté des actions réalisées dans l’application ; les anciens auteurs et ceux des changements directement dans Google ne sont pas disponibles.
