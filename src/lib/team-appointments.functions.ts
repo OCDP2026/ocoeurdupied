@@ -1,4 +1,8 @@
 import { createServerFn } from '@tanstack/react-start';
+import { calendarPatientFields } from './calendar-patient';
+import { firstAvailable } from './next-availability';
+import { upcomingDates } from './booking-rules';
+import { sectorFromAddress } from './home-sectors';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({bookingId:z.string().uuid().optional(),action:z.enum(['save','cancel']),practitioner:z.enum(['Peggy','Lucie','Sophie']),location:z.enum(['cabinet','domicile']),starts:z.string().datetime(),firstName:z.string().trim().min(1).max(100),lastName:z.string().trim().min(1).max(100),birthDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),phone:z.string().min(5).max(50),email:z.string().email(),address:z.string().max(400),sector:z.string().max(80)}).parse(d)).handler(async({data,context})=>{
@@ -10,6 +14,7 @@ export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([req
  if(old&&(old.error||!old.data))throw new Error('Rendez-vous inaccessible.');
  if(data.bookingId){const allowed=await context.supabase.rpc('can_access_booking',{_booking_id:data.bookingId});if(allowed.error||!allowed.data)throw new Error('Modification refusée.');}
  if(old?.data&&(old.data.practitioner!==data.practitioner||old.data.status!=='confirmed'||old.data.operation_id))throw new Error('La praticienne ne peut pas être changée ici, ou une opération est en cours.');
+ if(data.location==='domicile')data.sector=sectorFromAddress(data.address)?.slug??data.sector;
  const start=Date.parse(data.starts);const end=start+(data.location==='cabinet'?45:60)*60000;
  const key=data.practitioner.toLowerCase();
  if(key==='sophie'&&data.action==='save')throw new Error('Le sous-agenda Google de Sophie doit être renseigné avant de créer ou déplacer ses rendez-vous.');
@@ -18,7 +23,10 @@ export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([req
  if(data.action==='save'){
   const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Brussels'}).format(new Date(start));
   const available=await freeSlots(day,key==='lucie'?'lucie':key==='peggy'?'peggy':'sophie',data.location==='cabinet'?45:60,data.location,{...(old?.data?{bookingId:old.data.id,eventId:old.data.calendar_event_id}:{}),...(data.sector?{sector:data.sector}:{})});
-  if(!available.includes(start))throw new Error('Créneau indisponible : vérifiez les horaires, jours off, domicile et fauteuil unique.');
+  if(!available.includes(start)) {
+    const next = await firstAvailable(upcomingDates(Math.max(Date.now(),start),90).map(d=>d.date),start,async day => (await freeSlots(day,key==='lucie'?'lucie':key==='peggy'?'peggy':'sophie',data.location==='cabinet'?45:60,data.location,{...(old?.data?{bookingId:old.data.id,eventId:old.data.calendar_event_id}:{}),...(data.sector?{sector:data.sector}:{})})).map(start=>({start})));
+    return {ok:false,nextStart:next?.choice.start??null,error:next?'Créneau indisponible. Une prochaine disponibilité est proposée.':'Aucune disponibilité vérifiée sur les 90 prochains jours.'};
+  }
  }
  // Authenticated RLS and transaction-locked booking triggers are the reservation boundary.
  const operation=crypto.randomUUID();
@@ -27,11 +35,16 @@ export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([req
  if(reserved.error||!reserved.data)throw new Error('Réservation refusée : ce créneau est occupé ou vos horaires ne le permettent pas.');
  const id=reserved.data.id;
  try{
-  const body=data.action==='cancel'?{transparency:'transparent',colorId:'8'}:{summary:`${data.lastName.slice(0,1)}.${data.firstName.slice(0,1)}. — ${data.location==='cabinet'?'Cabinet':'Domicile'}`,start:{dateTime:data.starts,timeZone:'Europe/Brussels'},end:{dateTime:new Date(end).toISOString(),timeZone:'Europe/Brussels'}};
+  const body=data.action==='cancel'?{transparency:'transparent',colorId:'8'}:{...calendarPatientFields({...data,address:data.address,sector:data.sector}),summary:`${data.lastName.slice(0,1)}.${data.firstName.slice(0,1)}. — ${data.location==='cabinet'?'Cabinet':'Domicile'}`,start:{dateTime:data.starts,timeZone:'Europe/Brussels'},end:{dateTime:new Date(end).toISOString(),timeZone:'Europe/Brussels'}};
   let eventId=old?.data?.calendar_event_id;
   if(eventId)await patchEvent(key,eventId,body);else if(data.action==='save'){const event=await insertEvent(key,{...body,id:id.replaceAll('-','')});eventId=event.id;}
   const final=await context.supabase.from('bookings').update({status:data.action==='cancel'?'cancelled':'confirmed',operation_id:null,calendar_event_id:eventId??null,...(data.action==='cancel'?{cancelled_at:new Date().toISOString()}:{})}).eq('id',id).eq('operation_id',operation);
   if(final.error)throw new Error();
-  return {ok:true};
+  let driveArchived = false;
+  if(data.action==='save') {
+    if(!old?.data) { const {archiveNewBooking}=await import('./clinical-drive.server'); driveArchived=await archiveNewBooking(id,data); }
+    else { const clinical=await context.supabase.rpc('read_clinical_dossier',{_booking_id:id}); if(!clinical.error&&clinical.data){const record=(clinical.data as unknown as {record?:{version:number;dossier:unknown}}).record;if(record){const {archiveClinicalDossier}=await import('./clinical-drive.server');driveArchived=await archiveClinicalDossier(id,record.version,record.dossier);}} }
+  }
+  return {ok:true,driveArchived};
  }catch{throw new Error('La mise à jour Google est à vérifier. Le créneau reste réservé pour éviter un doublon ; ne recommencez pas.');}
 });

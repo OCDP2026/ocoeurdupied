@@ -102,7 +102,7 @@ export async function insertEvent(practitioner: string, body: Record<string, unk
   const res = await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(calendarId)}/events`, {
     method: "POST",
     headers: headers(),
-    body: JSON.stringify(body),
+    body: JSON.stringify(typeof body['description'] === "string" ? {...body,description:`[Coordonnées ÔCDP]\n${body['description']}\n[Fin coordonnées ÔCDP]`} : body),
   });
   if (!res.ok) {
     const text = await res.text();
@@ -119,8 +119,16 @@ export async function patchEvent(
 ) {
   const calendarId = PRACTITIONER_CALENDARS.find((c) => c.practitioner === practitioner)?.id;
   if (!calendarId) throw new Error("Sous-agenda introuvable");
+  const eventUrl = `${GATEWAY_URL}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`;
+  if (typeof body['description'] === 'string') {
+    const existing = await fetch(eventUrl, {headers:headers()});
+    if (!existing.ok) throw new Error(`Lecture Google impossible [${existing.status}]`);
+    const event = await existing.json() as {description?:string};
+    const notes = (event.description ?? '').replace(/\n?\[Coordonnées ÔCDP\][\s\S]*?\[Fin coordonnées ÔCDP\]\n?/g, '').trim();
+    body = {...body, description: [notes, `[Coordonnées ÔCDP]\n${body['description']}\n[Fin coordonnées ÔCDP]`].filter(Boolean).join('\n\n')};
+  }
   const response = await fetch(
-    `${GATEWAY_URL}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`,
+    eventUrl,
     { method: "PATCH", headers: headers(), body: JSON.stringify(body) },
   );
   if (!response.ok) throw new Error(`La mise à jour Google a échoué [${response.status}]`);

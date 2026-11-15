@@ -4,7 +4,7 @@ export const issuerDefaults: Record<string,{name:string;address:string;bce:strin
   Lucie: {name:'La-Morte, Liusia',address:'',bce:'1031822157',iban:'BE02 9735 3998 9940',tax:''},
   Sophie: {name:'S. Lincz',address:'Eeuwfeestlaan 6, 1860 Meise',bce:'BE0761576494',iban:'',tax:''},
 };
-export const documentSchema=z.object({bookingId:z.string().uuid(),kind:z.enum(['invoice','receipt']),amount:z.number().int().min(0).max(10000000),parking:z.number().int().min(0).max(10000000),method:z.enum(['cash','payconiq','transfer']),issuer:z.object({name:z.string().trim().min(1).max(200),address:z.string().trim().max(400),bce:z.string().max(30),iban:z.string().max(50),tax:z.string().max(400)})});
+export const documentSchema=z.object({bookingId:z.string().uuid(),kind:z.enum(['invoice','receipt']),amount:z.number().int().min(0).max(10000000),parking:z.number().int().min(0).max(10000000),method:z.enum(['cash','payconiq','transfer','invoice']),issuer:z.object({name:z.string().trim().min(1).max(200),address:z.string().trim().max(400),bce:z.string().max(30),iban:z.string().max(50),tax:z.string().max(400)})}).refine(d=>d.method!=='invoice'||d.kind==='invoice',{message:'Choisissez Facture pour un paiement sur facture.'});
 export type DocumentSnapshot={issuer:typeof issuerDefaults[string];patient:{nom:string;prenom:string;adresse:string};recipient:{nom:string;prenom:string;tel:string;email:string};practitioner:string;date:string;location:string;amount_cents:number;parking_cents:number;payment_method:string;service:string};
 export type PatientDocument={id:string;booking_id:string;number:string;kind:string;snapshot:DocumentSnapshot;storage_path:string|null;created_at:string};
 export const documentTotal=(amount:number,parking:number)=>amount+parking;

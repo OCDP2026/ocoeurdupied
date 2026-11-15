@@ -17,6 +17,8 @@ import {
   type PractitionerId,
 } from "@/lib/booking-rules";
 import { bookingSchema } from "@/lib/booking-schema";
+import { firstAvailable } from "@/lib/next-availability";
+import { sectorForCode } from "@/lib/home-sectors";
 import { requiresDeposit } from "@/lib/cabinet-policy";
 import { citiesForPostalCode } from "@/lib/postal-codes";
 import { CoverageMap } from "@/components/coverage-map";
@@ -77,27 +79,27 @@ function Booking() {
   const pendingStart = useRef<number | null>(null);
   const [firstMessage, setFirstMessage] = useState<string | null>(null);
 
-  // Parcourt les jours ouverts dans l'ordre et sélectionne le premier créneau libre.
-  async function findFirstAvailable() {
-    setSearchingFirst(true);
-    setFirstMessage(null);
-    for (const d of dates) {
-      try {
-        const r = await fetchSlots({ data: { date: d.date, practitioner, location, postalCode: form.postalCode } });
-        if (!r.error && r.slots.length > 0) {
-          pendingStart.current = r.slots[0] ?? null;
-          setAssigned(r.choices.find(c => c.start === pendingStart.current)?.practitioner ?? practitioner);
-          if (date === d.date) setStart(pendingStart.current);
-          setDate(d.date);
-          setSearchingFirst(false);
-          return;
-        }
-      } catch {
-        /* jour suivant */
-      }
-    }
-    setSearchingFirst(false);
-    setFirstMessage("Aucun créneau libre en ligne pour le moment. Appelez le 0476 79 43 09.");
+  const searchGeneration = useRef(0);
+  const detectedSector = location === 'domicile' ? sectorForCode(form.postalCode) : undefined;
+  async function findFirstAvailable(after = Date.now()) {
+    const generation = ++searchGeneration.current;
+    setSearchingFirst(true); setFirstMessage(null);
+    try {
+      const found = await firstAvailable(dates.map(d => d.date), after, async day => {
+        if (generation !== searchGeneration.current) return [];
+        const result = await fetchSlots({ data: { date: day, practitioner, location, postalCode: form.postalCode } });
+        if (result.error) throw new Error(result.error);
+        return result.choices;
+      });
+      if (generation !== searchGeneration.current) return;
+      if (found) {
+        pendingStart.current = found.choice.start;
+        setAssigned(found.choice.practitioner);
+        setStart(found.choice.start); setDate(found.date);
+        setFirstMessage(`Prochaine disponibilité : ${new Date(found.choice.start).toLocaleString('fr-BE', {timeZone:'Europe/Brussels'})}.`);
+      } else setFirstMessage("Aucun créneau libre en ligne pour le moment. Appelez le 0476 79 43 09.");
+    } catch { if (generation === searchGeneration.current) setFirstMessage('Les disponibilités ne peuvent pas être vérifiées pour le moment.'); }
+    finally { if (generation === searchGeneration.current) setSearchingFirst(false); }
   }
 
   useEffect(() => {
@@ -140,6 +142,14 @@ function Booking() {
       live = false;
     };
   }, [practitioner, date, location, form.postalCode, fetchSlots]);
+
+  useEffect(() => {
+    ++searchGeneration.current;
+    setSearchingFirst(false);
+    if (location !== 'domicile' || !detectedSector || !form.street.trim() || !form.city.trim() || !dates.length) return;
+    const timer = setTimeout(() => void findFirstAvailable(), 500);
+    return () => { clearTimeout(timer); ++searchGeneration.current; };
+  }, [location, form.postalCode, form.street, form.city, practitioner, dates]);
 
   const set =
     (k: keyof typeof form) =>
@@ -190,6 +200,7 @@ function Booking() {
         setSlots(refreshed.slots);
         setChoices(refreshed.choices);
         setSlotError(refreshed.error);
+        if (/créneau|horaire/.test(r.error)) await findFirstAvailable(start);
       }
     } catch {
       setError("Le rendez-vous n’a pas pu être confirmé. Réessayez ou contactez le cabinet.");
@@ -345,6 +356,7 @@ function Booking() {
                 Première disponibilité
               </Button>
             </div>
+            {detectedSector && <p className="booking-hint">{detectedSector.name}</p>}
             {firstMessage && <p className="booking-hint">{firstMessage}</p>}
             <div className="booking-dates">
               {dates.map((d) => {

@@ -96,7 +96,7 @@ export const homeVisitNote = "À domicile, le paiement s’effectue à la fin du
 export const SHARE_IMAGE = "https://ocoeurdupied.be/og-image.jpg";
 
 export const SITE_URL = "https://ocoeurdupied.be";
-export const CABINET = { name: "Ô Cœur du Pied", street: "Eeuwfeestlaan 6", postalCode: "1860", city: "Meise", phone: "0476 79 43 09", phoneHref: "tel:+32476794309", email: "info.ocdp@gmail.com", vat: "BE0761576494", editor: "S. Lincz", googleUrl: "https://share.google/wqZiQa7VoYQXDxTXB" };
+export const CABINET = { name: "Ô Cœur du Pied", street: "Eeuwfeestlaan 6", postalCode: "1860", city: "Meise", phone: "0476 79 43 09", phoneHref: "tel:+32476794309", email: "info.ocdp@gmail.com", vat: "BE0761576494", editor: "S. Lincz", googleUrl: "https://share.google/wqZiQa7VoYQXDxTXB", googleReviewUrl: "https://search.google.com/local/writereview?placeid=ChIJvwLRWqTpw0cR2A0Ag6fvjb8" };
 
 export function pageMeta(title: string, description: string, image?: string, path?: string, noindex = false) {
   const url = path ? `${SITE_URL}${path}` : undefined;

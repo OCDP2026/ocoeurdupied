@@ -9,7 +9,7 @@
 - [x] Encaissement : tarif libre, parking, moyen de paiement, facture/reçu numéroté, archivage privé et présence dans la facturation ; génération sans imposer de détails fiscaux supplémentaires, uniquement avec les données fournies.
 - [x] Drive relié : dossier à accès limité, accès complets Sophie (quatre adresses demandées et son ancienne adresse), Peggy et Lucie confirmés ; copie JSON automatique à l’ouverture autorisée et à chaque enregistrement, archive et permissions privées vérifiées.
 - [ ] Accès admin.ocdp@gmail.com : Google refuse cette adresse car elle n’a pas de compte Google ; compte à créer ou adresse à corriger.
-- [ ] Copie Drive immédiate des nouveaux rendez-vous avant ouverture par l’équipe : seules les fiches ouvertes/enregistrées sont actuellement copiées ; le dossier initial reste conservé dans l’application dès la réservation.
+- [x] Copie Drive déclenchée dès confirmation publique ou équipe, avec identification soumise uniquement ; dossier initial conservé dans l’application et nouvelle copie après ouverture/sauvegarde autorisée.
 - [x] Liaison Drive et dernières modifications incluses dans la publication demandée avec la correction des accès administratifs.
 - [x] Envoi PDF préparé : e-mail avec lien privé de 24 heures ; WhatsApp manuel avec téléchargement ; QR Google vérifié.
 - [ ] Conformité fiscale officielle non validée : aucun renseignement fiscal inventé ; le numéro fourni pour Peggy est un compte bancaire, pas une BCE.
@@ -54,3 +54,13 @@
 - [ ] Saisir les horaires et jours off réels : données non fournies ; aucune plage inventée, les réservations restent bloquées sans plage autorisée.
 - [ ] Valider les réservations simultanées avec les horaires réels confirmés : horaires à valider par Sophie ; aucun rendez-vous réel de test créé.
 - [ ] Arrêt des lectures externes : confirmer le traitement des rendez-vous TimeTree/Doctoranytime déjà existants avant de retirer leur protection contre les doubles réservations.
+
+# Correctifs post-tests du 15 novembre 2026
+- [x] Recherche chronologique du prochain créneau public et équipe, Z1 détecté depuis l’adresse sur téléphone ; règles existantes préservées.
+- [x] Noms Z1–Z8 avec communes reprises des secteurs existants, sans changer les correspondances postales.
+- [x] Coordonnées complètes dans les créations et modifications Google ; conservation des notes hors bloc géré.
+- [x] Sous-dossiers Drive : dépôt réel d’une archive existante vérifié via Google Drive, droits nominatifs uniquement ; déclenchement immédiat nouveau rendez-vous couvert par test.
+- [x] QR vers rédaction d’avis, trois praticiennes sans doublon, choix Facture dans l’encaissement sans déclarer le paiement reçu.
+- [x] 54 tests ciblés réussis ; Sophie connectée, QR, sélection Facture et secteur automatique vérifiés sur téléphone sans débordement.
+- [ ] Partage effectif Peggy/Lucie : leurs comptes individuels ne sont pas encore associés ; les noms apparaissent sans attribuer de droits à une identité inexistante.
+- [ ] Validation réelle nouvelle réservation jusqu’à Google/Drive et nouvelle facture : attendre un rendez-vous/soin réel autorisé, sans créer de faux rendez-vous ni de document comptable pour tester.

@@ -1,6 +1,7 @@
 import { getRequest } from "@tanstack/react-start/server";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { calendarPatientFields } from "./calendar-patient";
 import { dateSchema } from "./booking-schema";
 import { canReschedule, cancellationTerms, requiresDeposit } from "./cabinet-policy";
 const tokenSchema = z.string().regex(/^[a-f0-9]{64}$/);
@@ -116,6 +117,7 @@ export const changeManagedBooking = createServerFn({ method: "POST" })
         data.action === "cancel"
           ? { transparency: "transparent", colorId: "8" }
           : {
+              ...calendarPatientFields({firstName:b.first_name,lastName:b.last_name,birthDate:b.birth_date,phone:b.phone,email:b.email??'',address:b.address,sector:b.sector}),
               start: {
                 dateTime: new Date(data.start ?? 0).toISOString(),
                 timeZone: "Europe/Brussels",

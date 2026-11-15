@@ -10,6 +10,7 @@ import {
   appointmentDuration,
 } from "./booking-rules";
 import { requiresDeposit } from "./cabinet-policy";
+import { calendarPatientFields } from "./calendar-patient";
 import { bookingSchema, dateSchema, patientPractitionerIds } from "./booking-schema";
 
 export const getOpenWeekdays = createServerFn({ method: "GET" }).handler(async () => {
@@ -126,6 +127,7 @@ export const createBooking = createServerFn({ method: "POST" })
         id: reservation.id.replaceAll("-", ""),
         summary: `${data.lastName.slice(0,1).toUpperCase()}.${data.firstName.slice(0,1).toUpperCase()}. — ${data.location === "cabinet" ? "Cabinet" : "Domicile"}`,
         colorId: p.bookingColorId,
+        ...calendarPatientFields({...data, address, sector}),
 
         start: { dateTime: new Date(data.start).toISOString(), timeZone: "Europe/Brussels" },
         end: { dateTime: new Date(end).toISOString(), timeZone: "Europe/Brussels" },
@@ -135,6 +137,8 @@ export const createBooking = createServerFn({ method: "POST" })
         .update({ calendar_event_id: event.id })
         .eq("id", reservation.id);
       if (error) throw new Error("La confirmation doit être vérifiée par le cabinet.");
+      const { archiveNewBooking } = await import('./clinical-drive.server');
+      const driveArchived = await archiveNewBooking(reservation.id, {firstName:data.firstName,lastName:data.lastName,birthDate:data.birthDate,address,phone:data.phone,email:data.email,starts:new Date(data.start).toISOString(),practitioner:p.name,location:data.location});
       try {
         const { getRequest } = await import("@tanstack/react-start/server");
         const { sendTemplateEmail } = await import("@/lib/email-templates/send-email");
@@ -157,6 +161,7 @@ export const createBooking = createServerFn({ method: "POST" })
       return {
         ok: true as const,
         managementToken,
+        driveArchived,
         summary: `${formatDateLong(data.start)} à ${formatTime(data.start)} avec ${p.name}`,
       };
     } catch (error) {

@@ -141,6 +141,13 @@
       "when": 1794735396533,
       "tag": "0019_optional_invoice_issuer_details",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1794740583533,
+      "tag": "0020_invoice_payment_choice",
+      "breakpoints": true
     }
   ]
 }

@@ -41,4 +41,6 @@
 - Create anamnesis records with a booking trigger and retain them after cancellation; financial PDFs use immutable numbered snapshots, authenticated account permissions and private storage, so archived documents remain reproducible.
 - WhatsApp document sharing uses a downloaded PDF and the phone app for manual attachment; email sends a temporary download link because managed emails do not support attachments.
 - Financial document generation accepts incomplete optional issuer details without inventing values or claiming verified fiscal compliance; receipt-only disclaimers must never appear on invoices.
-- Archive versioned clinical JSON in the limited-access Drive folder only after audited clinical authorization and a live public-permission check; reads/saves retry archives while the database stays authoritative and photo storage paths remain private.
+- Archive versioned clinical JSON under patient-specific limited-access Drive folders after audited clinical authorization; new-booking archives contain only the submitted identification, never privileged clinical reads, and reads/saves retry while database persistence remains authoritative.
+- Share next-slot selection and calendar contacts across booking flows; preserve Google notes outside the managed contact block.
+- Group clinical sharing choices by practitioner without merging accounts or granting access to an unlinked team member.
