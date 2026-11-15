@@ -9,6 +9,11 @@ export const getAnamnesis = createServerFn({ method: "POST" }).middleware([requi
   .handler(async ({ data, context }) => {
     const { data: result, error } = await context.supabase.rpc('read_clinical_dossier', { _booking_id: data.bookingId });
     if (error || !result) throw new Error('Vous n’avez pas accès à cette fiche.');
+    const clinical = result as unknown as { record: { dossier: Patient; version: number } | null };
+    if (clinical.record) {
+      const { archiveClinicalDossier } = await import('./clinical-drive.server');
+      await archiveClinicalDossier(data.bookingId, clinical.record.version, clinical.record.dossier);
+    }
     return result as unknown as { booking: { id: string; first_name: string; last_name: string; birth_date: string; address: string; phone: string; email: string | null; starts_at: string; practitioner: string; location: string; care: string }; record: { dossier: Patient; version: number } | null };
   });
 export const saveAnamnesis = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
@@ -21,5 +26,7 @@ export const saveAnamnesis = createServerFn({ method: "POST" }).middleware([requ
     if (serialized.includes('data:image/') || serialized.includes('/object/sign/')) throw new Error('Les photos doivent être enregistrées dans le stockage privé.');
     const result = await context.supabase.rpc('write_clinical_dossier', { _booking_id: data.bookingId, _version: data.version, _dossier: JSON.parse(serialized) as Json });
     if (result.error || !result.data) throw new Error("Enregistrement impossible : la fiche a peut-être changé. Gardez vos notes et rechargez la fiche.");
-    return { version: result.data };
+    const { archiveClinicalDossier } = await import('./clinical-drive.server');
+    const driveArchived = await archiveClinicalDossier(data.bookingId, result.data, JSON.parse(serialized));
+    return { version: result.data, driveArchived };
   });

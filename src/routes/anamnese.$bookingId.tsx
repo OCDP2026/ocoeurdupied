@@ -63,7 +63,7 @@ function Dossier({ bookingId }: { bookingId: string }) {
     {error && <p role="alert" className="text-destructive">{error}</p>}{notice && <p role="status">{notice}</p>}
     <div className="flex flex-wrap gap-3"><Button variant="medical" disabled={busy || !dirty} onClick={async () => {
       setBusy(true); setError("");
-      try { const stored = await storeClinicalPhotos(patient, bookingId); const result = await save({ data: { bookingId, version, dossier: stored } }); setPatient(await loadClinicalPhotos(stored)); setVersion(result.version); setDirty(false); setNotice("Fiche enregistrée."); }
+      try { const stored = await storeClinicalPhotos(patient, bookingId); const result = await save({ data: { bookingId, version, dossier: stored } }); setPatient(await loadClinicalPhotos(stored)); setVersion(result.version); setDirty(false); setNotice(result.driveArchived ? "Fiche enregistrée et archivée dans Google Drive." : "Fiche enregistrée. La copie Google Drive sera réessayée à la prochaine ouverture ou sauvegarde."); }
       catch (e) { setError(e instanceof Error ? e.message : "Enregistrement impossible."); }
       finally { setBusy(false); }
     }}>{busy ? "Enregistrement…" : "Enregistrer la fiche"}</Button><p className="self-center text-sm">{dirty ? "Modifications non enregistrées." : "Fiche à jour."}</p></div>

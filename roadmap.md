@@ -7,7 +7,10 @@
 # Améliorations de l’application
 - [x] Identification patient et tiers payant, dates des pathologies, évaluation gauche/droite côte à côte et partage à l’équipe autorisée ; ouverture vérifiée avec Sophie sur ordinateur et téléphone.
 - [x] Encaissement : tarif libre, parking, moyen de paiement, facture/reçu numéroté, archivage privé et présence dans la facturation ; génération sans imposer de détails fiscaux supplémentaires, uniquement avec les données fournies.
-- [ ] Archivage Google Drive : retrait de l’accès public autorisé ; conserver Peggy et Lucie et les cinq adresses de Sophie, puis relier Google Drive pour l’enregistrement automatique privé.
+- [x] Drive relié : dossier à accès limité, accès complets Sophie (quatre adresses demandées et son ancienne adresse), Peggy et Lucie confirmés ; copie JSON automatique à l’ouverture autorisée et à chaque enregistrement, archive et permissions privées vérifiées.
+- [ ] Accès admin.ocdp@gmail.com : Google refuse cette adresse car elle n’a pas de compte Google ; compte à créer ou adresse à corriger.
+- [ ] Copie Drive immédiate des nouveaux rendez-vous avant ouverture par l’équipe : seules les fiches ouvertes/enregistrées sont actuellement copiées ; le dossier initial reste conservé dans l’application dès la réservation.
+- [ ] Publier la liaison Drive et les dernières modifications pour les rendre disponibles sur le site public.
 - [x] Envoi PDF préparé : e-mail avec lien privé de 24 heures ; WhatsApp manuel avec téléchargement ; QR Google vérifié.
 - [ ] Conformité fiscale officielle non validée : aucun renseignement fiscal inventé ; le numéro fourni pour Peggy est un compte bancaire, pas une BCE.
 - [x] Contrôles avant publication : 41 tests réussis, espace privé connecté vérifié sur ordinateur et téléphone, deux pieds et QR affichés ; publication demandée pour les changements enregistrés.

@@ -41,3 +41,4 @@
 - Create anamnesis records with a booking trigger and retain them after cancellation; financial PDFs use immutable numbered snapshots, authenticated account permissions and private storage, so archived documents remain reproducible.
 - WhatsApp document sharing uses a downloaded PDF and the phone app for manual attachment; email sends a temporary download link because managed emails do not support attachments.
 - Financial document generation accepts incomplete optional issuer details without inventing values or claiming verified fiscal compliance; receipt-only disclaimers must never appear on invoices.
+- Archive versioned clinical JSON in the limited-access Drive folder only after audited clinical authorization and a live public-permission check; reads/saves retry archives while the database stays authoritative and photo storage paths remain private.
