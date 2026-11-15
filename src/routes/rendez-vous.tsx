@@ -18,7 +18,7 @@ import {
 } from "@/lib/booking-rules";
 import { bookingSchema } from "@/lib/booking-schema";
 import { addressComplete } from "@/lib/booking-flow";
-import { firstAvailable } from "@/lib/next-availability";
+import { firstAvailable, nextAlternatives } from "@/lib/next-availability";
 import { sectorForCode } from "@/lib/home-sectors";
 import { requiresDeposit } from "@/lib/cabinet-policy";
 import { citiesForPostalCode } from "@/lib/postal-codes";
@@ -80,6 +80,10 @@ function Booking() {
   const [searchingFirst, setSearchingFirst] = useState(false);
   const pendingStart = useRef<{ start: number; practitioner: PractitionerId } | null>(null);
   const [firstMessage, setFirstMessage] = useState<string | null>(null);
+  const [alternatives, setAlternatives] = useState<{ start: number; practitioner: PractitionerId }[]>([]);
+  const [unavailableAfter, setUnavailableAfter] = useState<number | null>(null);
+  const [searchingAlternatives, setSearchingAlternatives] = useState(false);
+  const [alternativeError, setAlternativeError] = useState<string | null>(null);
 
   const searchGeneration = useRef(0);
   const detectedSector = location === 'domicile' ? sectorForCode(form.postalCode) : undefined;
@@ -155,6 +159,25 @@ function Booking() {
     return () => { clearTimeout(timer); ++searchGeneration.current; };
   }, [location, form.postalCode, form.street, form.city, practitioner, dates, step]);
 
+  useEffect(() => {
+    let live = true;
+    setAlternatives([]);
+    setAlternativeError(null);
+    setSearchingAlternatives(false);
+    if (step !== 2 || !date || slots === null || slotError || (choices.length > 0 && unavailableAfter === null)) return;
+    const after = Math.max(Date.now(), unavailableAfter ?? Date.parse(`${date}T00:00:00+01:00`));
+    setSearchingAlternatives(true);
+    void nextAlternatives(dates.map(d => d.date).filter(day => day >= date), after, async day => {
+      if (!live) return [];
+      const result = await fetchSlots({ data: { date: day, practitioner, location, postalCode: form.postalCode } });
+      if (result.error) throw new Error(result.error);
+      return result.choices;
+    }).then(found => { if (live) setAlternatives(found); })
+      .catch(() => { if (live) setAlternativeError('Les disponibilités ne peuvent pas être vérifiées. Réessayez dans un instant.'); })
+      .finally(() => { if (live) setSearchingAlternatives(false); });
+    return () => { live = false; };
+  }, [step, date, slots, choices, slotError, unavailableAfter, practitioner, location, form.postalCode, dates, fetchSlots]);
+
   const set =
     (k: keyof typeof form) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
@@ -205,7 +228,7 @@ function Booking() {
         setSlots(refreshed.slots);
         setChoices(refreshed.choices);
         setSlotError(refreshed.error);
-        if (/créneau|horaire/.test(r.error)) await findFirstAvailable(start);
+        if (/créneau|horaire/.test(r.error)) setUnavailableAfter(start);
       }
     } catch {
       setError("Le rendez-vous n’a pas pu être confirmé. Réessayez ou contactez le cabinet.");
@@ -410,7 +433,7 @@ function Booking() {
                     key={d.date}
                     className="booking-chip"
                     aria-pressed={date === d.date}
-                    onClick={() => setDate(d.date)}
+                    onClick={() => { setUnavailableAfter(null); setError(null); setDate(d.date); }}
                   >
                     {dayFmt.format(new Date(Date.UTC(y, m - 1, dd)))}
                   </Button>
@@ -427,8 +450,7 @@ function Booking() {
                 <p className="booking-error">{slotError}</p>
               ) : slots.length === 0 ? (
                 <p className="booking-hint">
-                  Aucun créneau libre ce jour-là. Essayez une autre date.
-                  <Button variant="medicalOutline" type="button" onClick={() => void findFirstAvailable()}>Prochaine disponibilité</Button>
+                  Ce créneau n’est plus disponible. Aucune praticienne n’est libre ce jour-là.
                   <Button variant="medicalOutline" type="button" onClick={() => setLocation(location === 'cabinet' ? 'domicile' : 'cabinet')}>{location === 'cabinet' ? 'Essayer à domicile' : 'Essayer au cabinet'}</Button>
                 </p>
               ) : (
@@ -440,13 +462,24 @@ function Booking() {
                       key={`${choice.start}-${choice.practitioner}`}
                       className="booking-chip"
                       aria-pressed={start === choice.start && assigned === choice.practitioner}
-                      onClick={() => { setStart(choice.start); setAssigned(choice.practitioner); }}
+                      onClick={() => { setUnavailableAfter(null); setError(null); setStart(choice.start); setAssigned(choice.practitioner); }}
                     >
                       {formatTime(choice.start)} · {patientPractitioners.find(p => p.id === choice.practitioner)?.name}
                     </Button>
                   ))}
                 </div>
               ))}
+            {(unavailableAfter !== null || (date && slots !== null && !slotError && choices.length === 0)) && <div aria-live="polite" className="grid gap-3">
+              {unavailableAfter !== null && <p role="alert" className="booking-error">Ce créneau n’est plus disponible.</p>}
+              {searchingAlternatives && <p role="status"><Loader2 className="inline animate-spin" size={16} /> Recherche des prochaines disponibilités…</p>}
+              {alternativeError && <p role="alert">{alternativeError}</p>}
+              {!searchingAlternatives && !alternativeError && alternatives.length === 0 && <p>Aucune prochaine disponibilité vérifiée. Vous pouvez choisir une autre date ou praticienne.</p>}
+              <div className="booking-slots">{alternatives.map(choice => <Button type="button" variant="medicalOutline" key={`${choice.start}-${choice.practitioner}`} onClick={() => {
+                const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Brussels', year: 'numeric', month: '2-digit', day: '2-digit' }).format(choice.start);
+                pendingStart.current = day === date ? null : choice;
+                setDate(day); setStart(choice.start); setAssigned(choice.practitioner); setUnavailableAfter(null); setError(null);
+              }}>{new Date(choice.start).toLocaleString('fr-BE', { timeZone: 'Europe/Brussels', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })} · {patientPractitioners.find(p => p.id === choice.practitioner)?.name}</Button>)}</div>
+            </div>}
             {start !== null && assigned && <p className="booking-hint">Votre soin sera assuré par <strong>{patientPractitioners.find(p => p.id === assigned)?.name}</strong>.</p>}
             <p className="booking-hint">
               Vous ne trouvez pas de créneau correspondant à vos souhaits ?{" "}
