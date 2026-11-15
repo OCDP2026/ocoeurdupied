@@ -78,7 +78,7 @@ function Booking() {
   const [managementToken, setManagementToken] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [searchingFirst, setSearchingFirst] = useState(false);
-  const pendingStart = useRef<number | null>(null);
+  const pendingStart = useRef<{ start: number; practitioner: PractitionerId } | null>(null);
   const [firstMessage, setFirstMessage] = useState<string | null>(null);
 
   const searchGeneration = useRef(0);
@@ -95,7 +95,7 @@ function Booking() {
       });
       if (generation !== searchGeneration.current) return;
       if (found) {
-        pendingStart.current = found.choice.start;
+        pendingStart.current = found.choice;
         setAssigned(found.choice.practitioner);
         setStart(found.choice.start); setDate(found.date);
         setFirstMessage(`Prochaine disponibilité : ${new Date(found.choice.start).toLocaleString('fr-BE', {timeZone:'Europe/Brussels'})}.`);
@@ -116,6 +116,8 @@ function Booking() {
 
   useEffect(() => {
     setStart(null);
+    setAssigned(null);
+    setChoices([]);
     if (!date) {
       setSlots(null);
       return;
@@ -131,7 +133,7 @@ function Booking() {
           setSlotError(r.error);
           const pending = pendingStart.current;
           pendingStart.current = null;
-          if (pending !== null && r.slots.includes(pending)) { setStart(pending); setAssigned(r.choices.find(c => c.start === pending)?.practitioner ?? practitioner); }
+          if (pending && r.choices.some(c => c.start === pending.start && c.practitioner === pending.practitioner)) { setStart(pending.start); setAssigned(pending.practitioner); }
         }
       })
       .catch(() => {
@@ -431,16 +433,16 @@ function Booking() {
                 </p>
               ) : (
                 <div className="booking-slots">
-                  {slots.map((s) => (
+                  {choices.map((choice) => (
                     <Button
                       variant="medicalOutline"
                       type="button"
-                      key={s}
+                      key={`${choice.start}-${choice.practitioner}`}
                       className="booking-chip"
-                      aria-pressed={start === s}
-                      onClick={() => { setStart(s); setAssigned(choices.find(c => c.start === s)?.practitioner ?? practitioner); }}
+                      aria-pressed={start === choice.start && assigned === choice.practitioner}
+                      onClick={() => { setStart(choice.start); setAssigned(choice.practitioner); }}
                     >
-                      {formatTime(s)}
+                      {formatTime(choice.start)} · {patientPractitioners.find(p => p.id === choice.practitioner)?.name}
                     </Button>
                   ))}
                 </div>

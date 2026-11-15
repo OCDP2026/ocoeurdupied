@@ -7,7 +7,7 @@ export const practitioners = [
   { id: "sophie", name: "Sophie", colorIds: ["7", "9"], bookingColorId: "7" },
 ] as const;
 export type PractitionerId = (typeof practitioners)[number]["id"];
-export const patientPractitioners = practitioners.filter((p) => p.id !== "sophie");
+export const patientPractitioners = practitioners;
 export type BookingLocation = "cabinet" | "domicile";
 export const ONLINE_CONFIRMATION_READY = true;
 

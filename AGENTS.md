@@ -43,4 +43,4 @@
 - Financial document generation accepts incomplete optional issuer details without inventing values or claiming verified fiscal compliance; receipt-only disclaimers must never appear on invoices.
 - Archive versioned clinical JSON under patient-specific limited-access Drive folders after audited clinical authorization; new-booking archives contain only the submitted identification, never privileged clinical reads, and reads/saves retry while database persistence remains authoritative.
 - Share address-first validation, next-slot selection and calendar contacts; copy moved events with notes/attachments and retain transparent originals.
-- Group practitioner choices without merging accounts; initial password changes gate team authorization in SQL, not just the screen.
+- Preserve and rotate all eligible practitioner slots to avoid array-order bias; never advertise slots without a writable calendar.

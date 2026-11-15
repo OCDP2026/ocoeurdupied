@@ -13,6 +13,10 @@ const PRACTITIONER_CALENDARS = [
   // Sophie's former Google subcalendar no longer exists; her private iCal feed still blocks her time.
 ] as const;
 
+export function hasBookingCalendar(practitioner: string) {
+  return PRACTITIONER_CALENDARS.some(calendar => calendar.practitioner === practitioner);
+}
+
 function headers() {
   const lovable = process.env["LOVABLE_API_KEY"];
   const cal = process.env["GOOGLE_CALENDAR_API_KEY"];

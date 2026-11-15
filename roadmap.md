@@ -56,6 +56,7 @@
 - [ ] Arrêt des lectures externes : confirmer le traitement des rendez-vous TimeTree/Doctoranytime déjà existants avant de retirer leur protection contre les doubles réservations.
 
 # Correctifs post-tests du 15 novembre 2026
+- [x] Sans préférence : choix distincts et rotation des praticiennes admissibles ; 140 tests réussis et date du 10 décembre vérifiée avec Peggy/Lucie. Sophie incluse dans la recherche mais non proposée tant que son agenda Google manque.
 - [x] Nouveau parcours adresse → créneaux → identité pour patients et équipe ; confirmation avec lien privé reliée aux deux validations.
 - [x] Agenda Jour/Semaine/Mois vérifié connecté ; anciennes plages noires et réattribution autorisée, conservation des notes et pièces jointes testée.
 - [x] Zones officielles Z1–Z8 ; coordonnées Google testées, accès d’écriture Drive et sous-dossier existant vérifiés.

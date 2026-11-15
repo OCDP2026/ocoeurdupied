@@ -57,9 +57,9 @@ describe("Conditions de réservation", () => {
     ).toBe(true);
     expect(bookingSchema.safeParse({ ...valid, reasons: [] }).success).toBe(false);
   });
-  it("excludes Sophie from patient bookings but preserves her agenda identity", () => {
-    expect(patientPractitioners.map((p) => p.id)).toEqual(["lucie", "peggy"]);
-    expect(bookingSchema.safeParse({ ...valid, practitioner: "sophie" }).success).toBe(false);
+  it("includes all three practitioners while preserving Sophie’s agenda identity", () => {
+    expect(patientPractitioners.map((p) => p.id)).toEqual(["lucie", "peggy", "sophie"]);
+    expect(bookingSchema.safeParse({ ...valid, practitioner: "sophie" }).success).toBe(true);
     expect(practitioners.find((p) => p.id === "sophie")?.bookingColorId).toBe("7");
     expect(eventBlocks("7", "sophie")).toBe(true);
   });

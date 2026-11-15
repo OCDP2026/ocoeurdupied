@@ -12,6 +12,7 @@ import {
 import { requiresDeposit } from "./cabinet-policy";
 import { calendarPatientFields } from "./calendar-patient";
 import { bookingSchema, dateSchema, patientPractitionerIds } from "./booking-schema";
+import { practitionerSlots } from './practitioner-slots';
 
 export const getOpenWeekdays = createServerFn({ method: "GET" }).handler(async () => {
   return [0,1,2,3,4,5,6];
@@ -34,7 +35,7 @@ export const getSlots = createServerFn({ method: "POST" })
       const { sectorForCode } = await import('./home-sectors');
       const sector = data.postalCode ? sectorForCode(data.postalCode)?.slug : undefined;
       const ids = data.practitioner ? [data.practitioner] : patientPractitionerIds;
-      const choices = (await Promise.all(ids.map(async practitioner => ({ practitioner, slots: await freeSlots(data.date, practitioner, appointmentDuration(data.location), data.location, sector ? { sector } : undefined) })))).flatMap(p => p.slots.map(start => ({ start, practitioner: p.practitioner })));
+      const choices = practitionerSlots(data.date, await Promise.all(ids.map(async practitioner => ({ practitioner, slots: await freeSlots(data.date, practitioner, appointmentDuration(data.location), data.location, sector ? { sector } : undefined) }))));
       return {
         slots: [...new Set(choices.map(c => c.start))].sort((a,b) => a-b),
         choices,

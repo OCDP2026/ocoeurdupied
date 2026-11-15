@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { availabilitySlots } from './availability';
+import { hasBookingCalendar } from './google-calendar.server';
 
 import {
   brusselsToUtc,
@@ -49,6 +50,8 @@ export async function freeSlots(
   location: BookingLocation,
   exclude?: { bookingId?: string; eventId?: string | null; sector?: string },
 ) {
+  // Do not advertise an appointment that cannot be written to its connected calendar.
+  if (!hasBookingCalendar(practitioner)) return [];
   if (!upcomingDates(Date.now()).some((day) => day.date === date)) return [];
   const hours = await openingHours();
   const [y, m, d] = parseYmd(date);
@@ -89,7 +92,7 @@ export async function freeSlots(
     supabaseAdmin.from('cabinet_resources').select('capacity').eq('id','cabinet').maybeSingle(),
   ]);
   if (memberError || windowError || resourceError) throw new Error('Plages indisponibles');
-  const member = members?.find(m => m.display_name.toLowerCase() === practitioner && m.is_public);
+  const member = members?.find(m => m.display_name.toLowerCase() === practitioner && (m.is_public || practitioner === 'sophie'));
   if (!member) return [];
   return availabilitySlots({ date, memberId: member.id, name: member.display_name, location, windows: windows ?? [], bookings: reserved ?? [], busy, duration, now: Date.now(), cabinetOpen: open, cabinetClose: close, capacity: resource?.capacity ?? 1, sector: exclude?.sector, excludeId: exclude?.bookingId });
 }
