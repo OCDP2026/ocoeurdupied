@@ -12,8 +12,8 @@ import { patientCalendarEvents, type CalendarBooking, type CalendarHistory } fro
 import type { CalendarView } from '@/lib/booking-flow';
 
 const views = { jour: 'timeGridDay', semaine: 'timeGridWeek', mois: 'dayGridMonth' };
-export default function PatientCalendar({ date, view, bookings, history, onSaved }: {
-  date: string; view: CalendarView; bookings: CalendarBooking[]; history: CalendarHistory[]; onSaved: () => void;
+export default function PatientCalendar({ date, view, bookings, history, onSaved, focusId }: {
+  date: string; view: CalendarView; bookings: CalendarBooking[]; history: CalendarHistory[]; onSaved: () => void; focusId?: string;
 }) {
   const calendar = useRef<FullCalendar>(null);
   const [selected, setSelected] = useState<{ id: string; title: string; practitioner: string; archived: boolean; statusLabel: string } | null>(null);
@@ -21,6 +21,14 @@ export default function PatientCalendar({ date, view, bookings, history, onSaved
     const api = calendar.current?.getApi();
     api?.changeView(views[view], date);
   }, [date, view]);
+  useEffect(() => {
+    if (!focusId) return;
+    const booking = bookings.find(b => b.id === focusId);
+    if (booking) setSelected({
+      id: booking.id, title: `${booking.first_name} ${booking.last_name}`, practitioner: booking.practitioner,
+      archived: booking.status === 'cancelled', statusLabel: booking.status === 'cancelled' ? 'Annulé' : '',
+    });
+  }, [focusId, bookings]);
   return <div className="patient-calendar" aria-label="Calendrier des rendez-vous patients">
     <FullCalendar ref={calendar} plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, luxonPlugin]}
       locale={frLocale} timeZone="Europe/Brussels" initialView={views[view]} initialDate={date}
