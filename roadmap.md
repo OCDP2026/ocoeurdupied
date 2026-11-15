@@ -7,7 +7,7 @@
 # Améliorations de l’application
 - [x] Identification patient et tiers payant, dates des pathologies, évaluation gauche/droite côte à côte et partage à l’équipe autorisée ; ouverture vérifiée avec Sophie sur ordinateur et téléphone.
 - [x] Encaissement : tarif libre, parking, moyen de paiement, facture/reçu numéroté, archivage privé et présence dans la facturation ; génération sans imposer de détails fiscaux supplémentaires, uniquement avec les données fournies.
-- [ ] Archivage Google Drive bloqué : dossier cible actuellement accessible en écriture à toute personne ayant le lien ; retirer ce partage et confirmer les destinataires autorisés avant toute copie médicale.
+- [ ] Archivage Google Drive : retrait de l’accès public autorisé ; conserver Peggy et Lucie et les cinq adresses de Sophie, puis relier Google Drive pour l’enregistrement automatique privé.
 - [x] Envoi PDF préparé : e-mail avec lien privé de 24 heures ; WhatsApp manuel avec téléchargement ; QR Google vérifié.
 - [ ] Conformité fiscale officielle non validée : aucun renseignement fiscal inventé ; le numéro fourni pour Peggy est un compte bancaire, pas une BCE.
 - [x] Contrôles avant publication : 41 tests réussis, espace privé connecté vérifié sur ordinateur et téléphone, deux pieds et QR affichés ; publication demandée pour les changements enregistrés.
