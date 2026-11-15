@@ -19,9 +19,6 @@
 - Keep cancellation amounts and 24-hour thresholds in the browser-safe cabinet policy module shared by the form, FAQ, regulations, AI context and server validation.
 - Payments remain sandbox-only and independent from real calendar fulfillment until explicitly enabled; never confirm a real appointment from a test payment.
 - Use the root route for the shared header and footer, with separate French content routes for care, approach and contact, so each page has its own URL and metadata.
-- Keep shared care descriptions and metadata helpers in a browser-safe content module, so pages remain consistent without a server dependency.
-- Keep specialization education browser-safe and separate from scheduling rules; distinguish general guidance from medical red flags and diagnosis.
-- Keep specialization artwork in a browser-safe image map, reusing approved service artwork; downloadable guides use CDN asset pointers.
 - Store all visual tokens and reusable page styles in the global stylesheet, and use the medical Button variants for calls to action.
 - Only display verified business contact details; use the supplied public business page when direct contact details are unavailable.
 - Share patient booking validation in a browser-safe schema and scheduling rules in booking-rules; persist consultation reasons in the existing care summary so the calendar and booking records stay consistent.
