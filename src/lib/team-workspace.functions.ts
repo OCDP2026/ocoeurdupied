@@ -12,5 +12,10 @@ export const getTeamPeriod = createServerFn({method:'POST'}).middleware([require
   const {data:bookings,error}=await context.supabase.from('bookings').select('id,starts_at,ends_at,practitioner,location,first_name,last_name,address,status,phone,email,deposit_paid_cents,cancellation_fee_cents,reschedule_count,rescheduled_at').gte('starts_at',new Date(Date.parse(data.from)-7200000).toISOString()).lt('starts_at',new Date(Date.parse(data.until)+86400000).toISOString()).order('starts_at');
   if(error) throw new Error('Les rendez-vous ne peuvent pas être chargés.');
   const rows=(bookings??[]).filter(b=>selected.includes(b.practitioner.toLowerCase())&&inBrusselsPeriod(b.starts_at,data.from,data.until));
-  return {isAdmin:!!admin,members:visible,bookings:rows};
+  const {data:history,error:historyError}=await context.supabase.from('booking_history').select('id,booking_id,action,old_start,new_start').in('action',['déplacement','modification']).gte('old_start',new Date(Date.parse(data.from)-7200000).toISOString()).lt('old_start',new Date(Date.parse(data.until)+86400000).toISOString());
+  if(historyError)throw new Error('L’historique ne peut pas être chargé.');
+  const ids=[...new Set((history??[]).map(h=>h.booking_id))];
+  const oldRows=ids.length?await context.supabase.from('bookings').select('id,first_name,last_name,practitioner,starts_at,ends_at').in('id',ids):{data:[]};
+  const past=(history??[]).filter(h=>h.old_start&&h.old_start!==h.new_start&&inBrusselsPeriod(h.old_start,data.from,data.until)).flatMap(h=>{const b=oldRows.data?.find(b=>b.id===h.booking_id);return b&&selected.includes(b.practitioner.toLowerCase())?[{...h,first_name:b.first_name,last_name:b.last_name,practitioner:b.practitioner}]:[];});
+  return {isAdmin:!!admin,members:visible,bookings:rows,history:past};
 });

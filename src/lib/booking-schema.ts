@@ -1,5 +1,6 @@
 import { isPhoneOnlyPostalCode } from "./postal-zones";
 import { z } from "zod";
+import { addressComplete } from './booking-flow';
 import {
   consultationReasons,
   patientPractitioners,
@@ -45,9 +46,8 @@ export const bookingSchema = z
   })
   .refine(
     (d) =>
-      d.location !== "domicile" ||
-      (d.street.length >= 3 && /^[1-9]\d{3}$/.test(d.postalCode) && d.city.length >= 2),
-    { message: "Adresse complète nécessaire pour un soin à domicile", path: ["street"] },
+      addressComplete(d),
+    { message: "Adresse complète nécessaire", path: ["street"] },
   )
   .refine((d) => d.location !== "domicile" || !isPhoneOnlyPostalCode(d.postalCode), {
     message: "Pour ce code postal, merci d'appeler le 0476 79 43 09",

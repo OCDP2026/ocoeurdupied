@@ -1,0 +1,2 @@
+ALTER TABLE public.team_members ADD COLUMN password_change_required boolean NOT NULL DEFAULT false;
+CREATE OR REPLACE FUNCTION public.is_team_member(_user_id uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$ SELECT _user_id=auth.uid() AND EXISTS(SELECT 1 FROM public.team_members m JOIN auth.users u ON u.id=m.user_id WHERE m.user_id=_user_id AND m.active AND NOT m.password_change_required AND u.email_confirmed_at IS NOT NULL) $$;

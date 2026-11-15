@@ -56,11 +56,16 @@
 - [ ] Arrêt des lectures externes : confirmer le traitement des rendez-vous TimeTree/Doctoranytime déjà existants avant de retirer leur protection contre les doubles réservations.
 
 # Correctifs post-tests du 15 novembre 2026
+- [x] Nouveau parcours adresse → créneaux → identité pour patients et équipe ; confirmation avec lien privé reliée aux deux validations.
+- [x] Agenda Jour/Semaine/Mois vérifié connecté ; anciennes plages noires et réattribution autorisée, conservation des notes et pièces jointes testée.
+- [x] Zones officielles Z1–Z8 ; coordonnées Google testées, accès d’écriture Drive et sous-dossier existant vérifiés.
+- [x] Œil du mot de passe, vue Sophie et activation Peggy/Lucie ; premières connexions vérifiées, changement obligatoire confirmé en base et à l’écran.
+- [x] 135 tests réussis ; agenda, facturation, QR et premier créneau réel Lucie du 16 novembre à 9 h vérifiés sans créer de rendez-vous fictif.
 - [x] Recherche chronologique du prochain créneau public et équipe, Z1 détecté depuis l’adresse sur téléphone ; règles existantes préservées.
 - [x] Noms Z1–Z8 avec communes reprises des secteurs existants, sans changer les correspondances postales.
 - [x] Coordonnées complètes dans les créations et modifications Google ; conservation des notes hors bloc géré.
 - [x] Sous-dossiers Drive : dépôt réel d’une archive existante vérifié via Google Drive, droits nominatifs uniquement ; déclenchement immédiat nouveau rendez-vous couvert par test.
 - [x] QR vers rédaction d’avis, trois praticiennes sans doublon, choix Facture dans l’encaissement sans déclarer le paiement reçu.
 - [x] 54 tests ciblés réussis ; Sophie connectée, QR, sélection Facture et secteur automatique vérifiés sur téléphone sans débordement.
-- [ ] Partage effectif Peggy/Lucie : leurs comptes individuels ne sont pas encore associés ; les noms apparaissent sans attribuer de droits à une identité inexistante.
+- [x] Comptes Peggy/Lucie associés et rôles praticiennes attribués ; elles doivent choisir leur mot de passe personnel avant d’accéder aux dossiers.
 - [ ] Validation réelle nouvelle réservation jusqu’à Google/Drive et nouvelle facture : attendre un rendez-vous/soin réel autorisé, sans créer de faux rendez-vous ni de document comptable pour tester.

@@ -41,3 +41,10 @@ it('refuse le contenu privé quand le membre est révoqué', async () => {
   await screen.findByText('Ce compte n’a pas accès à cet espace.');
   expect(screen.queryByText('Contenu privé')).toBeNull();
 });
+it('bloque les dossiers tant que le mot de passe initial doit être changé',async()=>{
+ auth.getUser.mockResolvedValue({data:{user:{id:'peggy'}},error:null});
+ auth.rpc.mockImplementation((name:string)=>Promise.resolve({data:name==='requires_initial_password_change',error:null}));
+ render(<TeamSecurity><div>Contenu privé</div></TeamSecurity>);
+ await screen.findByText('Choisir votre mot de passe personnel');
+ expect(screen.queryByText('Contenu privé')).toBeNull();
+});

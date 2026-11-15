@@ -110,7 +110,13 @@ export const changeManagedBooking = createServerFn({ method: "POST" })
     if (lockError || !locked)
       return { error: "Ce créneau ne peut plus être modifié. Contactez le cabinet." };
     try {
-      const { patchEvent } = await import("./google-calendar.server");
+      const { patchEvent, copyMovedEvent } = await import("./google-calendar.server");
+      let eventId=b.calendar_event_id;
+      if(data.action==='reschedule') {
+        await patchEvent(practitioner,b.calendar_event_id,{transparency:'transparent',colorId:'8'});
+        eventId=await copyMovedEvent(practitioner,b.calendar_event_id,practitioner,{id:operation.replaceAll('-',''),colorId:practitioner==='lucie'?'3':'5',...calendarPatientFields({firstName:b.first_name,lastName:b.last_name,birthDate:b.birth_date,phone:b.phone,email:b.email??'',address:b.address,sector:b.sector}),start:{dateTime:new Date(data.start??0).toISOString(),timeZone:'Europe/Brussels'},end:{dateTime:new Date((data.start??0)+Date.parse(b.ends_at)-Date.parse(b.starts_at)).toISOString(),timeZone:'Europe/Brussels'}});
+      }
+      if(data.action==='cancel')
       await patchEvent(
         practitioner,
         b.calendar_event_id,
@@ -145,6 +151,7 @@ export const changeManagedBooking = createServerFn({ method: "POST" })
               }
             : {
                 status: "confirmed",
+                calendar_event_id:eventId,
                 operation_id: null,
                 rescheduled_at: new Date().toISOString(),
                 reschedule_count: ((b as { reschedule_count?: number }).reschedule_count ?? 0) + 1,

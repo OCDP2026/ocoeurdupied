@@ -69,10 +69,7 @@ export const createBooking = createServerFn({ method: "POST" })
     const p = practitioners.find((x) => x.id === data.practitioner);
     if (!p) throw new Error("Praticienne inconnue");
     const end = data.start + duration * 60000;
-    const address =
-      data.location === "domicile"
-        ? `${data.street}, ${data.postalCode} ${data.city}`
-        : "Cabinet (Meise)";
+    const address = `${data.street}, ${data.postalCode} ${data.city}`;
     const care = [
       BASE_CARE.label,
       ...consultationReasons

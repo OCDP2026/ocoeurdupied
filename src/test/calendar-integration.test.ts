@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@tanstack/react-start", () => ({ createServerOnlyFn: (fn: unknown) => fn }));
 import { listIcalEvents } from "@/lib/ical-calendar.server";
-import { insertEvent } from "@/lib/google-calendar.server";
+import { insertEvent, copyMovedEvent } from "@/lib/google-calendar.server";
 
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 const feeds = ["CENTRAL", "PEGGY", "LUCIE", "SOPHIE"];
@@ -52,6 +52,14 @@ describe("Secure calendar integration", () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(fetcher.mock.calls[0]?.[0]).toBe(`https://connector-gateway.lovable.dev/google_calendar/calendar/v3/calendars/${id}%40group.calendar.google.com/events`);
     expect(fetcher.mock.calls[0]?.[1].method).toBe("POST");
-    expect(JSON.parse(fetcher.mock.calls[0]?.[1].body)).toEqual(body);
+    expect(JSON.parse(fetcher.mock.calls[0]?.[1].body)).toEqual({...body,description:`[Coordonnées ÔCDP]\n${body.description}\n[Fin coordonnées ÔCDP]`});
+  });
+  it('conserve les notes et pièces jointes lors d’un déplacement vers Lucie',async()=>{
+    vi.stubEnv('LOVABLE_API_KEY','test-only');vi.stubEnv('GOOGLE_CALENDAR_API_KEY','test-only');
+    const fetcher=vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({description:'Note existante\n[Coordonnées ÔCDP]\nAnciennes coordonnées\n[Fin coordonnées ÔCDP]',attachments:[{fileId:'attachment'}]}))).mockResolvedValueOnce(new Response(JSON.stringify({id:'moved'})));
+    vi.stubGlobal('fetch',fetcher);
+    expect(await copyMovedEvent('peggy','old-event','lucie',{id:'new-event',colorId:'3',description:'Nouvelles coordonnées'})).toBe('moved');
+    const body=JSON.parse(fetcher.mock.calls[1]?.[1].body);
+    expect(body.transparency).toBe('opaque');expect(body.colorId).toBe('3');expect(body.attachments).toEqual([{fileId:'attachment'}]);expect(body.description).toContain('Note existante');expect(body.description).not.toContain('Anciennes coordonnées');
   });
 });

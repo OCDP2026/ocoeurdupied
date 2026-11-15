@@ -17,7 +17,7 @@ export type HomeSector = {
 export const homeSectors: HomeSector[] = [
   {
     slug: "meise-grimbergen",
-    name: "Z8 : Meise et environs (Meise, Wolvertem, Grimbergen, Humbeek, Beigem, Strombeek-Bever, Wemmel, Merchtem)",
+    name: "Z2 : Meise et Grimbergen (Meise, Wolvertem, Grimbergen, Humbeek, Beigem, Strombeek-Bever, Wemmel, Merchtem)",
     codes: ["1860", "1861", "1850", "1851", "1852", "1853", "1780", "1785"],
     title: "Pédicure à domicile à Meise, Grimbergen et Wemmel | Ô Cœur du Pied",
     description: "Soins de pédicure médicale à domicile à Meise, Wolvertem, Grimbergen, Strombeek-Bever, Wemmel et Merchtem. Soin à domicile : 60 €.",
@@ -47,7 +47,7 @@ export const homeSectors: HomeSector[] = [
   },
   {
     slug: "bruxelles-nord-et-nord-est",
-    name: "Z2 : Bruxelles Nord et Nord-Est (Neder-Over-Heembeek, Haren, Evere, Schaerbeek, Vilvorde, Peutie, Machelen, Diegem, Steenokkerzeel, Zaventem, Sint-Stevens-Woluwe)",
+    name: "Z3 : Bruxelles Nord et Nord-Est, Vilvoorde et Zaventem (Neder-Over-Heembeek, Haren, Evere, Schaerbeek, Vilvoorde, Peutie, Machelen, Diegem, Steenokkerzeel, Zaventem, Sint-Stevens-Woluwe)",
     codes: ["1120", "1130", "1140", "1030", "1800", "1801", "1830", "1831", "1820", "1930", "1932"],
     title: "Pédicure à domicile à Schaerbeek, Evere, Vilvorde | Ô Cœur du Pied",
     description: "Pédicure médicale à domicile à Neder-Over-Heembeek, Haren, Evere, Schaerbeek, Vilvorde, Machelen, Steenokkerzeel et Zaventem. 60 €.",
@@ -62,7 +62,7 @@ export const homeSectors: HomeSector[] = [
   },
   {
     slug: "ouest-dilbeek-asse",
-    name: "Z7 : Ouest (Dilbeek, Itterbeek, Grand-Bigard, Schepdaal, Asse, Zellik)",
+    name: "Z4 : Ouest : Dilbeek et Asse (Dilbeek, Itterbeek, Grand-Bigard, Schepdaal, Asse, Zellik)",
     codes: ["1700", "1701", "1702", "1703", "1730", "1731"],
     title: "Pédicure à domicile à Dilbeek, Asse et Zellik | Ô Cœur du Pied",
     description: "Pédicure médicale à domicile à Dilbeek, Itterbeek, Grand-Bigard, Schepdaal, Asse et Zellik. Soin à domicile : 60 €.",
@@ -77,7 +77,7 @@ export const homeSectors: HomeSector[] = [
   },
   {
     slug: "bruxelles-est",
-    name: "Z3 : Bruxelles Est (Woluwe-Saint-Lambert, Woluwe-Saint-Pierre, Etterbeek, Auderghem, Watermael-Boitsfort, Kraainem, Wezembeek-Oppem, Sterrebeek, Tervuren, Kortenberg, Erps-Kwerps, Everberg)",
+    name: "Z5 : Bruxelles Est, Kraainem, Tervuren et Kortenberg (Woluwe-Saint-Lambert, Woluwe-Saint-Pierre, Etterbeek, Auderghem, Watermael-Boitsfort, Kraainem, Wezembeek-Oppem, Sterrebeek, Tervuren, Kortenberg, Erps-Kwerps, Everberg)",
     codes: ["1200", "1150", "1040", "1160", "1170", "1950", "1970", "1933", "3080", "3070", "3071", "3078"],
     title: "Pédicure à domicile à Woluwe, Etterbeek, Tervuren | Ô Cœur du Pied",
     description: "Pédicure médicale à domicile à Woluwe, Etterbeek, Auderghem, Watermael-Boitsfort, Kraainem, Wezembeek, Tervuren et Kortenberg. 60 €.",
@@ -92,7 +92,7 @@ export const homeSectors: HomeSector[] = [
   },
   {
     slug: "bruxelles-sud",
-    name: "Z4 : Bruxelles Sud (Ixelles, Saint-Gilles, Anderlecht, Forest, Uccle)",
+    name: "Z6 : Bruxelles Sud (Ixelles, Saint-Gilles, Anderlecht, Forest, Uccle)",
     codes: ["1050", "1060", "1070", "1190", "1180"],
     title: "Pédicure à domicile à Ixelles, Uccle, Forest | Ô Cœur du Pied",
     description: "Pédicure médicale à domicile à Ixelles, Saint-Gilles, Anderlecht, Forest et Uccle. Soin à domicile : 60 €.",
@@ -107,7 +107,7 @@ export const homeSectors: HomeSector[] = [
   },
   {
     slug: "sud-ouest-halle",
-    name: "Z5 : Sud-Ouest (Sint-Pieters-Leeuw, Ruisbroek, Vlezenbeek, Drogenbos, Linkebeek, Beersel, Lot, Alsemberg, Dworp, Huizingen, Halle, Buizingen, Lembeek)",
+    name: "Z7 : Sud-Ouest : Sint-Pieters-Leeuw, Beersel et Halle (Sint-Pieters-Leeuw, Ruisbroek, Vlezenbeek, Drogenbos, Linkebeek, Beersel, Lot, Alsemberg, Dworp, Huizingen, Halle, Buizingen, Lembeek)",
     codes: ["1600", "1601", "1602", "1620", "1630", "1500", "1501", "1502", "1650", "1651", "1652", "1653", "1654"],
     title: "Pédicure à domicile à Halle, Beersel, Drogenbos | Ô Cœur du Pied",
     description: "Pédicure médicale à domicile à Sint-Pieters-Leeuw, Drogenbos, Linkebeek, Beersel, Alsemberg et Halle. Soin à domicile : 60 €.",
@@ -122,7 +122,7 @@ export const homeSectors: HomeSector[] = [
   },
   {
     slug: "sud-est-rhode-overijse",
-    name: "Z6 : Sud-Est (Rhode-Saint-Genèse, Hoeilaart, Overijse)",
+    name: "Z8 : Sud-Est (Rhode-Saint-Genèse, Hoeilaart, Overijse)",
     codes: ["1640", "1560", "3090"],
     title: "Pédicure à domicile à Rhode-Saint-Genèse, Overijse | Ô Cœur du Pied",
     description: "Pédicure médicale à domicile à Rhode-Saint-Genèse, Hoeilaart et Overijse, au sud-est de Bruxelles. Soin à domicile : 60 €.",

@@ -1,0 +1,4 @@
+CREATE OR REPLACE FUNCTION public.requires_initial_password_change() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$ SELECT EXISTS(SELECT 1 FROM public.team_members WHERE user_id=auth.uid() AND active AND password_change_required) $$;
+REVOKE ALL ON FUNCTION public.requires_initial_password_change() FROM PUBLIC; GRANT EXECUTE ON FUNCTION public.requires_initial_password_change() TO authenticated;
+GRANT UPDATE(practitioner,reschedule_count,rescheduled_at,change_original_start,management_token_hash) ON public.bookings TO authenticated;
+GRANT INSERT(management_token_hash) ON public.bookings TO authenticated;

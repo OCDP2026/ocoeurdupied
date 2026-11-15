@@ -543,6 +543,7 @@ export type Database = {
           email: string
           id: string
           is_public: boolean
+          password_change_required: boolean
           updated_at: string
           user_id: string | null
         }
@@ -553,6 +554,7 @@ export type Database = {
           email: string
           id?: string
           is_public?: boolean
+          password_change_required?: boolean
           updated_at?: string
           user_id?: string | null
         }
@@ -563,6 +565,7 @@ export type Database = {
           email?: string
           id?: string
           is_public?: boolean
+          password_change_required?: boolean
           updated_at?: string
           user_id?: string | null
         }
@@ -655,6 +658,7 @@ export type Database = {
         Returns: Json
       }
       read_clinical_dossier: { Args: { _booking_id: string }; Returns: Json }
+      requires_initial_password_change: { Args: never; Returns: boolean }
       set_cabinet_capacity: { Args: { _capacity: number }; Returns: undefined }
       signed_clinical_photo: { Args: { _path: string }; Returns: boolean }
       write_clinical_dossier: {

@@ -17,6 +17,7 @@ import {
   type PractitionerId,
 } from "@/lib/booking-rules";
 import { bookingSchema } from "@/lib/booking-schema";
+import { addressComplete } from "@/lib/booking-flow";
 import { firstAvailable } from "@/lib/next-availability";
 import { sectorForCode } from "@/lib/home-sectors";
 import { requiresDeposit } from "@/lib/cabinet-policy";
@@ -70,6 +71,7 @@ function Booking() {
     reasonOther: "",
     notes: "",
   });
+  const [step, setStep] = useState(1);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [acceptTerms, setAcceptTerms] = useState(false);
@@ -146,10 +148,10 @@ function Booking() {
   useEffect(() => {
     ++searchGeneration.current;
     setSearchingFirst(false);
-    if (location !== 'domicile' || !detectedSector || !form.street.trim() || !form.city.trim() || !dates.length) return;
+    if (step !== 2 || !addressComplete(form) || (location === 'domicile' && !detectedSector) || !dates.length) return;
     const timer = setTimeout(() => void findFirstAvailable(), 500);
     return () => { clearTimeout(timer); ++searchGeneration.current; };
-  }, [location, form.postalCode, form.street, form.city, practitioner, dates]);
+  }, [location, form.postalCode, form.street, form.city, practitioner, dates, step]);
 
   const set =
     (k: keyof typeof form) =>
@@ -195,6 +197,7 @@ function Booking() {
         setManagementToken(r.managementToken);
       } else {
         setError(r.error);
+        setStep(2);
         setStart(null);
         const refreshed = await fetchSlots({ data: { date, practitioner, location, postalCode: form.postalCode } });
         setSlots(refreshed.slots);
@@ -257,16 +260,14 @@ function Booking() {
         <div className="site-width">
           <p className="eyebrow">Rendez-vous en ligne</p>
           <h1>
-            Choisissez votre praticienne
-            <br />
-            et votre créneau.
+            Prendre rendez-vous
           </h1>
           <p className="section-description">Au cabinet à Meise ou à votre domicile.</p>
         </div>
       </section>
       <form onSubmit={submit} className="site-width section-space booking-form">
-        <fieldset className="booking-step">
-          <legend>1. Votre soin</legend>
+        {step === 1 && <fieldset className="booking-step">
+          <legend>1. Adresse du patient</legend>
           <div className="booking-choices">
             {(["cabinet", "domicile"] as const).map((l) => (
               <Button
@@ -281,6 +282,45 @@ function Booking() {
               </Button>
             ))}
           </div>
+<div className="booking-fields">            {(
+              <>
+                <p className="booking-hint wide">
+                  <strong>Soin à domicile : 60 €. Les frais de parking éventuels sont à votre charge.</strong>{" "}
+                  Indiquez dans les commentaires s’il est difficile de se garer dans votre rue.
+                </p>
+                <label className="wide">
+                  Adresse du patient (rue et numéro) *
+                  <input required maxLength={200} value={form.street} onChange={set("street")} autoComplete="street-address" />
+                </label>
+                <label>
+                  Code postal *
+                  <input required inputMode="numeric" pattern="[1-9][0-9]{3}" maxLength={4} value={form.postalCode} onChange={set("postalCode")} autoComplete="postal-code" />
+                  {isPhoneOnlyPostalCode(form.postalCode) && (
+                    <span role="alert">
+                      La réservation en ligne n'est pas possible pour ce code postal. Merci d'appeler
+                      le <a href="tel:+32476794309">0476 79 43 09</a>.
+                    </span>
+                  )}
+                  {isOnlinePostalCode(form.postalCode) && (
+                    <span>
+                      Vous ne trouvez pas le créneau qui vous convient ? Appelez le{" "}
+                      <a href="tel:+32476794309">0476 79 43 09</a>.
+                    </span>
+                  )}
+                </label>
+                <label>
+                  Commune *
+                  <input required maxLength={100} value={form.city} onChange={set("city")} list="booking-cities" autoComplete="address-level2" />
+                  <datalist id="booking-cities">
+                    {citiesForPostalCode(form.postalCode).map((city) => (
+                      <option key={city} value={city} />
+                    ))}
+                  </datalist>
+                </label>
+              </>
+            )}
+</div><Button type="button" variant="medical" disabled={!addressComplete(form)} onClick={()=>setStep(2)}>Voir les disponibilités</Button></fieldset>}
+{step === 3 && <fieldset className="booking-step"><legend>Motifs du soin</legend>
           <p className="booking-hint">
             {BASE_CARE.label} —{" "}
             <strong>
@@ -320,9 +360,9 @@ function Booking() {
               </label>
             </div>
           )}
-        </fieldset>
+        </fieldset>}
 
-        <fieldset className="booking-step">
+        {step === 2 && <fieldset className="booking-step">
           <legend>2. Votre praticienne (facultatif)</legend>
           <div className="booking-choices">
             <Button variant="medicalOutline" type="button" className="booking-chip" aria-pressed={practitioner === null} onClick={() => { setPractitioner(null); setAssigned(null); }}>Sans préférence</Button>
@@ -339,10 +379,10 @@ function Booking() {
               </Button>
             ))}
           </div>
-        </fieldset>
+        </fieldset>}
 
-        <fieldset className="booking-step">
-          <legend>3. Date et heure</legend>
+        {step === 2 && <fieldset className="booking-step">
+          <legend>Choisir un créneau</legend>
           {(
             <>
             <div className="help-actions">
@@ -419,10 +459,11 @@ function Booking() {
             </p>
             </>
           )}
-        </fieldset>
+          <div className="flex gap-3"><Button variant="medicalOutline" type="button" onClick={()=>setStep(1)}>Adresse</Button><Button variant="medical" type="button" disabled={start===null || !assigned} onClick={()=>setStep(3)}>Continuer avec ce créneau</Button></div>
+        </fieldset>}
 
-        <fieldset className="booking-step">
-          <legend>4. Vos coordonnées</legend>
+        {step === 3 && <fieldset className="booking-step">
+          <legend>3. Vos coordonnées</legend>
           <p className="booking-hint">
             {PRIVACY_NOTICE}{" "}
             <Link className="help-link" to="/confidentialite">
@@ -451,43 +492,6 @@ function Booking() {
               Date de naissance *
               <input required type="date" value={form.birthDate} onChange={set("birthDate")} max={new Date().toISOString().slice(0, 10)} />
             </label>
-            {location === "domicile" && (
-              <>
-                <p className="booking-hint wide">
-                  <strong>Soin à domicile : 60 €. Les frais de parking éventuels sont à votre charge.</strong>{" "}
-                  Indiquez dans les commentaires s’il est difficile de se garer dans votre rue.
-                </p>
-                <label className="wide">
-                  Adresse du soin (rue et numéro) *
-                  <input required maxLength={200} value={form.street} onChange={set("street")} autoComplete="street-address" />
-                </label>
-                <label>
-                  Code postal *
-                  <input required inputMode="numeric" pattern="[1-9][0-9]{3}" maxLength={4} value={form.postalCode} onChange={set("postalCode")} autoComplete="postal-code" />
-                  {isPhoneOnlyPostalCode(form.postalCode) && (
-                    <span role="alert">
-                      La réservation en ligne n'est pas possible pour ce code postal. Merci d'appeler
-                      le <a href="tel:+32476794309">0476 79 43 09</a>.
-                    </span>
-                  )}
-                  {isOnlinePostalCode(form.postalCode) && (
-                    <span>
-                      Vous ne trouvez pas le créneau qui vous convient ? Appelez le{" "}
-                      <a href="tel:+32476794309">0476 79 43 09</a>.
-                    </span>
-                  )}
-                </label>
-                <label>
-                  Commune *
-                  <input required maxLength={100} value={form.city} onChange={set("city")} list="booking-cities" autoComplete="address-level2" />
-                  <datalist id="booking-cities">
-                    {citiesForPostalCode(form.postalCode).map((city) => (
-                      <option key={city} value={city} />
-                    ))}
-                  </datalist>
-                </label>
-              </>
-            )}
             <label className="wide">
               Où avez-vous entendu parler de nous ? (facultatif)
               <select value={form.referral} onChange={set("referral")}>
@@ -560,7 +564,8 @@ function Booking() {
               Tous les champs marqués * sont nécessaires pour confirmer.
             </p>
           )}
-        </fieldset>
+          <Button variant="medicalOutline" type="button" onClick={()=>setStep(2)}>Changer de créneau</Button>
+        </fieldset>}
       </form>
       <CoverageMap />
     </main>

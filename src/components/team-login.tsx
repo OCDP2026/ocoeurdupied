@@ -3,10 +3,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Eye, EyeOff } from 'lucide-react';
 
 export function TeamLogin(_props: { returnPath?: string }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [info, setInfo] = useState("");
@@ -28,7 +30,7 @@ export function TeamLogin(_props: { returnPath?: string }) {
       </div>
       <div className="grid gap-2">
         <Label htmlFor="admin-password">Mot de passe</Label>
-        <Input id="admin-password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <div className="relative"><Input id="admin-password" className="pr-12" autoComplete="current-password" type={showPassword?'text':'password'} required value={password} onChange={(e) => setPassword(e.target.value)} /><Button type="button" size="icon" variant="ghost" className="absolute right-0 top-0" aria-label={showPassword?'Masquer le mot de passe':'Afficher le mot de passe'} onClick={()=>setShowPassword(!showPassword)}>{showPassword?<EyeOff/>:<Eye/>}</Button></div>
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
       {info && <p className="text-sm">{info}</p>}

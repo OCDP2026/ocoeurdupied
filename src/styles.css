@@ -421,6 +421,8 @@
   --planning-lucie: oklch(0.94 0.045 305);
   --planning-sophie: oklch(0.88 0.055 250);
   --planning-ink: oklch(0.28 0.025 245);
+  --planning-history: oklch(0.18 0 0);
+  --planning-history-foreground: oklch(0.99 0 0);
 }
 .dark {
   --planning-cabinet: oklch(0.33 0.045 155);
@@ -443,6 +445,8 @@
 .team-workspace { min-width: 0; }
 .team-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; border-bottom:1px solid var(--border); padding-bottom:20px; }
 .team-tabs [data-slot="button"] { justify-content:flex-start; text-align:left; }
+.team-tabs [data-slot="button"] { overflow-wrap:normal; word-break:normal; }
+@media(min-width:641px) and (max-width:900px) { .team-tabs { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 .team-week { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:10px; }
 .team-day { min-width:0; display:flex; flex-direction:column; gap:10px; border-top:2px solid var(--border); padding-top:12px; }
 .team-workspace .planning-window { padding:10px; border-radius:var(--radius); background:var(--muted); color:var(--planning-ink); }
@@ -454,11 +458,15 @@
 .team-workspace .planning-person[data-person="lucie"], .planning-account[data-person="lucie"] td:nth-child(3) { background:var(--planning-lucie); color:var(--planning-ink); }
 .team-workspace .planning-person[data-person="sophie"], .planning-account[data-person="sophie"] td:nth-child(3) { background:var(--planning-sophie); color:var(--planning-ink); }
 .team-workspace .planning-person[aria-pressed="true"] { outline:2px solid var(--primary); outline-offset:2px; }
+.team-week[data-view="jour"] { grid-template-columns:1fr; }
+.team-workspace .planning-window[data-status="cancelled"], .team-workspace .planning-window[data-status="history"] { background:var(--planning-history); color:var(--planning-history-foreground); }
+.team-workspace .planning-window[data-status="cancelled"] .planning-person { background:transparent; color:inherit; }
 @media(max-width:1000px) { .team-week { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media(max-width:640px) { .team-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); } .team-week { grid-template-columns:1fr; } }
 
 /* Private mobile workspace and paired clinical assessment. */
 .team-tabs { grid-template-columns:repeat(5,minmax(0,1fr)); }
+@media(min-width:641px) and (max-width:900px) { .team-tabs { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 .anamnesis-shell { max-width:1200px; }
 .anamnesis-shell [role="tabpanel"] .card-soft { padding:12px 0; }
 .anamnesis-shell [role="tabpanel"] .sm\:grid-cols-2 { grid-template-columns:1fr; }

@@ -18,7 +18,8 @@ describe("secteurs à domicile", () => {
 const base = { acceptTerms: true, practitioner: "peggy", reasons: ["autre"], reasonOther: "contrôle", date: "2030-01-10", start: 1, firstName: "A", lastName: "B", birthDate: "1976-10-13", phone: "0476794309", email: "a@b.be" };
 
 describe("formulaire de rendez-vous", () => {
-  it("au cabinet, l'adresse n'est pas demandée", () => expect(bookingSchema.safeParse({ ...base, location: "cabinet" }).success).toBe(true));
+  it("au cabinet, l'adresse est obligatoire avant réservation", () => expect(bookingSchema.safeParse({ ...base, location: "cabinet" }).success).toBe(false));
+  it("au cabinet avec adresse complète, c'est accepté", () => expect(bookingSchema.safeParse({ ...base, location: "cabinet",street:"Rue 12",postalCode:"1860",city:"Meise" }).success).toBe(true));
   it("à domicile, l'adresse est obligatoire", () => expect(bookingSchema.safeParse({ ...base, location: "domicile" }).success).toBe(false));
   it("à domicile avec adresse complète, c'est accepté", () => expect(bookingSchema.safeParse({ ...base, location: "domicile", street: "Rue 1", postalCode: "1860", city: "Meise" }).success).toBe(true));
   it("la date de naissance reste obligatoire", () => expect(bookingSchema.safeParse({ ...base, location: "cabinet", birthDate: "" }).success).toBe(false));

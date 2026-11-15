@@ -99,7 +99,7 @@ export async function insertEvent(practitioner: string, body: Record<string, unk
   // Each practitioner's bookings go to her dedicated sub-calendar.
   const calendarId = PRACTITIONER_CALENDARS.find((c) => c.practitioner === practitioner)?.id;
   if (!calendarId) throw new Error("Sous-agenda introuvable");
-  const res = await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(calendarId)}/events`, {
+  const res = await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(calendarId)}/events${body['attachments']?'?supportsAttachments=true':''}`, {
     method: "POST",
     headers: headers(),
     body: JSON.stringify(typeof body['description'] === "string" ? {...body,description:`[Coordonnées ÔCDP]\n${body['description']}\n[Fin coordonnées ÔCDP]`} : body),
@@ -132,4 +132,14 @@ export async function patchEvent(
     { method: "PATCH", headers: headers(), body: JSON.stringify(body) },
   );
   if (!response.ok) throw new Error(`La mise à jour Google a échoué [${response.status}]`);
+}
+export async function copyMovedEvent(source:string,eventId:string,target:string,body:Record<string,unknown>) {
+  const calendarId=PRACTITIONER_CALENDARS.find(c=>c.practitioner===source)?.id;
+  if(!calendarId)throw new Error('Sous-agenda introuvable');
+  const response=await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`,{headers:headers()});
+  if(!response.ok)throw new Error(`Lecture Google impossible [${response.status}]`);
+  const original=await response.json() as {description?:string;attachments?:unknown[]};
+  const notes=(original.description??'').replace(/\n?\[Coordonnées ÔCDP\][\s\S]*?\[Fin coordonnées ÔCDP\]\n?/g,'').trim();
+  const event=await insertEvent(target,{...body,transparency:'opaque',description:[notes,body['description']].filter(Boolean).join('\n\n'),...(original.attachments?{attachments:original.attachments}:{})});
+  return event.id;
 }
