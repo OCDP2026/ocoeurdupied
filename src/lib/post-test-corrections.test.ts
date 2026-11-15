@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { Blob as RuntimeBlob } from 'node:buffer';
 import { calendarPatientFields } from './calendar-patient';
 import { firstAvailable } from './next-availability';
 import { homeSectors, sectorFromAddress } from './home-sectors';
@@ -31,6 +32,7 @@ describe('correctifs après tests', () => {
     expect(documentSchema.safeParse({...data,kind:'receipt'}).success).toBe(false);
   });
   it('crée un sous-dossier privé et une archive initiale dès la réservation', async () => {
+    vi.stubGlobal('Blob',RuntimeBlob);
     vi.stubEnv('GOOGLE_DRIVE_API_KEY','test');vi.stubEnv('LOVABLE_API_KEY','test');
     const calls:{url:string;body:string}[]=[];
     vi.stubGlobal('fetch',vi.fn(async(url:string,init?:RequestInit)=>{
