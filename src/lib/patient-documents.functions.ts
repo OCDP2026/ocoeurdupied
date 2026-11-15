@@ -58,6 +58,11 @@ export const sendPatientDocumentEmail=createServerFn({method:'POST'}).middleware
   const result=await sendTemplateEmail('patient-document',email.data,{templateData:{number:doc.number,url},idempotencyKey:`document-${doc.id}-${data.requestId}`});
   if(!result.sent)throw new Error('Cette adresse ne peut pas recevoir les e-mails de l’application.');
   return {sent:true};
+});
+/** Personal, non-expiring (revocable) download link for a document, to paste in WhatsApp. RLS restricts access. */
+export const getPatientDocumentLink=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({id:z.string().uuid()}).parse(d)).handler(async({data,context})=>{
+  const {data:row,error}=await context.supabase.from('patient_documents').select('id,storage_path').eq('id',data.id).single();if(error||!row?.storage_path)throw new Error('Document inaccessible ou non archivé.');
+  const {financialDownloadLink}=await import('./document-links.server');return {url:await financialDownloadLink(row.id)};
 });type BookingIdentity={id:string;first_name:string;last_name:string;birth_date:string|null;practitioner:string;starts_at:string};
 /** Every invoice/receipt the caller may access (RLS: assigned practitioner or admin), with birth dates for search. */
 export const listAllPatientDocuments=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async({context})=>{

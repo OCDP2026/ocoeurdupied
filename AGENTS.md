@@ -39,7 +39,7 @@
 - Delegate session persistence and token refresh to the generated auth client; do not add application age timers or MFA gates, while server-side validated identity, active membership and clinical consent checks preserve individual authorization.
 - Export private activity from authenticated period queries and enforce a single cabinet chair in both slot calculations and transaction-locked booking guards.
 - Create anamnesis records with a booking trigger and retain them after cancellation; financial PDFs use immutable numbered snapshots, authenticated account permissions and private storage, so archived documents remain reproducible.
-- WhatsApp PDFs require manual attachment; financial email links use revocable hashed tokens, clinical links expire; managed emails have no attachments.
+- WhatsApp opens a prefilled message carrying the revocable personal document link (no automatic sending); financial email links use revocable hashed tokens, clinical links expire; managed emails have no attachments.
 - Financial document generation accepts incomplete optional issuer details without inventing values or claiming verified fiscal compliance; receipt-only disclaimers must never appear on invoices.
 - Archive daily clinical PDFs in limited-access Drive folders after audited authorization; immutable database revisions retain edits, caller permissions protect photos, initial copies use submitted identity only, and failed copies retry on reads/saves.
 - Share address-first validation, next-slot selection and calendar contacts; copy moved events with notes/attachments and retain transparent originals.

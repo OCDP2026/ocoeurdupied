@@ -5,9 +5,9 @@ import { Download, FileText, FolderHeart, Mail, MessageCircle, Search } from 'lu
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
-import { archiveAllDocumentsToDrive, listAllPatientDocuments, sendPatientDocumentEmail } from '@/lib/patient-documents.functions';
+import { archiveAllDocumentsToDrive, listAllPatientDocuments, sendPatientDocumentEmail, getPatientDocumentLink } from '@/lib/patient-documents.functions';
 import { filterDocuments, type DocumentRow } from '@/lib/document-search';
-import { whatsappNumber } from '@/lib/document-policy';
+import { whatsappNumber, whatsappDocumentUrl } from '@/lib/document-policy';
 import { downloadTeamBlob } from '@/lib/team-exports';
 
 const day = (s: string) => s ? new Date(s.length === 10 ? `${s}T12:00:00Z` : s).toLocaleDateString('fr-BE', { timeZone: 'Europe/Brussels', day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
@@ -15,7 +15,7 @@ const euros = (c: number) => (c / 100).toLocaleString('fr-BE', { style: 'currenc
 const methods: Record<string, string> = { cash: 'Espèces', payconiq: 'Payconiq', transfer: 'Virement', invoice: 'À payer (facture)' };
 
 export function TeamDocuments({ admin }: { admin: boolean }) {
-  const list = useServerFn(listAllPatientDocuments), mail = useServerFn(sendPatientDocumentEmail), archiveAll = useServerFn(archiveAllDocumentsToDrive);
+  const list = useServerFn(listAllPatientDocuments), mail = useServerFn(sendPatientDocumentEmail), archiveAll = useServerFn(archiveAllDocumentsToDrive), link = useServerFn(getPatientDocumentLink);
   const [rows, setRows] = useState<DocumentRow[] | null>(null);
   const [query, setQuery] = useState(''); const [kind, setKind] = useState<'all' | 'invoice' | 'receipt'>('all');
   const [message, setMessage] = useState(''); const [busy, setBusy] = useState('');
@@ -40,7 +40,7 @@ export function TeamDocuments({ admin }: { admin: boolean }) {
       <div className="billing-document-actions">
         <Button variant="medical" size="sm" disabled={!!busy} onClick={() => void run(r.id, async () => { await download(r); return `${r.number} téléchargé.`; })}><Download />PDF</Button>
         <Button variant="medicalOutline" size="sm" disabled={!!busy || !r.email} onClick={() => void run(r.id, async () => { await mail({ data: { id: r.id, requestId: crypto.randomUUID() } }); return `E-mail envoyé à ${r.email} (lien sans expiration).`; })}><Mail />E-mail</Button>
-        <Button variant="medicalOutline" size="sm" disabled={!!busy || !r.phone} onClick={() => { const n = whatsappNumber(r.phone); if (!/^\d{8,15}$/.test(n)) { setMessage('Numéro WhatsApp non valide.'); return; } const popup = window.open('about:blank', '_blank'); if (popup) popup.opener = null; void run(r.id, async () => { await download(r); if (popup) popup.location.href = `https://wa.me/${n}`; return 'Joignez le PDF téléchargé dans WhatsApp, puis envoyez.'; }); }}><MessageCircle />WhatsApp</Button>
+        <Button variant="medicalOutline" size="sm" disabled={!!busy || !r.phone} onClick={() => { const n = whatsappNumber(r.phone); if (!/^\d{8,15}$/.test(n)) { setMessage('Numéro WhatsApp non valide.'); return; } const popup = window.open('about:blank', '_blank'); if (popup) popup.opener = null; void run(r.id, async () => { try { const { url } = await link({ data: { id: r.id } }); const wa = whatsappDocumentUrl(n, r.kind === 'invoice' ? 'facture' : 'reçu', r.number, url); if (popup) popup.location.href = wa; else window.location.href = wa; return 'WhatsApp est ouvert avec le message et le lien du document : appuyez sur « Envoyer ».'; } catch (e) { popup?.close(); throw e; } }); }}><MessageCircle />WhatsApp</Button>
         <Button variant="ghost" size="sm" asChild><Link to="/anamnese/$bookingId" params={{ bookingId: r.bookingId }}>Dossier</Link></Button>
       </div>
     </li>)}</ul>

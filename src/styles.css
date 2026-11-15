@@ -544,3 +544,16 @@
 .patient-calendar .patient-central { background:var(--muted); color:var(--foreground); }
 .patient-calendar .fc-timegrid-slot-lane, .patient-calendar .fc-daygrid-day { cursor:pointer; }
 .patient-calendar .fc-timegrid-slot-lane:hover { background:var(--accent); }
+
+/* Anamnèse : parcours simple sur téléphone */
+.anamnesis-steps { display: flex; gap: 0.5rem; overflow-x: auto; padding-bottom: 0.25rem; scrollbar-width: thin; }
+.anamnesis-steps > button { flex: 0 0 auto; gap: 0.5rem; }
+.anamnesis-step-number { display: inline-grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 999px; border: 1px solid currentColor; font-size: 0.75rem; }
+.anamnesis-fold { border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.anamnesis-fold > summary { cursor: pointer; padding: 0.9rem 1rem; font-weight: 600; font-size: 1.05rem; color: var(--primary); }
+.anamnesis-fold[open] > summary { border-bottom: 1px solid var(--border); }
+.anamnesis-fold > :not(summary) { padding: 1rem; }
+.anamnesis-fold-small { background: var(--muted); max-width: 40rem; }
+.anamnesis-fold-small > summary { font-size: 0.95rem; padding: 0.6rem 0.9rem; }
+.anamnesis-fold-small section { border-top: 0; padding-top: 0; }
+.anamnesis-savebar { position: sticky; bottom: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 0.75rem 0; background: var(--background); border-top: 1px solid var(--border); }
