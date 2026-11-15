@@ -120,6 +120,20 @@
       "when": 1794652274164,
       "tag": "0016_team_membership_validated_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1794734497668,
+      "tag": "0017_patient_documents_and_automatic_dossiers",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1794734702943,
+      "tag": "0018_authorized_team_calendar_edits",
+      "breakpoints": true
     }
   ]
 }

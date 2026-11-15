@@ -12,6 +12,7 @@ import { newPatient, newVisit, migratePatient, type Patient, type Visit } from "
 import { IdentityStep, HistoryStep, ConsultStep, ActsStep, DressingStep } from "@/components/anamnesis/steps";
 import { PodologyEvaluation } from "@/components/anamnesis/podology-evaluation";
 import { pageMeta } from "@/lib/site-content";
+import { PatientCheckout } from '@/components/patient-checkout';
 
 export const Route = createFileRoute("/anamnese/$bookingId")({ staticData: { sitemap: false }, head: ({ params }) => pageMeta("Anamnèse privée — Ô Cœur du Pied", "Fiche clinique privée, réservée aux praticiennes autorisées.", undefined, `/anamnese/${params.bookingId}`, true), component: Page });
 function Page() {
@@ -22,7 +23,7 @@ function Page() {
     const { data } = supabase.auth.onAuthStateChange((_event, session) => setSignedIn(!!session));
     return () => data.subscription.unsubscribe();
   }, []);
-  return <main className="site-width section-space team-private"><h1>Anamnèse</h1>{signedIn === null ? <p>Chargement…</p> : signedIn ? <TeamSecurity><Dossier key={bookingId} bookingId={bookingId} /></TeamSecurity> : <TeamLogin returnPath={`/anamnese/${bookingId}`} />}</main>;
+  return <main className="site-width section-space team-private"><h1>Anamnèse podologique</h1>{signedIn === null ? <p>Chargement…</p> : signedIn ? <TeamSecurity><Dossier key={bookingId} bookingId={bookingId} /></TeamSecurity> : <TeamLogin returnPath={`/anamnese/${bookingId}`} />}</main>;
 }
 function Dossier({ bookingId }: { bookingId: string }) {
   const load = useServerFn(getAnamnesis);
@@ -67,5 +68,6 @@ function Dossier({ bookingId }: { bookingId: string }) {
       finally { setBusy(false); }
     }}>{busy ? "Enregistrement…" : "Enregistrer la fiche"}</Button><p className="self-center text-sm">{dirty ? "Modifications non enregistrées." : "Fiche à jour."}</p></div>
     <ClinicalSharing bookingId={bookingId} />
+    <PatientCheckout bookingId={bookingId} practitioner={visit.praticienne} location={visit.lieu==='Domicile'?'domicile':'cabinet'} />
   </div>;
 }

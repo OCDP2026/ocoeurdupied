@@ -1,0 +1,4 @@
+import { Body,Button,Container,Head,Heading,Html,Text } from '@react-email/components';
+import type { TemplateEntry } from './registry';
+const Email=({number,url}:{number?:string;url?:string})=><Html lang="fr"><Head/><Body style={{backgroundColor:'#ffffff',fontFamily:'Arial, sans-serif'}}><Container style={{padding:'28px'}}><Heading>Ô Cœur du Pied</Heading><Text>Votre document {number} est disponible.</Text>{url&&<Button href={url}>Télécharger le PDF</Button>}<Text>Ce lien personnel reste valable pendant 24 heures. Ne le partagez pas. Pour recevoir un nouveau lien : 0476 79 43 09.</Text></Container></Body></Html>;
+export const template={component:Email,subject:'Votre document — Ô Cœur du Pied',displayName:'Facture ou reçu patient'} satisfies TemplateEntry;

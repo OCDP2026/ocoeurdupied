@@ -5,11 +5,14 @@
 - [ ] En attente cliente : Facebook plus tard ; www.ocoeurdupied.be (DNS) ; Search Console (la cliente le fera elle-même)
 
 # Améliorations de l’application
-- [ ] Demande globale : identification patient et tiers payant, dates des pathologies, évaluation gauche/droite côte à côte et partage à l’équipe autorisée.
-- [ ] Encaissement : tarif libre, parking, moyen de paiement, facture/reçu numéroté, archivage privé et présence dans la facturation.
-- [ ] Archivage Google Drive : vérifier le dossier cible et les droits cliniques avant toute copie ; conserver les dossiers lors des annulations.
-- [ ] Envoi des documents par e-mail et WhatsApp : préciser le mode WhatsApp et les informations légales des émettrices avant activation.
-- [ ] Espace mobile : Agenda, Anamnèse, Facturation, AVIS PS et Site Web ; gestion des rendez-vous avec contrôles existants du fauteuil unique.
+- [x] Identification patient et tiers payant, dates des pathologies, évaluation gauche/droite côte à côte et partage à l’équipe autorisée ; ouverture vérifiée avec Sophie sur ordinateur et téléphone.
+- [x] Encaissement : tarif libre, parking, moyen de paiement, facture/reçu numéroté, archivage privé et présence dans la facturation ; émission de facture bloquée si coordonnées légales incomplètes.
+- [ ] Archivage Google Drive bloqué : dossier cible actuellement accessible en écriture à toute personne ayant le lien ; retirer ce partage et confirmer les destinataires autorisés avant toute copie médicale.
+- [x] Envoi PDF préparé : e-mail avec lien privé de 24 heures ; WhatsApp manuel avec téléchargement ; QR Google vérifié.
+- [ ] Finaliser les factures officielles : BCE Peggy, adresse professionnelle Lucie et régime TVA de chaque émettrice manquants ; aucun renseignement fiscal inventé.
+- [x] Espace mobile : Agenda, Anamnèse, Facturation, AVIS PS et Site Web ; réglages et horaires rangés dans Agenda, création/modification/annulation avec contrôles existants du fauteuil unique.
+- [ ] Envoi réel PDF et encaissement de fin de consultation à vérifier : aucun soin réel marqué payé ni facture fictive ajoutée à la comptabilité pour les tests.
+- [ ] Agenda Sophie : sous-agenda Google dédié non fourni ; aucune confirmation de création Google pour Sophie tant que cet agenda manque.
 - [x] Corriger et vérifier plusieurs échanges successifs dans la discussion IA.
 - [x] Simplifier les principaux textes publics et les réponses de l’assistant.
 - [x] Ajouter un historique daté des actions réalisées dans l’application ; les anciens auteurs et ceux des changements directement dans Google ne sont pas disponibles.

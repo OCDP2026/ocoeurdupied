@@ -1,0 +1,37 @@
+import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
+import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({bookingId:z.string().uuid().optional(),action:z.enum(['save','cancel']),practitioner:z.enum(['Peggy','Lucie','Sophie']),location:z.enum(['cabinet','domicile']),starts:z.string().datetime(),firstName:z.string().trim().min(1).max(100),lastName:z.string().trim().min(1).max(100),birthDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),phone:z.string().min(5).max(50),email:z.string().email(),address:z.string().max(400),sector:z.string().max(80)}).parse(d)).handler(async({data,context})=>{
+ const {data:team,error:teamError}=await context.supabase.rpc('is_team_member',{_user_id:context.userId});if(teamError||!team)throw new Error('Accès équipe refusé.');
+ const {data:member,error:memberError}=await context.supabase.from('team_members').select('display_name').eq('user_id',context.userId).eq('active',true).single();if(memberError||!member)throw new Error('Compte équipe introuvable.');
+ const {data:admin,error:roleError}=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});if(roleError)throw new Error('Accès non vérifiable.');
+ if(!admin&&member.display_name!==data.practitioner)throw new Error('Vous pouvez gérer uniquement vos rendez-vous.');
+ const old=data.bookingId?await context.supabase.from('bookings').select('id,calendar_event_id,practitioner,status,operation_id,starts_at,ends_at').eq('id',data.bookingId).single():null;
+ if(old&&(old.error||!old.data))throw new Error('Rendez-vous inaccessible.');
+ if(data.bookingId){const allowed=await context.supabase.rpc('can_access_booking',{_booking_id:data.bookingId});if(allowed.error||!allowed.data)throw new Error('Modification refusée.');}
+ if(old?.data&&(old.data.practitioner!==data.practitioner||old.data.status!=='confirmed'||old.data.operation_id))throw new Error('La praticienne ne peut pas être changée ici, ou une opération est en cours.');
+ const start=Date.parse(data.starts);const end=start+(data.location==='cabinet'?45:60)*60000;
+ const key=data.practitioner.toLowerCase();
+ if(key==='sophie'&&data.action==='save')throw new Error('Le sous-agenda Google de Sophie doit être renseigné avant de créer ou déplacer ses rendez-vous.');
+ const {freeSlots}=await import('./booking-availability.server');
+ const {insertEvent,patchEvent}=await import('./google-calendar.server');
+ if(data.action==='save'){
+  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Brussels'}).format(new Date(start));
+  const available=await freeSlots(day,key==='lucie'?'lucie':key==='peggy'?'peggy':'sophie',data.location==='cabinet'?45:60,data.location,{...(old?.data?{bookingId:old.data.id,eventId:old.data.calendar_event_id}:{}),...(data.sector?{sector:data.sector}:{})});
+  if(!available.includes(start))throw new Error('Créneau indisponible : vérifiez les horaires, jours off, domicile et fauteuil unique.');
+ }
+ // Authenticated RLS and transaction-locked booking triggers are the reservation boundary.
+ const operation=crypto.randomUUID();
+ const patch={first_name:data.firstName,last_name:data.lastName,birth_date:data.birthDate,phone:data.phone,email:data.email,address:data.address,location:data.location,starts_at:data.starts,ends_at:new Date(end).toISOString(),sector:data.location==='domicile'?data.sector||null:null};
+ const reserved=old?.data?await context.supabase.from('bookings').update({...(data.action==='save'?patch:{}),status:'changing',operation_id:operation}).eq('id',old.data.id).eq('status','confirmed').is('operation_id',null).select('id').single():await context.supabase.from('bookings').insert({...patch,practitioner:data.practitioner,care:'Soin de pédicure médicale',referral:'Équipe',status:'changing',operation_id:operation}).select('id').single();
+ if(reserved.error||!reserved.data)throw new Error('Réservation refusée : ce créneau est occupé ou vos horaires ne le permettent pas.');
+ const id=reserved.data.id;
+ try{
+  const body=data.action==='cancel'?{transparency:'transparent',colorId:'8'}:{summary:`${data.lastName.slice(0,1)}.${data.firstName.slice(0,1)}. — ${data.location==='cabinet'?'Cabinet':'Domicile'}`,start:{dateTime:data.starts,timeZone:'Europe/Brussels'},end:{dateTime:new Date(end).toISOString(),timeZone:'Europe/Brussels'}};
+  let eventId=old?.data?.calendar_event_id;
+  if(eventId)await patchEvent(key,eventId,body);else if(data.action==='save'){const event=await insertEvent(key,{...body,id:id.replaceAll('-','')});eventId=event.id;}
+  const final=await context.supabase.from('bookings').update({status:data.action==='cancel'?'cancelled':'confirmed',operation_id:null,calendar_event_id:eventId??null,...(data.action==='cancel'?{cancelled_at:new Date().toISOString()}:{})}).eq('id',id).eq('operation_id',operation);
+  if(final.error)throw new Error();
+  return {ok:true};
+ }catch{throw new Error('La mise à jour Google est à vérifier. Le créneau reste réservé pour éviter un doublon ; ne recommencez pas.');}
+});

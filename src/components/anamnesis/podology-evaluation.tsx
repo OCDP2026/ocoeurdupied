@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { ChevronDown, Info, Footprints } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -42,8 +41,7 @@ function SingleChoice({ label, value, options, onChange, definitions = false }: 
   return <div className="space-y-1.5"><Field label={label}><select className="input" value={value} onChange={(e) => onChange(e.target.value)}><option value="">Non renseigné</option>{options.map((x) => <option key={x}>{x}</option>)}</select></Field>{definitions && value && <Definition term={value} region="plante" />}</div>;
 }
 
-export function PodologyEvaluation({ v, onChange }: { v: Visit; onChange: (pieds: Visit["pieds"]) => void }) {
-  const [side, setSide] = useState<"droit" | "gauche">("droit");
+function FootColumn({ v, onChange, side }: { v: Visit; onChange: (pieds: Visit["pieds"]) => void; side: "droit" | "gauche" }) {
   const foot = v.pieds[side];
   const update = (changes: Partial<FootEvaluation>) => onChange({ ...v.pieds, [side]: { ...foot, ...changes } });
   const setFinding = (id: string, finding: Finding) => update({ constats: { ...foot.constats, [id]: finding } });
@@ -57,7 +55,7 @@ export function PodologyEvaluation({ v, onChange }: { v: Visit; onChange: (pieds
     </div>;
   };
   return <>
-    <div role="tablist" aria-label="Pied évalué" className="grid grid-cols-2 gap-2">{(["droit", "gauche"] as const).map((s) => <Button key={s} role="tab" aria-selected={s === side} variant={s === side ? "default" : "outline"} className="h-12" onClick={() => setSide(s)}><Footprints />Pied {s}</Button>)}</div>
+    <h3 className="flex items-center gap-2 font-semibold"><Footprints />Pied {side==='gauche'?'Gauche':'Droit'}</h3>
     <div role="tabpanel" aria-label={`Pied ${side}`} className="space-y-4">
       <Card title={`Dermatologie — Pied ${side}`}>
         <h4 className="text-sm font-semibold text-primary">Peau & ongles</h4>
@@ -79,6 +77,10 @@ export function PodologyEvaluation({ v, onChange }: { v: Visit; onChange: (pieds
     </div>
     {(v.typePied || v.pointsAppui || Object.keys(v.bilan).length > 0) && <details className="rounded-lg border p-4"><summary className="cursor-pointer font-semibold">Ancien bilan — côté non précisé</summary><div className="mt-3 space-y-2 text-sm"><p>{v.typePied} {v.pointsAppui}</p>{Object.entries(v.bilan).map(([id, z]) => <p key={id}>{[z.items.join(", "), z.details].filter(Boolean).join(" — ")}</p>)}</div></details>}
   </>;
+}
+
+export function PodologyEvaluation(props: { v: Visit; onChange: (pieds: Visit["pieds"]) => void }) {
+  return <div className="grid grid-cols-2 gap-3">{(['gauche','droit'] as const).map(side=><div key={side} className="min-w-0"><FootColumn {...props} side={side} /></div>)}</div>;
 }
 
 export function PodologyPrint({ v }: { v: Visit }) {

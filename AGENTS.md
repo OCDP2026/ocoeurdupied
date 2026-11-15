@@ -38,3 +38,5 @@
 - Share the private workspace between admin and tools; practitioner selection filters data without impersonating accounts or bypassing clinical permissions.
 - Delegate session persistence and token refresh to the generated auth client; do not add application age timers or MFA gates, while server-side validated identity, active membership and clinical consent checks preserve individual authorization.
 - Export private activity from authenticated period queries and enforce a single cabinet chair in both slot calculations and transaction-locked booking guards.
+- Create anamnesis records with a booking trigger and retain them after cancellation; financial PDFs use immutable numbered snapshots, authenticated account permissions and private storage, so archived documents remain reproducible.
+- WhatsApp document sharing uses a downloaded PDF and the phone app for manual attachment; email sends a temporary download link because managed emails do not support attachments.

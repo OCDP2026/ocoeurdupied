@@ -91,6 +91,8 @@ export type Database = {
           booking_id: string
           charge_mode: string
           commission_percent: number
+          parking_cents: number
+          payment_method: string | null
           performed: boolean
           rent_cents: number
           updated_at: string
@@ -101,6 +103,8 @@ export type Database = {
           booking_id: string
           charge_mode?: string
           commission_percent?: number
+          parking_cents?: number
+          payment_method?: string | null
           performed?: boolean
           rent_cents?: number
           updated_at?: string
@@ -111,6 +115,8 @@ export type Database = {
           booking_id?: string
           charge_mode?: string
           commission_percent?: number
+          parking_cents?: number
+          payment_method?: string | null
           performed?: boolean
           rent_cents?: number
           updated_at?: string
@@ -464,6 +470,47 @@ export type Database = {
         }
         Relationships: []
       }
+      patient_documents: {
+        Row: {
+          booking_id: string
+          created_at: string
+          created_by: string
+          id: string
+          kind: string
+          number: string
+          snapshot: Json
+          storage_path: string | null
+        }
+        Insert: {
+          booking_id: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          kind: string
+          number: string
+          snapshot: Json
+          storage_path?: string | null
+        }
+        Update: {
+          booking_id?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          kind?: string
+          number?: string
+          snapshot?: Json
+          storage_path?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "patient_documents_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       patient_identities: {
         Row: {
           created_at: string
@@ -591,7 +638,22 @@ export type Database = {
         }
         Returns: boolean
       }
+      initial_booking_dossier: {
+        Args: { b: Database["public"]["Tables"]["bookings"]["Row"] }
+        Returns: Json
+      }
       is_team_member: { Args: { _user_id: string }; Returns: boolean }
+      prepare_patient_document: {
+        Args: {
+          _amount: number
+          _booking_id: string
+          _issuer: Json
+          _kind: string
+          _method: string
+          _parking: number
+        }
+        Returns: Json
+      }
       read_clinical_dossier: { Args: { _booking_id: string }; Returns: Json }
       set_cabinet_capacity: { Args: { _capacity: number }; Returns: undefined }
       signed_clinical_photo: { Args: { _path: string }; Returns: boolean }

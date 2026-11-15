@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -139,14 +140,16 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const path = useRouterState({ select: s => s.location.pathname });
+  const privateWorkspace = path === '/admin' || path === '/outils' || path.startsWith('/anamnese/');
 
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <SiteHeader />
+      {!privateWorkspace && <SiteHeader />}
       <Outlet />
-      <SiteFooter />
-      <ChatButton />
+      {!privateWorkspace && <SiteFooter />}
+      {!privateWorkspace && <ChatButton />}
     </QueryClientProvider>
   );
 }

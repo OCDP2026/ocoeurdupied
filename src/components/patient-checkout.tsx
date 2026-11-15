@@ -1,0 +1,33 @@
+import { useEffect,useState } from 'react';
+import { useServerFn } from '@tanstack/react-start';
+import { Button } from './ui/button';
+import { Field } from './anamnesis/form';
+import { defaultAccount } from '@/lib/accounting';
+import { issuerDefaults,type PatientDocument } from '@/lib/patient-document';
+import { createPatientDocument,getPatientDocuments,sendPatientDocumentEmail } from '@/lib/patient-documents.functions';
+import { supabase } from '@/integrations/supabase/client';
+import { downloadTeamBlob } from '@/lib/team-exports';
+export function PatientCheckout({bookingId,location,practitioner}:{bookingId:string;location:string;practitioner:string}){
+ const create=useServerFn(createPatientDocument),load=useServerFn(getPatientDocuments),mail=useServerFn(sendPatientDocumentEmail);
+ const [amount,setAmount]=useState(defaultAccount(location).amount_cents/100),[parking,setParking]=useState(0),[method,setMethod]=useState<'cash'|'payconiq'|'transfer'>('cash'),[kind,setKind]=useState<'none'|'invoice'|'receipt'>('none');
+ const [issuer,setIssuer]=useState(issuerDefaults[practitioner]??{name:practitioner,address:'',bce:'',iban:'',tax:''});
+ const [docs,setDocs]=useState<PatientDocument[]>([]),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
+ const refresh=()=>load({data:{bookingId}}).then(setDocs);
+ useEffect(()=>{void refresh().catch(()=>setMessage('Documents inaccessibles.'));void supabase.from('booking_accounts').select('amount_cents,parking_cents,payment_method').eq('booking_id',bookingId).maybeSingle().then(({data})=>{if(data){setAmount(data.amount_cents/100);setParking(data.parking_cents/100);if(data.payment_method==='cash'||data.payment_method==='payconiq'||data.payment_method==='transfer')setMethod(data.payment_method);}});},[bookingId,load]);
+ async function download(d:PatientDocument){if(!d.storage_path)throw new Error('Archivage non terminé.');const {data,error}=await supabase.storage.from('patient-documents').download(d.storage_path);if(error||!data)throw new Error('Téléchargement refusé.');downloadTeamBlob(data,`${d.number}.pdf`);}
+ async function action(fn:()=>Promise<void>){setBusy(true);setMessage('');try{await fn();}catch(e){setMessage(e instanceof Error?e.message:'Action interrompue.');}finally{setBusy(false);}}
+ function whatsapp(d:PatientDocument){
+  const number=d.snapshot.recipient.tel.replace(/[^\d+]/g,'').replace(/^00/,'+').replace(/^0/,'+32').replace(/^\+/,'');
+  if(!/^\d{8,15}$/.test(number)){setMessage('Numéro WhatsApp non valide.');return;}
+  const popup=window.open('about:blank','_blank');if(popup)popup.opener=null;
+  void action(async()=>{try{await download(d);if(popup)popup.location.href=`https://wa.me/${number}`;else window.location.href=`https://wa.me/${number}`;setMessage('Joignez le PDF téléchargé dans WhatsApp, puis confirmez l’envoi.');}catch(e){popup?.close();throw e;}});
+ }
+ return <section className="grid gap-4 border-t border-border py-5"><h3 className="text-xl font-semibold">Encaissement & documents</h3><div className="grid gap-3 sm:grid-cols-2"><Field label="Montant de la prestation (€)"><input className="input" type="number" min="0" step="0.01" value={amount} onChange={e=>setAmount(Number(e.target.value))}/></Field><Field label="Frais de stationnement (€)"><input className="input" type="number" min="0" step="0.01" value={parking} onChange={e=>setParking(Number(e.target.value))}/></Field><Field label="Moyen de paiement"><select className="input" value={method} onChange={e=>{const v=e.target.value;if(v==='cash'||v==='payconiq'||v==='transfer')setMethod(v);}}><option value="cash">Espèces / Cash</option><option value="payconiq">Payconiq</option><option value="transfer">Virement</option></select></Field><Field label="Document"><select className="input" value={kind} onChange={e=>{const v=e.target.value;if(v==='none'||v==='invoice'||v==='receipt')setKind(v);}}><option value="none">Aucun</option><option value="invoice">Facture</option><option value="receipt">Reçu</option></select></Field></div><p>Total : {(amount+parking).toFixed(2).replace('.',',')} €</p>
+ {kind!=='none'&&<details open={kind==='invoice'}><summary className="font-semibold">Coordonnées de l’émettrice indépendante</summary><div className="grid gap-3 py-3">{([['name','Nom complet'],['address','Adresse professionnelle'],['bce','Numéro BCE'],['iban','Compte bancaire'],['tax','Régime TVA / mention légale confirmée']] as const).map(([key,label])=><Field label={label} key={key}><input className="input" value={issuer[key]} onChange={e=>setIssuer({...issuer,[key]:e.target.value})}/></Field>)}</div></details>}
+ <Button variant="medical" disabled={busy} onClick={()=>void action(async()=>{
+  if(!Number.isFinite(amount)||!Number.isFinite(parking)||amount<0||parking<0)throw new Error('Renseignez des montants positifs.');
+  if(kind==='none'){const current=await supabase.from('booking_accounts').select('charge_mode,commission_percent,rent_cents').eq('booking_id',bookingId).maybeSingle();if(current.error)throw new Error('Encaissement non enregistré.');const saved=await supabase.from('booking_accounts').upsert({booking_id:bookingId,...defaultAccount(location),...current.data,amount_cents:Math.round(amount*100),parking_cents:Math.round(parking*100),payment_method:method,performed:true});if(saved.error)throw new Error('Encaissement refusé.');setMessage('Encaissement enregistré, sans document.');}
+  else{const d=await create({data:{bookingId,kind,amount:Math.round(amount*100),parking:Math.round(parking*100),method,issuer}});await refresh();await download(d);setMessage('PDF numéroté archivé dans le dossier privé.');}
+ })}>{busy?'Veuillez patienter…':'Valider l’encaissement'}</Button>
+ <ul className="grid gap-3">{docs.map(d=><li key={d.id} className="border-b border-border pb-3"><p className="font-semibold">{d.kind==='invoice'?'Facture':'Reçu'} · {d.number}</p><p className="text-sm">Destinataire : {d.snapshot.recipient.nom} {d.snapshot.recipient.prenom}</p><div className="flex flex-wrap gap-2"><Button variant="medicalOutline" disabled={busy} onClick={()=>void action(()=>download(d))}>Télécharger PDF</Button><Button variant="medicalOutline" disabled={busy||!d.snapshot.recipient.email} onClick={()=>void action(async()=>{await mail({data:{id:d.id,requestId:crypto.randomUUID()}});setMessage('E-mail envoyé avec un lien privé valable 24 heures.');})}>Envoyer par E-mail</Button><Button variant="medicalOutline" disabled={busy||!d.snapshot.recipient.tel} onClick={()=>whatsapp(d)}>Envoyer par WhatsApp</Button></div></li>)}</ul>{message&&<p role="status">{message}</p>}</section>;
+}

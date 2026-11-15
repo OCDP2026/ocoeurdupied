@@ -1,0 +1,5 @@
+GRANT SELECT(birth_date,calendar_event_id,operation_id) ON public.bookings TO authenticated;
+GRANT INSERT(id,practitioner,location,care,starts_at,ends_at,first_name,last_name,birth_date,address,phone,email,referral,status,operation_id,sector) ON public.bookings TO authenticated;
+GRANT UPDATE(first_name,last_name,birth_date,phone,email,address,location,starts_at,ends_at,sector,status,operation_id,calendar_event_id,cancelled_at) ON public.bookings TO authenticated;
+CREATE POLICY "team creates assigned reservations" ON public.bookings FOR INSERT TO authenticated WITH CHECK(public.is_team_member(auth.uid()) AND (public.has_role(auth.uid(),'admin') OR EXISTS(SELECT 1 FROM public.team_members m JOIN public.user_roles r ON r.user_id=m.user_id WHERE m.user_id=auth.uid() AND m.active AND lower(m.display_name)=lower(practitioner) AND r.role::text IN ('praticienne','renfort','responsable'))));
+CREATE POLICY "team updates assigned reservations" ON public.bookings FOR UPDATE TO authenticated USING(public.can_access_booking(id)) WITH CHECK(public.can_access_booking(id));

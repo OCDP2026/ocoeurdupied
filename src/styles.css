@@ -456,3 +456,10 @@
 .team-workspace .planning-person[aria-pressed="true"] { outline:2px solid var(--primary); outline-offset:2px; }
 @media(max-width:1000px) { .team-week { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media(max-width:640px) { .team-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); } .team-week { grid-template-columns:1fr; } }
+
+/* Private mobile workspace and paired clinical assessment. */
+.team-tabs { grid-template-columns:repeat(5,minmax(0,1fr)); }
+.anamnesis-shell { max-width:1200px; }
+.anamnesis-shell [role="tabpanel"] .card-soft { padding:12px 0; }
+.anamnesis-shell [role="tabpanel"] .sm\:grid-cols-2 { grid-template-columns:1fr; }
+@media(max-width:640px) { .team-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); } .team-private .page-intro { padding-block:16px; } .team-private .section-space { padding-block:20px; } .anamnesis-shell .input { padding:8px; } }

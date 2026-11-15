@@ -3,7 +3,8 @@ import { emptyFoot, type FootEvaluation } from "./podology";
 export type Photo = { id: string; data: string; storagePath?: string };
 export type Medication = { name: string; start: string; reason: string };
 export type Chirurgie = { id: string; label: string; annee: string };
-export type Pathologie = { id: string; label: string; periode: "Antérieure" | "Actuelle" };
+export type Pathologie = { id: string; label: string; periode: "Antérieure" | "Actuelle"; date?: string; annee?: string };
+export type ResponsiblePerson = { nom: string; prenom: string; lien: string; tel: string; email: string; destinatairePrincipal: boolean };
 export type BilanZone = { items: string[]; details: string };
 export type Bilan = Record<string, BilanZone>;
 export type Visit = {
@@ -20,6 +21,7 @@ export type Visit = {
   motif: string;
   anamnese: string;
   actes: string[];
+  actesPieds?: { gauche: string[]; droit: string[] };
   acteAutre: string;
   photosAvant: Photo[];
   photosApres: Photo[];
@@ -57,6 +59,7 @@ export type Patient = {
   adresse: string;
   tel: string;
   email: string;
+  responsable?: ResponsiblePerson;
   mutuelle: string;
   medecin: string;
   chirurgie: string;
@@ -91,6 +94,7 @@ export const newVisit = (): Visit => ({
 export const newPatient = (): Patient => ({
   id: uid(), createdAt: new Date().toISOString(), allergie: null, allergieDetail: "", nom: "", prenom: "",
   naissance: "", adresse: "", tel: "", email: "", mutuelle: "", medecin: "", chirurgie: "", pathologies: "",
+  responsable: { nom: "", prenom: "", lien: "", tel: "", email: "", destinatairePrincipal: false },
   chirurgies: [], pathologiesList: [], medications: [], visits: [],
 });
 
@@ -100,7 +104,7 @@ export function migratePatient(p: Patient): Patient {
   const chirurgies = p.chirurgies ?? (p.chirurgie ? [{ id: uid(), label: p.chirurgie, annee: "" }] : []);
   const pathologiesList = p.pathologiesList ?? (p.pathologies ? [{ id: uid(), label: p.pathologies, periode: "Actuelle" as const }] : []);
   const visits = (p.visits ?? []).map((v) => ({ ...v, typePied: v.typePied ?? "", pointsAppui: v.pointsAppui ?? "", bilan: v.bilan ?? {}, pieds: { droit: v.pieds?.droit ?? emptyFoot(), gauche: v.pieds?.gauche ?? emptyFoot() }, praticienne: v.praticienne ?? "" }));
-  return { ...p, chirurgies, pathologiesList, visits, docs: p.docs ?? [], medications: p.medications ?? [] };
+  return { ...p, responsable: p.responsable ?? { nom: "", prenom: "", lien: "", tel: "", email: "", destinatairePrincipal: false }, chirurgies, pathologiesList, visits, docs: p.docs ?? [], medications: p.medications ?? [] };
 }
 
 export function compressImage(file: File, max = 1280): Promise<string> {

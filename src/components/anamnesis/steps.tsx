@@ -1,4 +1,4 @@
-import { AlertTriangle, History, User, Phone, Stethoscope, ClipboardCheck, Plus, Trash2, Check, Bandage } from "lucide-react";
+import { AlertTriangle, History, User, Stethoscope, ClipboardCheck, Plus, Trash2, Check, Bandage } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, Field, Choice, PhotoPicker } from "./form";
 import { ACTES, uid, type Patient, type Visit } from "@/lib/anamnesis/model";
@@ -9,6 +9,20 @@ type SetV = <K extends keyof Visit>(k: K, v: Visit[K]) => void;
 export function IdentityStep({ p, set }: { p: Patient; set: SetP }) {
   return (
     <>
+      <Card title="Identité & coordonnées" icon={<User size={18} />}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Nom"><input className="input" value={p.nom} onChange={(e) => set("nom", e.target.value)} /></Field>
+          <Field label="Prénom"><input className="input" value={p.prenom} onChange={(e) => set("prenom", e.target.value)} /></Field>
+          <Field label="Date de naissance"><input type="date" className="input" value={p.naissance} onChange={(e) => set("naissance", e.target.value)} /></Field>
+          <Field label="Téléphone / GSM"><input type="tel" className="input" value={p.tel} onChange={(e) => set("tel", e.target.value)} /></Field>
+          <Field label="Adresse e-mail"><input type="email" className="input" value={p.email} onChange={(e) => set("email", e.target.value)} /></Field>
+          <Field label="Adresse complète"><input className="input" value={p.adresse} onChange={(e) => set("adresse", e.target.value)} /></Field>
+        </div>
+      </Card>
+      <Card title="Personne responsable / Tiers payant">
+        <div className="grid gap-4 sm:grid-cols-2">{([['nom','Nom'],['prenom','Prénom'],['lien','Lien avec le patient'],['tel','Téléphone / GSM pour WhatsApp'],['email','Adresse e-mail']] as const).map(([key,label])=><Field key={key} label={label}><input className="input" type={key==='email'?'email':key==='tel'?'tel':'text'} value={p.responsable?.[key] ?? ''} onChange={e=>set('responsable',{nom:'',prenom:'',lien:'',tel:'',email:'',destinatairePrincipal:false,...p.responsable,[key]:e.target.value})} /></Field>)}</div>
+        <label className="flex items-center gap-3"><input type="checkbox" checked={p.responsable?.destinatairePrincipal ?? false} onChange={e=>set('responsable',{nom:'',prenom:'',lien:'',tel:'',email:'',...p.responsable,destinatairePrincipal:e.target.checked})} />Destinataire principal des documents</label>
+      </Card>
       <Card title="Alerte allergies" icon={<AlertTriangle size={18} />}>
         <div className="flex gap-2">
           <Button variant="medicalOutline" className={p.allergie === false ? "chip chip-on" : "chip"} onClick={() => set("allergie", false)}>Non</Button>
@@ -21,21 +35,7 @@ export function IdentityStep({ p, set }: { p: Patient; set: SetP }) {
           </Field>
         )}
       </Card>
-      <Card title="Identité & coordonnées" icon={<User size={18} />}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Nom"><input className="input" value={p.nom} onChange={(e) => set("nom", e.target.value)} /></Field>
-          <Field label="Prénom"><input className="input" value={p.prenom} onChange={(e) => set("prenom", e.target.value)} /></Field>
-          <Field label="Date de naissance"><input type="date" className="input" value={p.naissance} onChange={(e) => set("naissance", e.target.value)} /></Field>
-          <Field label="Téléphone">
-            <div className="flex gap-2">
-              <input type="tel" inputMode="tel" className="input" value={p.tel} onChange={(e) => set("tel", e.target.value)} />
-              {p.tel && <a href={`tel:${p.tel.replace(/\s/g, "")}`} className="btn-primary px-3" aria-label="Appeler"><Phone size={18} /></a>}
-            </div>
-          </Field>
-          <Field label="Email"><input type="email" className="input" value={p.email} onChange={(e) => set("email", e.target.value)} /></Field>
-          <Field label="Mutuelle"><input className="input" value={p.mutuelle} onChange={(e) => set("mutuelle", e.target.value)} /></Field>
-        </div>
-        <Field label="Adresse"><input className="input" value={p.adresse} onChange={(e) => set("adresse", e.target.value)} /></Field>
+      <Card title="Informations complémentaires" icon={<User size={18} />}>
         <Field label="Médecin référant"><input className="input" value={p.medecin} onChange={(e) => set("medecin", e.target.value)} /></Field>
       </Card>
 
@@ -73,6 +73,7 @@ export function HistoryStep({ p, set }: { p: Patient; set: SetP }) {
                   <Button variant="medicalOutline" key={per} className={pa.periode === per ? "chip chip-on" : "chip"} onClick={() => up("periode", per)}>{per}</Button>
                 ))}
               </div>
+              <div className="grid grid-cols-2 gap-2"><Field label="Date"><input type="date" className="input" value={pa.date ?? ''} onChange={e=>up('date',e.target.value)} /></Field><Field label="Année (si date inconnue)"><input className="input" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} value={pa.annee ?? ''} onChange={e=>up('annee',e.target.value)} /></Field></div>
             </div>
           );
         })}
@@ -114,6 +115,7 @@ export function ActsStep({ v, setV }: { v: Visit; setV: SetV }) {
   return (
     <>
       <Card title="Actes techniques pratiqués" icon={<ClipboardCheck size={18} />}>
+        <div className="grid grid-cols-2 gap-3">{(['gauche','droit'] as const).map(side=><div key={side} className="min-w-0 space-y-2"><h4 className="font-semibold">Pied {side==='gauche'?'Gauche':'Droit'}</h4>{ACTES.map(a=><label key={a} className="flex items-start gap-2 text-sm"><input type="checkbox" checked={v.actesPieds?.[side]?.includes(a) ?? false} onChange={e=>{const current=v.actesPieds ?? {gauche:[],droit:[]};setV('actesPieds',{...current,[side]:e.target.checked?[...current[side],a]:current[side].filter(x=>x!==a)});}} />{a}</label>)}</div>)}</div>
         <div className="grid grid-cols-2 gap-2">
           {ACTES.map((a) => (
             <Button variant="medicalOutline" key={a} onClick={() => toggle(a)} className={v.actes.includes(a) ? "check check-on" : "check"}>
