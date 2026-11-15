@@ -56,6 +56,10 @@
 - [ ] Arrêt des lectures externes : confirmer le traitement des rendez-vous TimeTree/Doctoranytime déjà existants avant de retirer leur protection contre les doubles réservations.
 
 # Correctifs post-tests du 15 novembre 2026
+- [x] Historique des rendez-vous ajouté et vérifié connecté dans les vues admin et praticienne, avec date, praticienne, statut et anamnèse ; ordinateur et téléphone, 19 tests ciblés réussis.
+- [ ] Publication demandée pour ocoeurdupied.be après contrôles ; mise en ligne à confirmer.
+- [x] Facture existante du dossier LACORRECTION actualisée avec logo sans changer le numéro, l’identité ni les montants ; ancien PDF conservé et envoi accepté à l’adresse privée enregistrée.
+- [ ] Réception de la facture dans la boîte privée à confirmer par la cliente : aucun accès à sa messagerie, le service confirme seulement l’envoi.
 - [x] Facturation adaptée ordinateur/téléphone sans retirer les champs, exports, import et documents ; affichage connecté sans débordement vérifié.
 - [x] Nouveaux liens privés de rendez-vous vers le domaine officiel ; page publique accessible. Les anciens e-mails ne peuvent être réécrits.
 - [x] Factures avec logo, remerciement, coordonnées, paiement à réception et règles belges au verso ; nouveaux liens e-mail sans expiration automatique.

@@ -24,6 +24,22 @@ export const getPatientDocuments=createServerFn({method:'POST'}).middleware([req
   const {data:allowed,error:access}=await context.supabase.rpc('can_access_booking',{_booking_id:data.bookingId});if(access||!allowed)throw new Error('Accès aux documents refusé.');
   const {data:docs,error}=await context.supabase.from('patient_documents').select('*').eq('booking_id',data.bookingId).order('created_at');if(error)throw new Error('Documents indisponibles.');return docs as unknown as PatientDocument[];
 });
+export const refreshPatientDocumentPdf=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({id:z.string().uuid()}).parse(d)).handler(async({data,context})=>{
+  const {data:row,error}=await context.supabase.from('patient_documents').select('*').eq('id',data.id).single();
+  if(error||!row)throw new Error('Document inaccessible.');
+  const {data:allowed,error:access}=await context.supabase.rpc('can_access_booking',{_booking_id:row.booking_id});
+  if(access||!allowed)throw new Error('Accès refusé.');
+  const doc=row as unknown as PatientDocument;
+  const {renderPatientDocument,documentLogo}=await import('./patient-document.server');
+  const bytes=renderPatientDocument(doc,await documentLogo());
+  const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
+  const path=`${doc.booking_id}/${doc.id}-presentation-${crypto.randomUUID()}.pdf`;
+  const upload=await supabaseAdmin.storage.from('patient-documents').upload(path,bytes,{contentType:'application/pdf',upsert:false});
+  if(upload.error)throw new Error('Le nouveau PDF ne peut pas être archivé.');
+  const saved=await supabaseAdmin.from('patient_documents').update({storage_path:path}).eq('id',doc.id).eq('storage_path',row.storage_path??'');
+  if(saved.error)throw new Error('Présentation non enregistrée.');
+  return {...doc,storage_path:path};
+});
 export const sendPatientDocumentEmail=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({id:z.string().uuid(),requestId:z.string().uuid()}).parse(d)).handler(async({data,context})=>{
   const {data:row,error}=await context.supabase.from('patient_documents').select('*').eq('id',data.id).single();if(error||!row?.storage_path)throw new Error('Document inaccessible ou non archivé.');
   const doc=row as unknown as PatientDocument;const email=z.string().email().safeParse(doc.snapshot.recipient.email);if(!email.success)throw new Error('Adresse e-mail du destinataire manquante.');
