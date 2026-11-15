@@ -85,3 +85,12 @@
 - [x] 54 tests ciblés réussis ; Sophie connectée, QR, sélection Facture et secteur automatique vérifiés sur téléphone sans débordement.
 - [x] Comptes Peggy/Lucie associés et rôles praticiennes attribués ; elles doivent choisir leur mot de passe personnel avant d’accéder aux dossiers.
 - [ ] Validation réelle nouvelle réservation jusqu’à Google/Drive et nouvelle facture : attendre un rendez-vous/soin réel autorisé, sans créer de faux rendez-vous ni de document comptable pour tester.
+
+# Finalisation équipe (15/11)
+- [x] Agendas Google de Peggy et Lucie affichés dans l’agenda de l’application (lecture seule)
+- [ ] TimeTree 2026 : aucun accès automatique possible ; nécessite un export fourni par la cliente
+- [x] Factures et reçus copiés dans le dossier Drive du patient
+- [x] Ajout d’un rendez-vous en touchant une heure du calendrier (PC et téléphone)
+- [x] Logo net sur factures et reçus
+- [x] Facturation : liste de tous les documents avec loupe (nom de famille / date de naissance)
+- [x] Facture fictive envoyée à l’adresse privée (réception à confirmer)

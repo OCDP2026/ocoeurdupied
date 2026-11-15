@@ -44,3 +44,6 @@
 - Archive daily clinical PDFs in limited-access Drive folders after audited authorization; immutable database revisions retain edits, caller permissions protect photos, initial copies use submitted identity only, and failed copies retry on reads/saves.
 - Share address-first validation, next-slot selection and calendar contacts; copy moved events with notes/attachments and retain transparent originals.
 - Preserve and rotate all eligible practitioner slots to avoid array-order bias; never advertise slots without a writable calendar.
+- Invoice/receipt PDFs are copied into the same private patient Drive folder as the anamnesis (one file per document, replaced on re-render), so Drive mirrors archived financial documents without new permissions.
+- The team agenda shows Google/iCal events read-only (practitioners see only their own), excluding app bookings by event id, so field-typed appointments are visible without being imported or rewritten.
+- PDF documents embed the smoothed high-resolution logo from document-logo.server with its aspect ratio, never a remote fetch.

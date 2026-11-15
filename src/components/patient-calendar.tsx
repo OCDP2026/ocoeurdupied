@@ -8,14 +8,17 @@ import frLocale from '@fullcalendar/core/locales/fr';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
 import { TeamAppointmentEditor } from './team-appointment-editor';
-import { patientCalendarEvents, type CalendarBooking, type CalendarHistory } from '@/lib/patient-calendar';
+import { patientCalendarEvents, externalCalendarEvents, type CalendarBooking, type CalendarHistory, type ExternalCalendarEvent } from '@/lib/patient-calendar';
 import type { CalendarView } from '@/lib/booking-flow';
 
 const views = { jour: 'timeGridDay', semaine: 'timeGridWeek', mois: 'dayGridMonth' };
-export default function PatientCalendar({ date, view, bookings, history, onSaved, focusId }: {
+export default function PatientCalendar({ date, view, bookings, history, onSaved, focusId, external = [], defaultPractitioner }: {
   date: string; view: CalendarView; bookings: CalendarBooking[]; history: CalendarHistory[]; onSaved: () => void; focusId?: string;
+  external?: ExternalCalendarEvent[]; defaultPractitioner?: 'Peggy' | 'Lucie' | 'Sophie' | undefined;
 }) {
   const calendar = useRef<FullCalendar>(null);
+  const [creating, setCreating] = useState<string | null>(null);
+  const [external_, setExternal] = useState<ExternalCalendarEvent | null>(null);
   const [selected, setSelected] = useState<{ id: string; title: string; practitioner: string; archived: boolean; statusLabel: string } | null>(null);
   useEffect(() => {
     const api = calendar.current?.getApi();
@@ -37,10 +40,12 @@ export default function PatientCalendar({ date, view, bookings, history, onSaved
       slotDuration="00:30:00" slotLabelInterval="01:00:00" expandRows showNonCurrentDates={false}
       eventTimeFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }} displayEventEnd
       dayHeaderFormat={view === 'jour' ? { weekday: 'long', day: 'numeric', month: 'long' } : view === 'mois' ? { weekday: 'short' } : { weekday: 'short', day: 'numeric' }}
-      events={patientCalendarEvents(bookings, history)} eventDisplay="block" editable={false} slotEventOverlap={false}
+      events={[...patientCalendarEvents(bookings, history), ...externalCalendarEvents(external)]}
+      dateClick={info => { const local = info.dateStr.slice(0, 16); setCreating(info.allDay || local.length < 16 ? `${info.dateStr.slice(0, 10)}T09:00` : local); }}
+      longPressDelay={300} eventDisplay="block" editable={false} slotEventOverlap={false}
       eventContent={info => <div className="patient-event-content"><span className="patient-event-time">{info.timeText}</span><strong>{info.event.title}</strong><span>{info.event.extendedProps['practitioner']}{info.event.extendedProps['statusLabel'] ? ` · ${info.event.extendedProps['statusLabel']}` : ''}</span></div>}
       eventDidMount={info => { info.el.setAttribute('title', `${info.timeText} · ${info.event.title} · ${info.event.extendedProps['practitioner']}`); info.el.setAttribute('tabindex', '0'); info.el.setAttribute('role', 'button'); info.el.onkeydown = e => { if(e.key === 'Enter' || e.key === ' ') { e.preventDefault(); info.el.click(); } }; info.el.setAttribute('aria-label', `${info.timeText} · ${info.event.title} · ${info.event.extendedProps['practitioner']}`); }}
-      eventClick={info => setSelected({ id: String(info.event.extendedProps['bookingId']), title: info.event.title, practitioner: String(info.event.extendedProps['practitioner']), archived: Boolean(info.event.extendedProps['archived']), statusLabel: String(info.event.extendedProps['statusLabel']) })}
+      eventClick={info => { if (info.event.extendedProps['external']) { setExternal(external.find(e => e.id === info.event.id) ?? null); return; } setSelected({ id: String(info.event.extendedProps['bookingId']), title: info.event.title, practitioner: String(info.event.extendedProps['practitioner']), archived: Boolean(info.event.extendedProps['archived']), statusLabel: String(info.event.extendedProps['statusLabel']) }); }}
     />
     <Dialog open={selected !== null} onOpenChange={open => { if (!open) setSelected(null); }}>
       <DialogContent className="patient-calendar-dialog">
@@ -48,6 +53,23 @@ export default function PatientCalendar({ date, view, bookings, history, onSaved
         <DialogDescription>{selected?.practitioner}{selected?.archived ? ` · ${selected.statusLabel} · créneau libéré` : ''}</DialogDescription>
         {selected && <TeamAppointmentEditor key={selected.id} bookingId={selected.id} readOnly={selected.archived} onSaved={onSaved} />}
         <Button variant="medicalOutline" onClick={() => setSelected(null)}>Fermer</Button>
+      </DialogContent>
+    </Dialog>
+    <Dialog open={creating !== null} onOpenChange={open => { if (!open) setCreating(null); }}>
+      <DialogContent className="patient-calendar-dialog">
+        <DialogTitle>Ajouter un rendez-vous</DialogTitle>
+        <DialogDescription>Encodez l’adresse du patient, puis continuez à l’heure choisie ou voyez les disponibilités.</DialogDescription>
+        {creating && <TeamAppointmentEditor key={creating} initialStart={creating} initialPractitioner={defaultPractitioner} onSaved={onSaved} />}
+        <Button variant="medicalOutline" onClick={() => setCreating(null)}>Fermer</Button>
+      </DialogContent>
+    </Dialog>
+    <Dialog open={external_ !== null} onOpenChange={open => { if (!open) setExternal(null); }}>
+      <DialogContent className="patient-calendar-dialog">
+        <DialogTitle>{external_?.title || 'Rendez-vous de l’agenda'}</DialogTitle>
+        <DialogDescription>{external_?.practitioner ?? 'Agenda du cabinet'} · repris de l’agenda Google (lecture seule)</DialogDescription>
+        {external_?.description && <p className="whitespace-pre-line text-sm">{external_.description}</p>}
+        {external_?.location && <p className="text-sm">{external_.location}</p>}
+        <Button variant="medicalOutline" onClick={() => setExternal(null)}>Fermer</Button>
       </DialogContent>
     </Dialog>
   </div>;

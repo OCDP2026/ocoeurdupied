@@ -28,6 +28,8 @@ export function parseIcalEvents(text: string, timeMin: string, timeMax: string):
         start: start.isDate ? { date: start.toString() } : { dateTime: new Date(startMs).toISOString() },
         end: end.isDate ? { date: end.toString() } : { dateTime: new Date(endMs).toISOString() },
         description: source.description,
+        summary: source.summary,
+        location: source.location,
       });
     };
     if (!event.isRecurring()) { append(event, event.startDate, event.endDate); continue; }

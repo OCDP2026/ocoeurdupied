@@ -22,3 +22,15 @@ export function patientCalendarEvents(bookings: CalendarBooking[], history: Cale
     })),
   ];
 }
+/** Read-only events copied from the Google/iCal agendas (not created through the app). */
+export type ExternalCalendarEvent = {
+  id: string; title: string; start: string; end: string; allDay: boolean;
+  practitioner: string | null; description: string; location: string;
+};
+export function externalCalendarEvents(events: ExternalCalendarEvent[]) {
+  return events.map(e => ({
+    id: e.id, title: e.title || 'Occupé', start: e.start, end: e.end, allDay: e.allDay,
+    classNames: ['patient-event', 'patient-external', e.practitioner ? `patient-${e.practitioner.toLowerCase()}` : 'patient-central'],
+    extendedProps: { external: true, practitioner: e.practitioner ?? 'Cabinet', statusLabel: 'Agenda Google', archived: false },
+  }));
+}

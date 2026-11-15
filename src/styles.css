@@ -524,3 +524,23 @@
  .billing-list td[colspan] {display:block;width:100%;}
 }
 @media(max-width:640px){.billing-filters>div,.billing-filters>label {width:100%;}.billing-list tr.planning-account {gap:16px;}.billing-list .planning-account td:nth-child(5){grid-column:1/-1;}.billing-workspace {font-size:15px;}}
+
+/* Facturation : liste des factures et reçus, lisible sur téléphone et ordinateur */
+.billing-search { position: relative; max-width: 36rem; }
+.billing-search input { padding-left: 2.5rem; height: 3rem; font-size: 1rem; }
+.billing-search-icon { position: absolute; left: 0.85rem; top: 50%; transform: translateY(-50%); width: 1.1rem; height: 1.1rem; color: var(--muted-foreground); pointer-events: none; }
+.billing-message { border-radius: var(--radius); background: var(--muted); padding: 0.75rem 1rem; }
+.billing-documents { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); }
+.billing-document { display: grid; gap: 0.6rem; border: 1px solid var(--border); border-radius: calc(var(--radius) + 4px); background: var(--card); padding: 1rem; }
+.billing-document-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.billing-kind { display: inline-flex; align-items: center; gap: 0.35rem; border-radius: 999px; padding: 0.15rem 0.65rem; font-size: 0.8rem; font-weight: 600; background: var(--secondary); color: var(--secondary-foreground); }
+.billing-kind-invoice { background: var(--primary); color: var(--primary-foreground); }
+.billing-document-name { font-size: 1.05rem; font-weight: 700; }
+.billing-document-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.35rem 1rem; font-size: 0.9rem; }
+.billing-document-facts dt { color: var(--muted-foreground); font-size: 0.75rem; }
+.billing-document-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.billing-subtabs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.patient-calendar .patient-external { border-style:dashed; opacity:.92; }
+.patient-calendar .patient-central { background:var(--muted); color:var(--foreground); }
+.patient-calendar .fc-timegrid-slot-lane, .patient-calendar .fc-daygrid-day { cursor:pointer; }
+.patient-calendar .fc-timegrid-slot-lane:hover { background:var(--accent); }

@@ -35,6 +35,7 @@ export type CalEvent = {
   status?: string;
   transparency?: string;
   practitioner?: "lucie" | "peggy" | "sophie";
+  holiday?: boolean;
   location?: string;
   description?: string;
   summary?: string;
@@ -94,7 +95,7 @@ export async function listEvents(timeMin: string, timeMax: string) {
     ...extra,
     ...holidays.map((h) => {
       const { colorId: _color, ...holiday } = h;
-      return holiday;
+      return { ...holiday, holiday: true };
     }),
   ];
 }
