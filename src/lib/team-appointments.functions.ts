@@ -1,4 +1,5 @@
 import { createServerFn } from '@tanstack/react-start';
+import { appointmentFields, appointmentDraft } from './team-appointment-fields';
 import { calendarPatientFields } from './calendar-patient';
 import { firstAvailable } from './next-availability';
 import { getRequest } from '@tanstack/react-start/server';
@@ -19,7 +20,8 @@ export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([req
  if(data.location==='domicile')data.sector=sectorFromAddress(data.address)?.slug??data.sector;
  const start=Date.parse(data.starts);const end=start+(data.location==='cabinet'?45:60)*60000;
  const key=data.practitioner.toLowerCase();
- if(key==='sophie'&&data.action==='save')throw new Error('Le sous-agenda Google de Sophie doit être renseigné avant de créer ou déplacer ses rendez-vous.');
+ const {hasBookingCalendar}=await import('./google-calendar.server');
+ if(data.action==='save'&&!hasBookingCalendar(key==='lucie'?'lucie':key==='peggy'?'peggy':'sophie'))throw new Error('L’agenda Google de cette praticienne doit être connecté avant de modifier ses rendez-vous.');
  const {freeSlots}=await import('./booking-availability.server');
  const {insertEvent,patchEvent}=await import('./google-calendar.server');
  if(data.action==='save'){
@@ -51,7 +53,26 @@ export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([req
     else { const clinical=await context.supabase.rpc('read_clinical_dossier',{_booking_id:id}); if(!clinical.error&&clinical.data){const record=(clinical.data as unknown as {record?:{version:number;dossier:unknown}}).record;if(record){const {archiveClinicalDossier}=await import('./clinical-drive.server');driveArchived=await archiveClinicalDossier(id,record.version,record.dossier);}} }
   }
   let emailSent=false;
-  if(!old?.data&&data.action==='save'){try{const {sendTemplateEmail}=await import('./email-templates/send-email');const result=await sendTemplateEmail('booking-confirmation',data.email,{templateData:{firstName:data.firstName,summary:`${new Date(data.starts).toLocaleString('fr-BE',{timeZone:'Europe/Brussels'})} avec ${data.practitioner}`,location:data.location==='cabinet'?'Cabinet, Eeuwfeestlaan 6, 1860 Meise':data.address,manageUrl:`${new URL(getRequest().url).origin}/gerer-rendez-vous#cle=${managementToken}`},idempotencyKey:`booking-confirmation-${id}`});emailSent=result.sent;}catch{}}
+  try {
+    const {sendTemplateEmail}=await import('./email-templates/send-email');
+    const summary=`${new Date(data.starts).toLocaleString('fr-BE',{timeZone:'Europe/Brussels'})} avec ${data.practitioner}`;
+    const result=await sendTemplateEmail(!old?.data?'booking-confirmation':'booking-update',data.email,{templateData:{firstName:data.firstName,summary,kind:data.action==='cancel'?'annulation':'modification',location:data.location==='cabinet'?'Cabinet, Eeuwfeestlaan 6, 1860 Meise':data.address,...(!old?.data?{manageUrl:`${new URL(getRequest().url).origin}/gerer-rendez-vous#cle=${managementToken}`}:{})},idempotencyKey:`booking-${data.action}-${id}-${operation}`});
+    emailSent=result.sent;
+  } catch(error) { console.error('Appointment email failed',error instanceof Error?error.name:'Email error'); }
   return {ok:true,driveArchived,emailSent};
  }catch{throw new Error('La mise à jour Google est à vérifier. Le créneau reste réservé pour éviter un doublon ; ne recommencez pas.');}
+});
+// Fixed template and recipient derived from the authorized booking, never supplied by the browser.
+export const resendTeamAppointmentEmail=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({bookingId:z.string().uuid()}).parse(d)).handler(async({data,context})=>{
+ const access=await context.supabase.rpc('can_access_booking',{_booking_id:data.bookingId});
+ if(access.error||!access.data)throw new Error('Accès au rendez-vous refusé.');
+ const row=await context.supabase.from('bookings').select(appointmentFields).eq('id',data.bookingId).single();
+ if(row.error||!row.data)throw new Error('Rendez-vous inaccessible.');
+ const booking=row.data;
+ if(!booking.email)throw new Error('Ajoutez d’abord l’e-mail du patient et enregistrez le rendez-vous.');
+ const draft=appointmentDraft(booking);
+ const {sendTemplateEmail}=await import('./email-templates/send-email');
+ const cancelled=booking.status==='cancelled';
+ // Keep existing management links valid: do not rotate the private token on a resend.
+ try{return await sendTemplateEmail(cancelled?'booking-update':'booking-confirmation',booking.email,{templateData:{firstName:booking.first_name,kind:cancelled?'annulation':undefined,summary:`${new Date(booking.starts_at).toLocaleString('fr-BE',{timeZone:'Europe/Brussels'})} avec ${booking.practitioner}`,location:draft.location==='cabinet'?'Cabinet, Eeuwfeestlaan 6, 1860 Meise':booking.address},idempotencyKey:`booking-resend-${booking.id}-${crypto.randomUUID()}`});}catch(error){console.error('Appointment resend failed',error instanceof Error?error.name:'Email error');throw new Error('L’e-mail n’a pas pu être envoyé. Vérifiez l’adresse puis réessayez plus tard.');}
 });

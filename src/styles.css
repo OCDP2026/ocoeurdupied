@@ -421,8 +421,8 @@
   --planning-lucie: oklch(0.94 0.045 305);
   --planning-sophie: oklch(0.88 0.055 250);
   --planning-ink: oklch(0.28 0.025 245);
-  --planning-history: oklch(0.18 0 0);
-  --planning-history-foreground: oklch(0.99 0 0);
+  --planning-history: oklch(0.97 0 0);
+  --planning-history-foreground: oklch(0.52 0 0);
 }
 .dark {
   --planning-cabinet: oklch(0.33 0.045 155);
@@ -495,4 +495,7 @@
 .patient-calendar-settings { border-top:1px solid var(--border); padding-top:16px; }
 .patient-calendar-settings summary { cursor:pointer; min-height:48px; }
 .patient-calendar-dialog { max-height:85dvh; overflow-y:auto; }
+.team-appointment-editor .input { display:block; width:100%; min-height:48px; padding:10px 12px; border:1px solid var(--input); border-radius:var(--radius); background:var(--background); color:var(--foreground); font-size:16px; }
+.team-appointment-editor { min-width:0; }
+.team-appointment-editor fieldset { display:grid; gap:12px; min-width:0; }
 @media(max-width:640px) { .patient-calendar-toolbar { gap:8px; } .patient-calendar .fc { font-size:11px; } .patient-event-content { font-size:10px; padding:3px; } .patient-event-time { font-size:10px; } .patient-calendar .fc-daygrid-day-number { padding:4px; } .patient-calendar .fc-col-header-cell { padding:8px 0; } }

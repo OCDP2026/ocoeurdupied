@@ -38,7 +38,7 @@ export default function PatientCalendar({ date, view, bookings, history, onSaved
       <DialogContent className="patient-calendar-dialog">
         <DialogTitle>{selected?.title ?? 'Rendez-vous'}</DialogTitle>
         <DialogDescription>{selected?.practitioner}{selected?.archived ? ` · ${selected.statusLabel} · créneau libéré` : ''}</DialogDescription>
-        {selected && !selected.archived && <TeamAppointmentEditor bookingId={selected.id} onSaved={() => { setSelected(null); onSaved(); }} />}
+        {selected && <TeamAppointmentEditor key={selected.id} bookingId={selected.id} readOnly={selected.archived} onSaved={onSaved} />}
         <Button variant="medicalOutline" onClick={() => setSelected(null)}>Fermer</Button>
       </DialogContent>
     </Dialog>

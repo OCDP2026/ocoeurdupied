@@ -56,6 +56,9 @@
 - [ ] Arrêt des lectures externes : confirmer le traitement des rendez-vous TimeTree/Doctoranytime déjà existants avant de retirer leur protection contre les doubles réservations.
 
 # Correctifs post-tests du 15 novembre 2026
+- [x] Fiche rendez-vous corrigée : cinq coordonnées, anamnèse et enregistrement vérifiés connecté ; rendez-vous existant explicitement TEST annulé via l’écran, dossier conservé.
+- [x] Renvoi au patient enregistré et e-mails de modification/annulation ajoutés ; envois de test acceptés, réception en boîte personnelle non vérifiable.
+- [x] QR dirigé vers rédaction d’avis en français (connexion Google requise) ; annulation gris très clair vérifiée à l’écran. 148 tests réussis.
 - [x] Agenda remplacé par une grille patients Jour/Semaine/Mois, couleurs par praticienne, ouverture au jour courant et réglages repliés dessous ; vérifié avec Sophie sur ordinateur et téléphone, ouverture d’un rendez-vous et 146 tests réussis.
 - [x] Créneaux indisponibles : message et recherche automatique d’alternatives datées avec praticienne, dans les réservations publiques et équipe ; 143 tests réussis, choix réel d’une alternative puis coordonnées vérifié sur téléphone sans réserver.
 - [x] Sans préférence : choix distincts et rotation des praticiennes admissibles ; 140 tests réussis et date du 10 décembre vérifiée avec Peggy/Lucie. Sophie incluse dans la recherche mais non proposée tant que son agenda Google manque.
