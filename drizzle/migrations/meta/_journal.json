@@ -134,6 +134,13 @@
       "when": 1794734702943,
       "tag": "0018_authorized_team_calendar_edits",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1794735396533,
+      "tag": "0019_optional_invoice_issuer_details",
+      "breakpoints": true
     }
   ]
 }

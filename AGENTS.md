@@ -40,3 +40,4 @@
 - Export private activity from authenticated period queries and enforce a single cabinet chair in both slot calculations and transaction-locked booking guards.
 - Create anamnesis records with a booking trigger and retain them after cancellation; financial PDFs use immutable numbered snapshots, authenticated account permissions and private storage, so archived documents remain reproducible.
 - WhatsApp document sharing uses a downloaded PDF and the phone app for manual attachment; email sends a temporary download link because managed emails do not support attachments.
+- Financial document generation accepts incomplete optional issuer details without inventing values or claiming verified fiscal compliance; receipt-only disclaimers must never appear on invoices.

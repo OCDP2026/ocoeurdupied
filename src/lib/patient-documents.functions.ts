@@ -5,7 +5,7 @@ import { documentSchema,type PatientDocument } from './patient-document';
 import type { Json } from '@/integrations/supabase/types';
 export const createPatientDocument=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>documentSchema.parse(d)).handler(async({data,context})=>{
   const {data:prepared,error}=await context.supabase.rpc('prepare_patient_document',{_booking_id:data.bookingId,_kind:data.kind,_amount:data.amount,_parking:data.parking,_method:data.method,_issuer:{...data.issuer,bce:data.issuer.bce.replace(/[.\s]/g,'')} as Json});
-  if(error||!prepared)throw new Error('Document refusé. Vérifiez vos accès, le rendez-vous et les coordonnées légales.');
+  if(error||!prepared)throw new Error('Document refusé. Vérifiez vos accès, le rendez-vous et les montants.');
   const doc=prepared as unknown as PatientDocument;
   if(!doc.storage_path){
     const {renderPatientDocument}=await import('./patient-document.server');

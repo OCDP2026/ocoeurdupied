@@ -6,10 +6,11 @@
 
 # Améliorations de l’application
 - [x] Identification patient et tiers payant, dates des pathologies, évaluation gauche/droite côte à côte et partage à l’équipe autorisée ; ouverture vérifiée avec Sophie sur ordinateur et téléphone.
-- [x] Encaissement : tarif libre, parking, moyen de paiement, facture/reçu numéroté, archivage privé et présence dans la facturation ; émission de facture bloquée si coordonnées légales incomplètes.
+- [x] Encaissement : tarif libre, parking, moyen de paiement, facture/reçu numéroté, archivage privé et présence dans la facturation ; génération sans imposer de détails fiscaux supplémentaires, uniquement avec les données fournies.
 - [ ] Archivage Google Drive bloqué : dossier cible actuellement accessible en écriture à toute personne ayant le lien ; retirer ce partage et confirmer les destinataires autorisés avant toute copie médicale.
 - [x] Envoi PDF préparé : e-mail avec lien privé de 24 heures ; WhatsApp manuel avec téléchargement ; QR Google vérifié.
-- [ ] Finaliser les factures officielles : BCE Peggy, adresse professionnelle Lucie et régime TVA de chaque émettrice manquants ; aucun renseignement fiscal inventé.
+- [ ] Conformité fiscale officielle non validée : aucun renseignement fiscal inventé ; le numéro fourni pour Peggy est un compte bancaire, pas une BCE.
+- [x] Contrôles avant publication : 41 tests réussis, espace privé connecté vérifié sur ordinateur et téléphone, deux pieds et QR affichés ; publication demandée pour les changements enregistrés.
 - [x] Espace mobile : Agenda, Anamnèse, Facturation, AVIS PS et Site Web ; réglages et horaires rangés dans Agenda, création/modification/annulation avec contrôles existants du fauteuil unique.
 - [ ] Envoi réel PDF et encaissement de fin de consultation à vérifier : aucun soin réel marqué payé ni facture fictive ajoutée à la comptabilité pour les tests.
 - [ ] Agenda Sophie : sous-agenda Google dédié non fourni ; aucune confirmation de création Google pour Sophie tant que cet agenda manque.
