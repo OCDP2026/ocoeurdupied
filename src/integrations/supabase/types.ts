@@ -361,6 +361,44 @@ export type Database = {
         }
         Relationships: []
       }
+      clinical_revisions: {
+        Row: {
+          actor_id: string | null
+          actor_name: string
+          booking_id: string
+          dossier: Json
+          id: string
+          recorded_at: string
+          version: number
+        }
+        Insert: {
+          actor_id?: string | null
+          actor_name: string
+          booking_id: string
+          dossier: Json
+          id?: string
+          recorded_at?: string
+          version: number
+        }
+        Update: {
+          actor_id?: string | null
+          actor_name?: string
+          booking_id?: string
+          dossier?: Json
+          id?: string
+          recorded_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clinical_revisions_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       clinical_shares: {
         Row: {
           booking_id: string
@@ -469,6 +507,35 @@ export type Database = {
           weekday?: number
         }
         Relationships: []
+      }
+      patient_document_links: {
+        Row: {
+          created_at: string
+          document_id: string
+          revoked_at: string | null
+          token_hash: string
+        }
+        Insert: {
+          created_at?: string
+          document_id: string
+          revoked_at?: string | null
+          token_hash: string
+        }
+        Update: {
+          created_at?: string
+          document_id?: string
+          revoked_at?: string | null
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "patient_document_links_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "patient_documents"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       patient_documents: {
         Row: {
@@ -658,6 +725,7 @@ export type Database = {
         Returns: Json
       }
       read_clinical_dossier: { Args: { _booking_id: string }; Returns: Json }
+      read_clinical_revisions: { Args: { _booking_id: string }; Returns: Json }
       requires_initial_password_change: { Args: never; Returns: boolean }
       set_cabinet_capacity: { Args: { _capacity: number }; Returns: undefined }
       signed_clinical_photo: { Args: { _path: string }; Returns: boolean }

@@ -34,7 +34,7 @@ describe('correctifs après tests', () => {
     vi.stubEnv('GOOGLE_DRIVE_API_KEY','test');vi.stubEnv('LOVABLE_API_KEY','test');
     const calls:{url:string;body:string}[]=[];
     vi.stubGlobal('fetch',vi.fn(async(url:string,init?:RequestInit)=>{
-      calls.push({url,body:String(init?.body??'')});
+      calls.push({url,body:init?.body instanceof Blob?await init.body.text():String(init?.body??'')});
       const data=url.includes('permissions(')?{permissions:[{type:'user',role:'writer'}]}:url.includes('/files?q=')?{files:[]}:init?.method==='POST'?{id:'patient-folder'}:{permissions:[{type:'user',role:'writer'}]};
       return new Response(JSON.stringify(data),{status:200});
     }));
@@ -42,7 +42,8 @@ describe('correctifs après tests', () => {
       expect(await archiveNewBooking('00000000-0000-4000-8000-000000000001',{firstName:'Test',lastName:'Exemple',birthDate:'1970-01-02',address:'Rue 12',phone:'0470000000',email:'test@example.be',starts:'2030-01-01T09:00:00Z',practitioner:'Peggy',location:'cabinet'})).toBe(true);
       expect(calls.some(c=>c.body.includes('application/vnd.google-apps.folder'))).toBe(true);
       expect(calls.find(c=>c.url.includes('/upload/'))?.body).toContain('"parents":["patient-folder"]');
-      expect(calls.find(c=>c.url.includes('/upload/'))?.body).toContain('"nom":"Exemple"');
+      expect(calls.find(c=>c.url.includes('/upload/'))?.body).toContain('application/pdf');
+      expect(calls.find(c=>c.url.includes('/upload/'))?.body).toContain('Exemple Test');
     } finally {vi.unstubAllGlobals();vi.unstubAllEnvs();}
   });
 });

@@ -33,7 +33,7 @@ export function PhotoPicker({ label, photos, onChange, max = 4 }: { label: strin
   const add = async (files: FileList | null) => {
     if (!files) return;
     const list = Array.from(files).slice(0, max - photos.length);
-    const out = await Promise.all(list.map(async (f) => ({ id: uid(), data: await compressImage(f) })));
+    const out = await Promise.all(list.map(async (f) => ({ id: uid(), data: await compressImage(f), recordedAt: new Date().toISOString() })));
     onChange([...photos, ...out]);
   };
   return (
@@ -44,8 +44,11 @@ export function PhotoPicker({ label, photos, onChange, max = 4 }: { label: strin
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {photos.map((p) => (
-          <div key={p.id} className="relative aspect-square overflow-hidden rounded-xl border">
-            <img src={p.data} alt="" className="h-full w-full object-cover" />
+          <div key={p.id} className="relative space-y-2 rounded-md border p-1">
+            <img src={p.data} alt="Photo de suivi" className="aspect-square w-full object-cover" />
+            <label className="block text-xs">Date et heure de prise<input aria-label="Date et heure de prise" className="input" type="datetime-local" value={p.takenAt ?? ''} onChange={e=>onChange(photos.map(x=>x.id===p.id?{...x,takenAt:e.target.value}:x))}/></label>
+            {!p.takenAt&&<p className="text-xs">Prise non renseignée</p>}
+            {p.recordedAt&&<p className="text-xs">Ajout : {new Date(p.recordedAt).toLocaleString('fr-BE')}</p>}
             <Button variant="medicalOutline" type="button" aria-label="Supprimer" onClick={() => onChange(photos.filter((x) => x.id !== p.id))}
               className="no-print absolute right-1 top-1 rounded-full bg-background/90 p-1 text-destructive"><X size={16} /></Button>
           </div>

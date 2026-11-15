@@ -499,3 +499,28 @@
 .team-appointment-editor { min-width:0; }
 .team-appointment-editor fieldset { display:grid; gap:12px; min-width:0; }
 @media(max-width:640px) { .patient-calendar-toolbar { gap:8px; } .patient-calendar .fc { font-size:11px; } .patient-event-content { font-size:10px; padding:3px; } .patient-event-time { font-size:10px; } .patient-calendar .fc-daygrid-day-number { padding:4px; } .patient-calendar .fc-col-header-cell { padding:8px 0; } }
+
+.billing-filters {display:flex;flex-wrap:wrap;align-items:end;gap:16px;padding-block:16px;border-block:1px solid var(--border);}
+.billing-filters > * {min-width:0;}
+.billing-totals {padding:18px 0;font-size:16px;border-bottom:1px solid var(--border);line-height:2;}
+.billing-list {min-width:0;}
+.billing-list table {table-layout:auto;}
+.billing-list th:nth-child(2),.billing-list td:nth-child(2) {min-width:180px;}
+.billing-list th:nth-child(5),.billing-list td:nth-child(5) {min-width:155px;}
+.billing-list th {font-size:12px;}
+.billing-list td {overflow-wrap:anywhere;}
+.billing-list input:not([type=checkbox]),.billing-list select {width:100%;min-width:0;}
+.billing-list td .input,.billing-expanded .input {display:block;width:100%;padding:10px;border:1px solid var(--input);border-radius:var(--radius);background:var(--background);color:var(--foreground);}
+.billing-list td [data-slot=button] {font-size:12px;}
+@media(max-width:1100px){
+ .billing-list table,.billing-list tbody {display:block;}
+ .billing-list thead {display:none;}
+ .billing-list tr.planning-account {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-block:16px;}
+ .billing-list .planning-account td {display:block;padding:0;min-width:0;}
+ .billing-list .planning-account td::before {content:attr(data-label);display:block;font-size:12px;font-weight:600;color:var(--muted-foreground);margin-bottom:8px;}
+ .billing-list .planning-account td:nth-child(2) {grid-column:1/-1;font-size:18px;font-weight:600;}
+ .billing-list .planning-account td:nth-child(3) {padding:8px;border-radius:var(--radius);}
+ .billing-list tr.billing-expanded,.billing-list tr:has([colspan]) {display:block;}
+ .billing-list td[colspan] {display:block;width:100%;}
+}
+@media(max-width:640px){.billing-filters>div,.billing-filters>label {width:100%;}.billing-list tr.planning-account {gap:16px;}.billing-list .planning-account td:nth-child(5){grid-column:1/-1;}.billing-workspace {font-size:15px;}}

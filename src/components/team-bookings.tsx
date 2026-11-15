@@ -83,9 +83,9 @@ export function TeamBookings({ selectedName }: { selectedName?: string | undefin
       return [b.id,date.format(new Date(b.starts_at)), `${b.last_name} ${b.first_name}`, b.practitioner, b.location, b.status === "cancelled" ? "Annulé" : "Prévu", a.performed ? "Oui" : "Non", (a.amount_cents / 100).toFixed(2), a.charge_mode === "fixed" ? "Loyer fixe" : "Commission", a.charge_mode === "fixed" ? "" : a.commission_percent, (chargeCents(a) / 100).toFixed(2), ((a.amount_cents - chargeCents(a)) / 100).toFixed(2)];
     }); }
   function download() { downloadTeamBlob(new Blob(['\uFEFF'+[headers,...exportRows()].map(line=>line.map(csvCell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),`prestations-${from}-${until}.csv`); }
-  return <section className="grid gap-5" aria-labelledby="team-bookings-title">
+  return <section className="billing-workspace grid gap-5" aria-labelledby="team-bookings-title">
     <h2 id="team-bookings-title">Facturation</h2>
-    <div className="flex flex-wrap items-end gap-3">
+    <div className="billing-filters">
       <div className="grid gap-1"><Label htmlFor="account-from">Du</Label><Input id="account-from" type="date" value={from} onChange={e=>setFrom(e.target.value)} /></div>
       <div className="grid gap-1"><Label htmlFor="account-until">Au (inclus)</Label><Input id="account-until" type="date" min={from} value={until} onChange={e=>setUntil(e.target.value)} /></div>
       {!selectedName && <fieldset className="flex flex-wrap gap-3"><legend>Praticiennes</legend>{['Peggy','Lucie','Sophie'].map(n=><label key={n} className="planning-person flex items-center gap-2" data-person={n.toLowerCase()}><input type="checkbox" checked={selected.includes(n)} onChange={e=>setSelected(e.target.checked?[...selected,n]:selected.filter(p=>p!==n))} />{n}</label>)}</fieldset>}
@@ -108,8 +108,8 @@ export function TeamBookings({ selectedName }: { selectedName?: string | undefin
     </div>
     {error && <p role="alert" className="text-destructive">{error}</p>}
     {loading ? <p>Chargement…</p> : <>
-      <p>Soins réalisés : <strong>{euros(total)}</strong> · Commissions / loyer : <strong>{euros(charges)}</strong> · Solde : <strong>{euros(total - charges)}</strong></p>
-      <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-muted"><tr>{["Rendez-vous", "Patient", "Praticienne", "Montant du soin", "Commission / loyer", "Charge", "Réalisé", "Actions"].map(h => <th key={h} className="p-3">{h}</th>)}</tr></thead><tbody>
+      <p className="billing-totals">Soins réalisés : <strong>{euros(total)}</strong> · Commissions / loyer : <strong>{euros(charges)}</strong> · Solde : <strong>{euros(total - charges)}</strong></p>
+      <div className="billing-list"><table className="w-full text-left text-sm"><thead className="bg-muted"><tr>{["Rendez-vous", "Patient", "Praticienne", "Montant du soin", "Commission / loyer", "Charge", "Réalisé", "Actions"].map(h => <th key={h} className="p-3">{h}</th>)}</tr></thead><tbody>
         {!shown.length && <tr><td className="p-3" colSpan={8}>Aucun rendez-vous accessible pour ce mois.</td></tr>}
         {shown.map(b => <AccountRow key={`${month}-${b.id}`} booking={b} value={accounts[b.id] ?? defaultAccount(b.location)} onSaved={a => setAccounts(prev => ({ ...prev, [b.id]: a }))} />)}
       </tbody></table></div>
@@ -121,24 +121,26 @@ function AccountRow({ booking: b, value, onSaved }: { booking: Booking; value: A
   const save = useServerFn(saveBookingAccount);
   const [draft, setDraft] = useState(value);
   const [history, setHistory] = useState(false);
+  const [checkout,setCheckout]=useState(false);
   const [version, setVersion] = useState(0);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   return <>
     <tr className="planning-account border-b border-border align-top" data-person={b.practitioner.toLowerCase()}>
-      <td className="p-3">{date.format(new Date(b.starts_at))}<span className="block capitalize">{b.location}</span>{b.status === "cancelled" && <strong>Annulé</strong>}</td>
-      <td className="p-3">{b.last_name} {b.first_name}<Button asChild variant="link" className="block px-0"><Link to="/anamnese/$bookingId" params={{ bookingId: b.id }}>Anamnèse podologique</Link></Button><details><summary>Encaissement / Documents</summary><PatientCheckout bookingId={b.id} location={b.location} practitioner={b.practitioner} /></details></td><td className="p-3">{b.practitioner}</td>
-      <td className="p-3"><Input aria-label={`Montant pour ${b.last_name}`} type="number" min="0" step="0.01" className="w-28" value={draft.amount_cents / 100} onChange={e => setDraft({ ...draft, amount_cents: Math.round(Number(e.target.value) * 100) })} />€</td>
-      <td className="grid gap-2 p-3"><select aria-label={`Commission ou loyer pour ${b.last_name}`} className="rounded-md border border-input bg-background p-2 text-foreground" value={draft.charge_mode} onChange={e => setDraft({ ...draft, charge_mode: e.target.value === "fixed" ? "fixed" : "percentage" })}><option value="percentage">Commission (%)</option><option value="fixed">Loyer fixe (€)</option></select><Input aria-label={`Taux ou loyer pour ${b.last_name}`} type="number" min="0" max={draft.charge_mode === "percentage" ? 100 : undefined} step="0.01" value={draft.charge_mode === "percentage" ? draft.commission_percent : draft.rent_cents / 100} onChange={e => setDraft({ ...draft, ...(draft.charge_mode === "percentage" ? { commission_percent: Number(e.target.value) } : { rent_cents: Math.round(Number(e.target.value) * 100) }) })} /></td>
-      <td className="p-3 whitespace-nowrap">{euros(chargeCents(draft))}</td>
-      <td className="p-3"><input aria-label={`Soin réalisé pour ${b.last_name}`} type="checkbox" disabled={b.status === "cancelled"} checked={draft.performed} onChange={e => setDraft({ ...draft, performed: e.target.checked })} /></td>
-      <td className="p-3"><div className="flex gap-2"><Button size="icon" variant="medical" title="Enregistrer les montants" aria-label={`Enregistrer pour ${b.last_name}`} disabled={busy} onClick={async () => {
+      <td data-label="Rendez-vous" className="p-3">{date.format(new Date(b.starts_at))}<span className="block capitalize">{b.location}</span>{b.status === "cancelled" && <strong>Annulé</strong>}</td>
+      <td data-label="Patient" className="p-3">{b.last_name} {b.first_name}<Button asChild variant="link" className="block px-0"><Link to="/anamnese/$bookingId" params={{ bookingId: b.id }}>Anamnèse podologique</Link></Button><Button variant="medicalOutline" onClick={()=>setCheckout(!checkout)} aria-expanded={checkout}>Encaissement / Documents</Button></td><td data-label="Praticienne" className="p-3">{b.practitioner}</td>
+      <td data-label="Montant du soin" className="p-3"><Input aria-label={`Montant pour ${b.last_name}`} type="number" min="0" step="0.01" className="w-28" value={draft.amount_cents / 100} onChange={e => setDraft({ ...draft, amount_cents: Math.round(Number(e.target.value) * 100) })} />€</td>
+      <td data-label="Commission / loyer" className="grid gap-2 p-3"><select aria-label={`Commission ou loyer pour ${b.last_name}`} className="rounded-md border border-input bg-background p-2 text-foreground" value={draft.charge_mode} onChange={e => setDraft({ ...draft, charge_mode: e.target.value === "fixed" ? "fixed" : "percentage" })}><option value="percentage">Commission (%)</option><option value="fixed">Loyer fixe (€)</option></select><Input aria-label={`Taux ou loyer pour ${b.last_name}`} type="number" min="0" max={draft.charge_mode === "percentage" ? 100 : undefined} step="0.01" value={draft.charge_mode === "percentage" ? draft.commission_percent : draft.rent_cents / 100} onChange={e => setDraft({ ...draft, ...(draft.charge_mode === "percentage" ? { commission_percent: Number(e.target.value) } : { rent_cents: Math.round(Number(e.target.value) * 100) }) })} /></td>
+      <td data-label="Charge" className="p-3 whitespace-nowrap">{euros(chargeCents(draft))}</td>
+      <td data-label="Soin réalisé" className="p-3"><input aria-label={`Soin réalisé pour ${b.last_name}`} type="checkbox" disabled={b.status === "cancelled"} checked={draft.performed} onChange={e => setDraft({ ...draft, performed: e.target.checked })} /></td>
+      <td data-label="Actions" className="p-3"><div className="flex gap-2"><Button size="icon" variant="medical" title="Enregistrer les montants" aria-label={`Enregistrer pour ${b.last_name}`} disabled={busy} onClick={async () => {
         setBusy(true); setMessage("");
         try { await save({ data: { booking_id: b.id, ...draft } }); onSaved(draft); setVersion(v => v + 1); setMessage("Enregistré."); }
         catch (e) { setMessage(e instanceof Error ? e.message : "Enregistrement impossible."); }
         finally { setBusy(false); }
       }}><Save /></Button><Button size="icon" variant="medicalOutline" title="Historique" aria-label={`Historique pour ${b.last_name}`} aria-expanded={history} onClick={() => setHistory(!history)}><History /></Button></div>{message && <p role="status" className="mt-2">{message}</p>}</td>
     </tr>
+    {checkout&&<tr className="billing-expanded"><td colSpan={8} className="p-3"><PatientCheckout bookingId={b.id} location={b.location} practitioner={b.practitioner}/></td></tr>}
     {history && <tr><td colSpan={8} className="p-3"><BookingHistory key={version} bookingId={b.id} /></td></tr>}
   </>;
 }

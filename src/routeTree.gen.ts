@@ -31,6 +31,7 @@ import { Route as SoinsRouteImport } from './routes/soins'
 import { Route as TarifsRouteImport } from './routes/tarifs'
 import { Route as AnamneseBookingIdRouteImport } from './routes/anamnese.$bookingId'
 import { Route as ConseilsSlugRouteImport } from './routes/conseils_.$slug'
+import { Route as DocumentsTelechargerRouteImport } from './routes/documents/telecharger'
 import { Route as PedicureADomicileCommuneRouteImport } from './routes/pedicure-a-domicile_.$commune'
 import { Route as SoinsSlugRouteImport } from './routes/soins_.$slug'
 import { Route as ApiPublicAssistantRouteImport } from './routes/api.public.assistant'
@@ -148,6 +149,11 @@ const ConseilsSlugRoute = ConseilsSlugRouteImport.update({
   path: '/conseils/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DocumentsTelechargerRoute = DocumentsTelechargerRouteImport.update({
+  id: '/documents/telecharger',
+  path: '/documents/telecharger',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PedicureADomicileCommuneRoute =
   PedicureADomicileCommuneRouteImport.update({
     id: '/pedicure-a-domicile_/$commune',
@@ -206,6 +212,7 @@ export interface FileRoutesByFullPath {
   '/tarifs': typeof TarifsRoute
   '/anamnese/$bookingId': typeof AnamneseBookingIdRoute
   '/conseils/$slug': typeof ConseilsSlugRoute
+  '/documents/telecharger': typeof DocumentsTelechargerRoute
   '/pedicure-a-domicile/$commune': typeof PedicureADomicileCommuneRoute
   '/soins/$slug': typeof SoinsSlugRoute
   '/api/public/assistant': typeof ApiPublicAssistantRoute
@@ -236,6 +243,7 @@ export interface FileRoutesByTo {
   '/tarifs': typeof TarifsRoute
   '/anamnese/$bookingId': typeof AnamneseBookingIdRoute
   '/conseils/$slug': typeof ConseilsSlugRoute
+  '/documents/telecharger': typeof DocumentsTelechargerRoute
   '/pedicure-a-domicile/$commune': typeof PedicureADomicileCommuneRoute
   '/soins/$slug': typeof SoinsSlugRoute
   '/api/public/assistant': typeof ApiPublicAssistantRoute
@@ -267,6 +275,7 @@ export interface FileRoutesById {
   '/tarifs': typeof TarifsRoute
   '/anamnese/$bookingId': typeof AnamneseBookingIdRoute
   '/conseils_/$slug': typeof ConseilsSlugRoute
+  '/documents/telecharger': typeof DocumentsTelechargerRoute
   '/pedicure-a-domicile_/$commune': typeof PedicureADomicileCommuneRoute
   '/soins_/$slug': typeof SoinsSlugRoute
   '/api/public/assistant': typeof ApiPublicAssistantRoute
@@ -299,6 +308,7 @@ export interface FileRouteTypes {
     | '/tarifs'
     | '/anamnese/$bookingId'
     | '/conseils/$slug'
+    | '/documents/telecharger'
     | '/pedicure-a-domicile/$commune'
     | '/soins/$slug'
     | '/api/public/assistant'
@@ -329,6 +339,7 @@ export interface FileRouteTypes {
     | '/tarifs'
     | '/anamnese/$bookingId'
     | '/conseils/$slug'
+    | '/documents/telecharger'
     | '/pedicure-a-domicile/$commune'
     | '/soins/$slug'
     | '/api/public/assistant'
@@ -359,6 +370,7 @@ export interface FileRouteTypes {
     | '/tarifs'
     | '/anamnese/$bookingId'
     | '/conseils_/$slug'
+    | '/documents/telecharger'
     | '/pedicure-a-domicile_/$commune'
     | '/soins_/$slug'
     | '/api/public/assistant'
@@ -390,6 +402,7 @@ export interface RootRouteChildren {
   TarifsRoute: typeof TarifsRoute
   AnamneseBookingIdRoute: typeof AnamneseBookingIdRoute
   ConseilsSlugRoute: typeof ConseilsSlugRoute
+  DocumentsTelechargerRoute: typeof DocumentsTelechargerRoute
   PedicureADomicileCommuneRoute: typeof PedicureADomicileCommuneRoute
   SoinsSlugRoute: typeof SoinsSlugRoute
   ApiPublicAssistantRoute: typeof ApiPublicAssistantRoute
@@ -554,6 +567,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConseilsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/documents/telecharger': {
+      id: '/documents/telecharger'
+      path: '/documents/telecharger'
+      fullPath: '/documents/telecharger'
+      preLoaderRoute: typeof DocumentsTelechargerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pedicure-a-domicile_/$commune': {
       id: '/pedicure-a-domicile_/$commune'
       path: '/pedicure-a-domicile/$commune'
@@ -622,6 +642,7 @@ const rootRouteChildren: RootRouteChildren = {
   TarifsRoute: TarifsRoute,
   AnamneseBookingIdRoute: AnamneseBookingIdRoute,
   ConseilsSlugRoute: ConseilsSlugRoute,
+  DocumentsTelechargerRoute: DocumentsTelechargerRoute,
   PedicureADomicileCommuneRoute: PedicureADomicileCommuneRoute,
   SoinsSlugRoute: SoinsSlugRoute,
   ApiPublicAssistantRoute: ApiPublicAssistantRoute,

@@ -56,6 +56,12 @@
 - [ ] Arrêt des lectures externes : confirmer le traitement des rendez-vous TimeTree/Doctoranytime déjà existants avant de retirer leur protection contre les doubles réservations.
 
 # Correctifs post-tests du 15 novembre 2026
+- [x] Facturation adaptée ordinateur/téléphone sans retirer les champs, exports, import et documents ; affichage connecté sans débordement vérifié.
+- [x] Nouveaux liens privés de rendez-vous vers le domaine officiel ; page publique accessible. Les anciens e-mails ne peuvent être réécrits.
+- [x] Factures avec logo, remerciement, coordonnées, paiement à réception et règles belges au verso ; nouveaux liens e-mail sans expiration automatique.
+- [x] WhatsApp ouvre le numéro belge du destinataire ; PDF téléchargé à joindre manuellement, aucun envoi automatique annoncé.
+- [x] PDF quotidien présent dans Drive ; versions détaillées conservées dans l’application, export PDF/e-mail, date et heure des photos modifiables. Les anciennes heures de prise non renseignées ne sont pas inventées.
+- [ ] Déployer et vérifier les nouveaux liens financiers sur le site public : nouvelle publication nécessaire ; anciens liens de 24 h déjà envoyés inchangés.
 - [x] Fiche rendez-vous corrigée : cinq coordonnées, anamnèse et enregistrement vérifiés connecté ; rendez-vous existant explicitement TEST annulé via l’écran, dossier conservé.
 - [x] Renvoi au patient enregistré et e-mails de modification/annulation ajoutés ; envois de test acceptés, réception en boîte personnelle non vérifiable.
 - [x] QR dirigé vers rédaction d’avis en français (connexion Google requise) ; annulation gris très clair vérifiée à l’écran. 148 tests réussis.

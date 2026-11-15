@@ -6,6 +6,7 @@ import { defaultAccount } from '@/lib/accounting';
 import { issuerDefaults,type PatientDocument } from '@/lib/patient-document';
 import { createPatientDocument,getPatientDocuments,sendPatientDocumentEmail } from '@/lib/patient-documents.functions';
 import { supabase } from '@/integrations/supabase/client';
+import { whatsappNumber } from '@/lib/document-policy';
 import { downloadTeamBlob } from '@/lib/team-exports';
 export function PatientCheckout({bookingId,location,practitioner}:{bookingId:string;location:string;practitioner:string}){
  const create=useServerFn(createPatientDocument),load=useServerFn(getPatientDocuments),mail=useServerFn(sendPatientDocumentEmail);
@@ -17,7 +18,7 @@ export function PatientCheckout({bookingId,location,practitioner}:{bookingId:str
  async function download(d:PatientDocument){if(!d.storage_path)throw new Error('Archivage non terminé.');const {data,error}=await supabase.storage.from('patient-documents').download(d.storage_path);if(error||!data)throw new Error('Téléchargement refusé.');downloadTeamBlob(data,`${d.number}.pdf`);}
  async function action(fn:()=>Promise<void>){setBusy(true);setMessage('');try{await fn();}catch(e){setMessage(e instanceof Error?e.message:'Action interrompue.');}finally{setBusy(false);}}
  function whatsapp(d:PatientDocument){
-  const number=d.snapshot.recipient.tel.replace(/[^\d+]/g,'').replace(/^00/,'+').replace(/^0/,'+32').replace(/^\+/,'');
+  const number=whatsappNumber(d.snapshot.recipient.tel);
   if(!/^\d{8,15}$/.test(number)){setMessage('Numéro WhatsApp non valide.');return;}
   const popup=window.open('about:blank','_blank');if(popup)popup.opener=null;
   void action(async()=>{try{await download(d);if(popup)popup.location.href=`https://wa.me/${number}`;else window.location.href=`https://wa.me/${number}`;setMessage('Joignez le PDF téléchargé dans WhatsApp, puis confirmez l’envoi.');}catch(e){popup?.close();throw e;}});
@@ -29,5 +30,5 @@ export function PatientCheckout({bookingId,location,practitioner}:{bookingId:str
   if(kind==='none'){const current=await supabase.from('booking_accounts').select('charge_mode,commission_percent,rent_cents').eq('booking_id',bookingId).maybeSingle();if(current.error)throw new Error('Encaissement non enregistré.');const saved=await supabase.from('booking_accounts').upsert({booking_id:bookingId,...defaultAccount(location),...current.data,amount_cents:Math.round(amount*100),parking_cents:Math.round(parking*100),payment_method:method,performed:true});if(saved.error)throw new Error('Encaissement refusé.');setMessage('Encaissement enregistré, sans document.');}
   else{const d=await create({data:{bookingId,kind,amount:Math.round(amount*100),parking:Math.round(parking*100),method,issuer}});await refresh();await download(d);setMessage('PDF numéroté archivé dans le dossier privé.');}
  })}>{busy?'Veuillez patienter…':method==='invoice'?'Créer la facture':'Valider l’encaissement'}</Button>
- <ul className="grid gap-3">{docs.map(d=><li key={d.id} className="border-b border-border pb-3"><p className="font-semibold">{d.kind==='invoice'?'Facture':'Reçu'} · {d.number}</p><p className="text-sm">Destinataire : {d.snapshot.recipient.nom} {d.snapshot.recipient.prenom}</p><div className="flex flex-wrap gap-2"><Button variant="medicalOutline" disabled={busy} onClick={()=>void action(()=>download(d))}>Télécharger PDF</Button><Button variant="medicalOutline" disabled={busy||!d.snapshot.recipient.email} onClick={()=>void action(async()=>{await mail({data:{id:d.id,requestId:crypto.randomUUID()}});setMessage('E-mail envoyé avec un lien privé valable 24 heures.');})}>Envoyer par E-mail</Button><Button variant="medicalOutline" disabled={busy||!d.snapshot.recipient.tel} onClick={()=>whatsapp(d)}>Envoyer par WhatsApp</Button></div></li>)}</ul>{message&&<p role="status">{message}</p>}</section>;
+ <ul className="grid gap-3">{docs.map(d=><li key={d.id} className="border-b border-border pb-3"><p className="font-semibold">{d.kind==='invoice'?'Facture':'Reçu'} · {d.number}</p><p className="text-sm">Destinataire : {d.snapshot.recipient.nom} {d.snapshot.recipient.prenom}</p><div className="flex flex-wrap gap-2"><Button variant="medicalOutline" disabled={busy} onClick={()=>void action(()=>download(d))}>Télécharger PDF</Button><Button variant="medicalOutline" disabled={busy||!d.snapshot.recipient.email} onClick={()=>void action(async()=>{await mail({data:{id:d.id,requestId:crypto.randomUUID()}});setMessage('E-mail envoyé avec un lien personnel sans expiration automatique.');})}>Envoyer par E-mail</Button><Button variant="medicalOutline" disabled={busy||!d.snapshot.recipient.tel} onClick={()=>whatsapp(d)}>WhatsApp · joindre le PDF</Button></div></li>)}</ul>{message&&<p role="status">{message}</p>}</section>;
 }

@@ -138,7 +138,6 @@ export const createBooking = createServerFn({ method: "POST" })
       const { archiveNewBooking } = await import('./clinical-drive.server');
       const driveArchived = await archiveNewBooking(reservation.id, {firstName:data.firstName,lastName:data.lastName,birthDate:data.birthDate,address,phone:data.phone,email:data.email,starts:new Date(data.start).toISOString(),practitioner:p.name,location:data.location});
       try {
-        const { getRequest } = await import("@tanstack/react-start/server");
         const { sendTemplateEmail } = await import("@/lib/email-templates/send-email");
         await sendTemplateEmail("booking-confirmation", data.email, {
           templateData: {
@@ -148,7 +147,7 @@ export const createBooking = createServerFn({ method: "POST" })
               data.location === "cabinet"
                 ? "Cabinet, Eeuwfeestlaan 6, 1860 Meise"
                 : `À domicile, ${address}`,
-            manageUrl: `${new URL(getRequest().url).origin}/gerer-rendez-vous#cle=${managementToken}`,
+            manageUrl: `https://ocoeurdupied.be/gerer-rendez-vous#cle=${managementToken}`,
           },
           idempotencyKey: `booking-confirmation-${reservation.id}`,
         });

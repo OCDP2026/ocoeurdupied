@@ -1,4 +1,3 @@
-import { getRequest } from "@tanstack/react-start/server";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { calendarPatientFields } from "./calendar-patient";
@@ -173,7 +172,7 @@ export const changeManagedBooking = createServerFn({ method: "POST" })
               manageUrl:
                 data.action === "cancel"
                   ? undefined
-                  : `${new URL(getRequest().url).origin}/gerer-rendez-vous#cle=${data.token}`,
+                  : `https://ocoeurdupied.be/gerer-rendez-vous#cle=${data.token}`,
               details:
                 data.action === "cancel" && terms.feeCents
                   ? "Annulation à moins de 24 heures : des frais de 25 € sont dus, sauf justificatif médical envoyé à info.ocdp@gmail.com sous 24 heures."

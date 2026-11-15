@@ -2,7 +2,6 @@ import { createServerFn } from '@tanstack/react-start';
 import { appointmentFields, appointmentDraft } from './team-appointment-fields';
 import { calendarPatientFields } from './calendar-patient';
 import { firstAvailable } from './next-availability';
-import { getRequest } from '@tanstack/react-start/server';
 import { hashToken } from './booking-management.functions';
 import { upcomingDates, practitioners } from './booking-rules';
 import { sectorFromAddress } from './home-sectors';
@@ -50,13 +49,13 @@ export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([req
   let driveArchived = false;
   if(data.action==='save') {
     if(!old?.data) { const {archiveNewBooking}=await import('./clinical-drive.server'); driveArchived=await archiveNewBooking(id,data); }
-    else { const clinical=await context.supabase.rpc('read_clinical_dossier',{_booking_id:id}); if(!clinical.error&&clinical.data){const record=(clinical.data as unknown as {record?:{version:number;dossier:unknown}}).record;if(record){const {archiveClinicalDossier}=await import('./clinical-drive.server');driveArchived=await archiveClinicalDossier(id,record.version,record.dossier);}} }
+    else { const clinical=await context.supabase.rpc('read_clinical_dossier',{_booking_id:id}); if(!clinical.error&&clinical.data){const record=(clinical.data as unknown as {record?:{version:number;dossier:unknown}}).record;if(record){const {archiveClinicalDossier}=await import('./clinical-drive.server');driveArchived=await archiveClinicalDossier(id,record.version,record.dossier,context.supabase);}} }
   }
   let emailSent=false;
   try {
     const {sendTemplateEmail}=await import('./email-templates/send-email');
     const summary=`${new Date(data.starts).toLocaleString('fr-BE',{timeZone:'Europe/Brussels'})} avec ${data.practitioner}`;
-    const result=await sendTemplateEmail(!old?.data?'booking-confirmation':'booking-update',data.email,{templateData:{firstName:data.firstName,summary,kind:data.action==='cancel'?'annulation':'modification',location:data.location==='cabinet'?'Cabinet, Eeuwfeestlaan 6, 1860 Meise':data.address,...(!old?.data?{manageUrl:`${new URL(getRequest().url).origin}/gerer-rendez-vous#cle=${managementToken}`}:{})},idempotencyKey:`booking-${data.action}-${id}-${operation}`});
+    const result=await sendTemplateEmail(!old?.data?'booking-confirmation':'booking-update',data.email,{templateData:{firstName:data.firstName,summary,kind:data.action==='cancel'?'annulation':'modification',location:data.location==='cabinet'?'Cabinet, Eeuwfeestlaan 6, 1860 Meise':data.address,...(!old?.data?{manageUrl:`https://ocoeurdupied.be/gerer-rendez-vous#cle=${managementToken}`}:{})},idempotencyKey:`booking-${data.action}-${id}-${operation}`});
     emailSent=result.sent;
   } catch(error) { console.error('Appointment email failed',error instanceof Error?error.name:'Email error'); }
   return {ok:true,driveArchived,emailSent};

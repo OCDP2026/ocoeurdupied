@@ -7,7 +7,7 @@ import { ClinicalSharing } from "@/components/clinical-sharing";
 import { storeClinicalPhotos, loadClinicalPhotos } from "@/lib/clinical-photos";
 import { TeamLogin } from "@/components/team-login";
 import { supabase } from "@/integrations/supabase/client";
-import { getAnamnesis, saveAnamnesis } from "@/lib/anamnesis.functions";
+import { getAnamnesis, saveAnamnesis, getClinicalRevisions, exportClinicalPdf } from "@/lib/anamnesis.functions";
 import { newPatient, newVisit, migratePatient, type Patient, type Visit } from "@/lib/anamnesis/model";
 import { IdentityStep, HistoryStep, ConsultStep, ActsStep, DressingStep } from "@/components/anamnesis/steps";
 import { PodologyEvaluation } from "@/components/anamnesis/podology-evaluation";
@@ -28,6 +28,11 @@ function Page() {
 function Dossier({ bookingId }: { bookingId: string }) {
   const load = useServerFn(getAnamnesis);
   const save = useServerFn(saveAnamnesis);
+  const revisions = useServerFn(getClinicalRevisions);
+  const exportPdf = useServerFn(exportClinicalPdf);
+  const [history, setHistory] = useState<Awaited<ReturnType<typeof getClinicalRevisions>>>([]);
+  const [historical, setHistorical] = useState<Patient | null>(null);
+  const [sendAfterSave, setSendAfterSave] = useState(false);
   const [patient, setPatient] = useState<Patient | null>(null);
   const [version, setVersion] = useState(0);
   const [step, setStep] = useState(0);
@@ -45,6 +50,7 @@ function Dossier({ bookingId }: { bookingId: string }) {
     }).catch(e => { if (active) setError(e instanceof Error ? e.message : "Chargement impossible."); });
     return () => { active = false; };
   }, [bookingId, load]);
+  useEffect(()=>{void revisions({data:{bookingId}}).then(setHistory).catch(()=>setError('Historique indisponible.'));},[bookingId,revisions,version]);
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => { if (dirty) e.preventDefault(); };
     window.addEventListener("beforeunload", warn); return () => window.removeEventListener("beforeunload", warn);
@@ -63,10 +69,14 @@ function Dossier({ bookingId }: { bookingId: string }) {
     {error && <p role="alert" className="text-destructive">{error}</p>}{notice && <p role="status">{notice}</p>}
     <div className="flex flex-wrap gap-3"><Button variant="medical" disabled={busy || !dirty} onClick={async () => {
       setBusy(true); setError("");
-      try { const stored = await storeClinicalPhotos(patient, bookingId); const result = await save({ data: { bookingId, version, dossier: stored } }); setPatient(await loadClinicalPhotos(stored)); setVersion(result.version); setDirty(false); setNotice(result.driveArchived ? "Fiche enregistrée et archivée dans Google Drive." : "Fiche enregistrée. La copie Google Drive sera réessayée à la prochaine ouverture ou sauvegarde."); }
+      try { const stored = await storeClinicalPhotos(patient, bookingId); const result = await save({ data: { bookingId, version, dossier: stored } }); setPatient(await loadClinicalPhotos(stored)); setVersion(result.version); setDirty(false); setNotice(result.driveArchived ? "Fiche enregistrée et archivée dans Google Drive." : "Fiche enregistrée. La copie Google Drive sera réessayée à la prochaine ouverture ou sauvegarde."); if(sendAfterSave){await exportPdf({data:{bookingId,email:true}});setNotice('Fiche enregistrée et PDF envoyé au patient.');} }
       catch (e) { setError(e instanceof Error ? e.message : "Enregistrement impossible."); }
       finally { setBusy(false); }
     }}>{busy ? "Enregistrement…" : "Enregistrer la fiche"}</Button><p className="self-center text-sm">{dirty ? "Modifications non enregistrées." : "Fiche à jour."}</p></div>
+    <label className="flex items-center gap-3"><input type="checkbox" checked={sendAfterSave} onChange={e=>setSendAfterSave(e.target.checked)}/>Envoyer le PDF au patient après l’enregistrement · {patient.email || 'E-mail manquant'}</label>
+    <div className="flex flex-wrap gap-3"><Button variant="medicalOutline" disabled={busy||dirty} onClick={async()=>{setBusy(true);try{const r=await exportPdf({data:{bookingId,email:false}});window.open(r.url,'_blank','noopener,noreferrer');}catch(e){setError(e instanceof Error?e.message:'Export impossible.');}finally{setBusy(false);}}}>Télécharger l’anamnèse PDF</Button><Button variant="medicalOutline" disabled={busy||dirty||!patient.email} onClick={async()=>{setBusy(true);try{await exportPdf({data:{bookingId,email:true}});setNotice('PDF envoyé au patient.');}catch(e){setError(e instanceof Error?e.message:'Envoi impossible.');}finally{setBusy(false);}}}>Envoyer l’anamnèse par e-mail</Button></div>
+    <section className="border-t border-border py-5"><h3 className="text-xl font-semibold">Historique du suivi</h3><div className="grid gap-3 mt-3">{Array.from(new Set(history.map(r=>new Intl.DateTimeFormat('fr-CA',{timeZone:'Europe/Brussels',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(r.recorded_at))))).map(day=><details key={day}><summary>{new Date(`${day}T12:00:00`).toLocaleDateString('fr-BE')}</summary><ol className="grid gap-2 py-3">{history.filter(r=>new Intl.DateTimeFormat('fr-CA',{timeZone:'Europe/Brussels',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(r.recorded_at))===day).map(r=><li key={r.version} className="flex flex-wrap items-center justify-between gap-2"><span>{new Date(r.recorded_at).toLocaleTimeString('fr-BE',{timeZone:'Europe/Brussels'})} · {r.actor_name} · version {r.version}</span><Button variant="medicalOutline" onClick={async()=>{try{setHistorical(await loadClinicalPhotos(migratePatient(r.dossier)));}catch{setError('Photos de cette version indisponibles.');}}}>Consulter cette version</Button></li>)}</ol></details>)}</div></section>
+    {historical&&<section className="border-t border-border py-5 grid gap-4"><h3 className="text-xl font-semibold">Version antérieure · lecture seule</h3><Button variant="medicalOutline" onClick={()=>setHistorical(null)}>Fermer la version</Button><IdentityStep p={historical} set={()=>{}}/><HistoryStep p={historical} set={()=>{}}/>{historical.visits.map(v=><div key={v.id} className="grid gap-4"><h4>{v.date} · {v.praticienne}</h4><ConsultStep v={v} setV={()=>{}}/><PodologyEvaluation v={v} onChange={()=>{}}/><ActsStep v={v} setV={()=>{}}/><DressingStep v={v} setV={()=>{}}/></div>)}</section>}
     <ClinicalSharing bookingId={bookingId} />
     <PatientCheckout bookingId={bookingId} practitioner={visit.praticienne} location={visit.lieu==='Domicile'?'domicile':'cabinet'} />
   </div>;
