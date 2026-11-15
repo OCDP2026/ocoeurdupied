@@ -19,15 +19,14 @@ export function renderPatientDocument(d:PatientDocument,logoBytes?:Uint8Array):U
   if(d.kind==='invoice')line(`Échéance : ${DOCUMENT_PAYMENT_TERMS}. Communication : ${d.number}`);
   y+=6;pdf.setTextColor(46,90,62);pdf.setFont('helvetica','italic');line('Merci de votre confiance, au plaisir de prendre soin de vous',12);pdf.setFont('helvetica','normal');pdf.setTextColor(40,40,40);
   if(d.kind==='invoice'){
-    pdf.addPage();y=24;line('Règlement — Paiement et rappels',18);
-    line('Facture payable à réception, sauf accord écrit différent. Cette échéance est celle du cabinet et non un délai légal universel.');
-    line('Consommateurs en Belgique — Livre XIX du Code de droit économique',13);
-    line('Premier rappel gratuit. Délai minimal de 14 jours calendrier sans frais ni intérêts. Il commence le lendemain de l’envoi électronique ou le troisième jour ouvrable suivant l’envoi postal.');
-    line('Une indemnité doit avoir été expressément convenue avant la prestation et ne peut être réclamée qu’après le délai légal. Plafonds : 20 EUR pour un solde jusqu’à 150 EUR ; 30 EUR + 10 % de la tranche entre 150 et 500 EUR pour un solde jusqu’à 500 EUR ; 65 EUR + 5 % de la tranche au-delà de 500 EUR, maximum 2 000 EUR.');
-    line('Les intérêts éventuels doivent être convenus et ne peuvent dépasser le taux légal applicable aux transactions commerciales. Aucun supplément automatique n’est appliqué par ce document.');
-    line('Le rappel indique le solde, la prestation, l’échéance, les coordonnées et le numéro d’entreprise du créancier, le délai ainsi que les indemnités convenues. Aucun autre coût de recouvrement amiable ne peut être ajouté au-delà des limites légales.');
-    line('Difficulté ou contestation : contactez l’émettrice ou le cabinet. Ce règlement ne remplace pas un accord préalable ni une validation juridique des conditions du cabinet.');
-    line('Source : SPF Économie — Règles générales en cas de retard de paiement.',9);
+    pdf.addPage();y=24;pdf.setTextColor(46,90,62);pdf.setFont('helvetica','bold');line('Paiement de votre facture — en bref',18);pdf.setFont('helvetica','normal');pdf.setTextColor(40,40,40);
+    line('1. Quand payer ? Dès réception de la facture.');
+    line(`2. Comment payer ? Par virement${p.issuer.iban?' sur le compte '+p.issuer.iban:''}, avec la communication ${d.number}.`);
+    line('3. Un oubli ? Vous recevez d’abord un rappel gratuit. Vous avez ensuite au moins 14 jours pour payer, sans aucun frais.');
+    line('4. Après ce délai, des frais limités par la loi belge peuvent être demandés, uniquement s’ils ont été convenus avec vous au préalable.');
+    line('5. Une question ou une difficulté ? Contactez-nous au 0476 79 43 09 ou à info.ocdp@gmail.com : nous trouverons une solution ensemble.');
+    y+=4;line('Pour en savoir plus (règles officielles) : economie.fgov.be — rubrique « Retard de paiement »',9);
+    pdf.setTextColor(46,90,62);pdf.textWithLink('https://economie.fgov.be/fr/themes/protection-des-consommateurs/recouvrement-amiable-de-dettes',15,y,{url:'https://economie.fgov.be/fr/themes/protection-des-consommateurs/recouvrement-amiable-de-dettes'});pdf.setTextColor(40,40,40);
   }
   const pages=pdf.getNumberOfPages();for(let i=1;i<=pages;i++){pdf.setPage(i);pdf.setDrawColor(120,165,130);pdf.setLineWidth(0.3);pdf.line(15,277,195,277);pdf.setTextColor(90,110,95);pdf.setFontSize(8);pdf.text('Ô Coeur du Pied · Eeuwfeestlaan 6, 1860 Meise',15,282);pdf.text('info.ocdp@gmail.com · 0476 79 43 09 · ocoeurdupied.be',15,288);pdf.text(`${i}/${pages}`,185,288);}
   return new Uint8Array(pdf.output('arraybuffer'));

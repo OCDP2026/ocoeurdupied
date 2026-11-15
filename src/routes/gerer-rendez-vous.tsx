@@ -150,6 +150,18 @@ function Manage() {
                     </Button>
                   </div>
                 )}
+                {!canReschedule(Date.parse(b.starts_at), Date.now()) && (
+                  <div className="booking-step">
+                    <h3>Changer l’heure ou la date</h3>
+                    <p>
+                      Votre rendez-vous a lieu dans moins de 24 heures : la modification en ligne
+                      n’est plus possible. Appelez-nous, nous vous trouvons une autre heure.
+                    </p>
+                    <Button variant="medical" asChild>
+                      <a href="tel:+32476794309">Appeler le 0476 79 43 09</a>
+                    </Button>
+                  </div>
+                )}
                 <div className="booking-step">
                   <h3>Annuler mon rendez-vous</h3>
                   {terms?.late ? (
