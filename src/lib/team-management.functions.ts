@@ -6,7 +6,7 @@ export const inviteTeamMember = createServerFn({ method: 'POST' }).middleware([r
   .handler(async ({ data, context }) => {
     const { data: allowed } = await context.supabase.rpc('is_team_member', { _user_id: context.userId });
     const { data: admin } = await context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' });
-    if (!allowed || !admin) throw new Error('Seule l’administratrice avec double vérification peut créer un compte.');
+    if (!allowed || !admin) throw new Error('Seule une administratrice active peut créer un compte.');
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const email = data.email.trim().toLowerCase();
     const { data: existing, error: checkError } = await context.supabase.from('team_members').select('user_id').eq('email', email).maybeSingle();

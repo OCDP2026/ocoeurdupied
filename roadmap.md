@@ -10,7 +10,7 @@
 - [x] Drive relié : dossier à accès limité, accès complets Sophie (quatre adresses demandées et son ancienne adresse), Peggy et Lucie confirmés ; copie JSON automatique à l’ouverture autorisée et à chaque enregistrement, archive et permissions privées vérifiées.
 - [ ] Accès admin.ocdp@gmail.com : Google refuse cette adresse car elle n’a pas de compte Google ; compte à créer ou adresse à corriger.
 - [ ] Copie Drive immédiate des nouveaux rendez-vous avant ouverture par l’équipe : seules les fiches ouvertes/enregistrées sont actuellement copiées ; le dossier initial reste conservé dans l’application dès la réservation.
-- [ ] Publier la liaison Drive et les dernières modifications pour les rendre disponibles sur le site public.
+- [x] Liaison Drive et dernières modifications incluses dans la publication demandée avec la correction des accès administratifs.
 - [x] Envoi PDF préparé : e-mail avec lien privé de 24 heures ; WhatsApp manuel avec téléchargement ; QR Google vérifié.
 - [ ] Conformité fiscale officielle non validée : aucun renseignement fiscal inventé ; le numéro fourni pour Peggy est un compte bancaire, pas une BCE.
 - [x] Contrôles avant publication : 41 tests réussis, espace privé connecté vérifié sur ordinateur et téléphone, deux pieds et QR affichés ; publication demandée pour les changements enregistrés.
@@ -33,6 +33,8 @@
 - [ ] En attente cliente : vraie photo équipe/cabinet ; photo, formation, expérience, langues de Peggy et Lucie ; nom et n° d’entreprise de chaque praticienne
 
 # Espace équipe, sécurité et disponibilités
+- [x] admin.ocdp@gmail.com invité avec les mêmes rôles admin et responsable et une appartenance active que sophielincz.ocdp@gmail.com ; droits comparés en base et tests de permissions réussis.
+- [ ] Première connexion admin.ocdp@gmail.com : invitation envoyée, adresse non encore confirmée ; Sophie doit ouvrir l’invitation et définir son mot de passe avant de vérifier les écrans avec ce compte.
 - [x] Remplacer la double vérification et la limite de deux heures par la session persistante avec mot de passe ; conserver les accès individuels, révocations et permissions cliniques.
 - [x] Vérification finale : six onglets ouverts avec Sophie sans code, profils recliquables, saisie 08:30–13:00, exports CSV/Excel/PDF téléchargés, session conservée après actualisation et déconnexion explicite vérifiée.
 - [x] Refonte privée implémentée : six onglets administratrice, vue filtrée par praticienne, horaires récurrents et demi-journées off, facturation par période et exports CSV/Excel/PDF, import contrôlé avec confirmation.
