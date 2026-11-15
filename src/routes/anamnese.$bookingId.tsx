@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { TeamSecurity } from "@/components/team-security";
 import { ClinicalSharing } from "@/components/clinical-sharing";
@@ -73,7 +73,7 @@ function Dossier({ bookingId }: { bookingId: string }) {
       <details className="anamnesis-fold anamnesis-fold-small"><summary>Partage du dossier <span className="text-sm font-normal">· en cas d’absence ou de transfert</span></summary><ClinicalSharing bookingId={bookingId} /></details>
       <details className="anamnesis-fold" open><summary>Actes réalisés</summary><ActsStep v={visit} setV={setV} /></details>
       <details className="anamnesis-fold"><summary>Pansements</summary><DressingStep v={visit} setV={setV} /></details>
-    </div>}{step === 4 && <section className="grid gap-3"><h3 className="text-xl font-semibold">Proposer un prochain rendez-vous</h3><p className="text-sm">Les coordonnées du patient sont déjà remplies. Touchez « Voir les disponibilités » pour voir les prochaines dates libres.</p><TeamAppointmentEditor patient={{ firstName: patient.prenom, lastName: patient.nom, birthDate: patient.naissance, phone: patient.tel, email: patient.email, address: patient.adresse, location: visit.lieu === "Domicile" ? "domicile" : "cabinet" }} initialPractitioner={visit.praticienne === "Peggy" || visit.praticienne === "Lucie" || visit.praticienne === "Sophie" ? visit.praticienne : undefined} onSaved={() => {}} /></section>}</div>
+    </div>}{step === 4 && <section className="grid gap-3"><h3 className="text-xl font-semibold">Proposer un prochain rendez-vous</h3><p className="text-sm">Les coordonnées du patient sont déjà remplies. Touchez « Voir les disponibilités » pour voir les prochaines dates libres.</p><FutureAppointments render={(key, onSaved) => <TeamAppointmentEditor key={key} patient={{ firstName: patient.prenom, lastName: patient.nom, birthDate: patient.naissance, phone: patient.tel, email: patient.email, address: patient.adresse, location: visit.lieu === "Domicile" ? "domicile" : "cabinet" }} initialPractitioner={visit.praticienne === "Peggy" || visit.praticienne === "Lucie" || visit.praticienne === "Sophie" ? visit.praticienne : undefined} onSaved={onSaved} />} /></section>}</div>
     {step < 4 && <div className="flex justify-between gap-3"><Button variant="medicalOutline" disabled={step === 0} onClick={() => { setStep(step - 1); window.scrollTo({ top: 0 }); }}>← Précédent</Button><Button variant="medicalOutline" onClick={() => { setStep(step + 1); window.scrollTo({ top: 0 }); }}>Suivant : {steps[step + 1]} →</Button></div>}
     {error && <p role="alert" className="text-destructive">{error}</p>}{notice && <p role="status">{notice}</p>}
     <div className="anamnesis-savebar"><Button variant="medical" disabled={busy || !dirty} onClick={async () => {
@@ -87,5 +87,15 @@ function Dossier({ bookingId }: { bookingId: string }) {
     <section className="border-t border-border py-5"><h3 className="text-xl font-semibold">Historique du suivi</h3><div className="grid gap-3 mt-3">{Array.from(new Set(history.map(r=>new Intl.DateTimeFormat('fr-CA',{timeZone:'Europe/Brussels',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(r.recorded_at))))).map(day=><details key={day}><summary>{new Date(`${day}T12:00:00`).toLocaleDateString('fr-BE')}</summary><ol className="grid gap-2 py-3">{history.filter(r=>new Intl.DateTimeFormat('fr-CA',{timeZone:'Europe/Brussels',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(r.recorded_at))===day).map(r=><li key={r.version} className="flex flex-wrap items-center justify-between gap-2"><span>{new Date(r.recorded_at).toLocaleTimeString('fr-BE',{timeZone:'Europe/Brussels'})} · {r.actor_name} · version {r.version}</span><Button variant="medicalOutline" onClick={async()=>{try{setHistorical(await loadClinicalPhotos(migratePatient(r.dossier)));}catch{setError('Photos de cette version indisponibles.');}}}>Consulter cette version</Button></li>)}</ol></details>)}</div></section>
     {historical&&<section className="border-t border-border py-5 grid gap-4"><h3 className="text-xl font-semibold">Version antérieure · lecture seule</h3><Button variant="medicalOutline" onClick={()=>setHistorical(null)}>Fermer la version</Button><IdentityStep p={historical} set={()=>{}}/><HistoryStep p={historical} set={()=>{}}/>{historical.visits.map(v=><div key={v.id} className="grid gap-4"><h4>{v.date} · {v.praticienne}</h4><ConsultStep v={v} setV={()=>{}}/><PodologyEvaluation v={v} onChange={()=>{}}/><ActsStep v={v} setV={()=>{}}/><DressingStep v={v} setV={()=>{}}/></div>)}</section>}
     <PatientCheckout bookingId={bookingId} practitioner={visit.praticienne} location={visit.lieu==='Domicile'?'domicile':'cabinet'} />
+  </div>;
+}
+function FutureAppointments({ render }: { render: (key: number, onSaved: (info?: { starts: string; practitioner: string }) => void) => ReactNode }) {
+  const [saved, setSaved] = useState<{ starts: string; practitioner: string }[]>([]);
+  const [key, setKey] = useState(0);
+  return <div className="grid gap-3">
+    {saved.length > 0 && <div className="rounded-lg border p-3"><p className="font-semibold">Rendez-vous planifiés ({saved.length})</p><ul className="text-sm">{saved.map((a, i) => <li key={i}>{new Date(`${a.starts}:00`).toLocaleString("fr-BE", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })} · {a.practitioner}</li>)}</ul></div>}
+    {render(key, (info) => { if (info) setSaved((l) => [...l, info]); })}
+    <p className="text-sm">Pour planifier plusieurs mois (6 mois, un an), enregistrez une date puis touchez « Ajouter une autre date ». Vous pouvez choisir « À partir du » pour chercher plus loin.</p>
+    <button type="button" className="underline text-left" onClick={() => setKey((k) => k + 1)}>+ Ajouter une autre date</button>
   </div>;
 }
