@@ -31,15 +31,15 @@ export const requirePractitionerPasswordChange = createServerFn({method:'POST'})
   return {ok:true};
  });
 export const completeInitialPasswordChange = createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
- .inputValidator(d=>z.object({currentPassword:z.string().min(1).max(128),password:z.string().min(6).max(128)}).refine(d=>d.password!==d.currentPassword,'Choisissez un nouveau mot de passe.').parse(d))
+ .inputValidator(d=>z.object({password:z.string().min(1).max(128)}).parse(d))
  .handler(async({data,context})=>{
   const {data:required}=await context.supabase.rpc('requires_initial_password_change');
   if(!required)throw new Error('Changement initial non disponible.');
   const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
   const {data:member,error}=await supabaseAdmin.from('team_members').select('id,email,password_change_required').eq('user_id',context.userId).eq('active',true).single();
   if(error||!member?.password_change_required)throw new Error('Changement initial non disponible.');
-  const {error:passwordError}=await context.supabase.auth.updateUser({password:data.password,current_password:data.currentPassword});
-  if(passwordError)throw new Error('Le mot de passe n’a pas pu être changé. Vérifiez le mot de passe actuel.');
+  const {error:passwordError}=await supabaseAdmin.auth.admin.updateUserById(context.userId,{password:data.password});
+  if(passwordError)throw new Error('Le mot de passe n’a pas pu être enregistré. Réessayez.');
   const {error:clearError}=await supabaseAdmin.from('team_members').update({password_change_required:false}).eq('id',member.id).eq('user_id',context.userId);
   if(clearError)throw new Error('Mot de passe changé ; ouverture de l’accès à vérifier.');
   return {ok:true};
