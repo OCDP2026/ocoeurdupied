@@ -60,7 +60,9 @@ export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([req
     emailSent=result.sent;
   } catch(error) { console.error('Appointment email failed',error instanceof Error?error.name:'Email error'); }
   const {notifyAgendaChange}=await import('./agenda-notification.server');
-  const notification=await notifyAgendaChange(data.action==='cancel'?'annulation':old?.data?'modification':'création',operation);
+  const notification=await notifyAgendaChange(data.action==='cancel'?'annulation':old?.data?'modification':'création',operation,data.practitioner);
+  const oldPractitioner=(old?.data as {practitioner?:string}|null|undefined)?.practitioner;
+  if(oldPractitioner&&oldPractitioner!==data.practitioner) await notifyAgendaChange('modification',operation+'-previous',oldPractitioner);
   return {ok:true,driveArchived,emailSent,notificationSent:notification.sent};
  }catch{throw new Error('La mise à jour Google est à vérifier. Le créneau reste réservé pour éviter un doublon ; ne recommencez pas.');}
 });

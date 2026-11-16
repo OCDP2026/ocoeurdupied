@@ -1,7 +1,17 @@
 import {agendaNotice} from './agenda-policy';
-export async function notifyAgendaChange(action:'création'|'modification'|'annulation',operation:string) {
+const OWNER='sophielincz76@gmail.com';
+const PRACTITIONER_EMAILS:Record<string,string>={peggy:'peggy.teteauxpieds@gmail.com',lucie:'soinslucie@gmail.com'};
+export function agendaAlertRecipients(practitioner?:string|null){
+  const own=practitioner?PRACTITIONER_EMAILS[practitioner.trim().toLowerCase()]:undefined;
+  return own?[OWNER,own]:[OWNER];
+}
+export async function notifyAgendaChange(action:'création'|'modification'|'annulation',operation:string,practitioner?:string|null) {
   try {
     const {sendTemplateEmail}=await import('./email-templates/send-email');
-    return await sendTemplateEmail('agenda-change','sophielincz76@gmail.com',{templateData:{notice:agendaNotice(action)},idempotencyKey:`agenda-change-${operation}`});
+    let sent=false;
+    for(const to of agendaAlertRecipients(practitioner)){
+      try{const r=await sendTemplateEmail('agenda-change',to,{templateData:{notice:agendaNotice(action)},idempotencyKey:`agenda-change-${operation}-${to}`});sent=sent||r.sent;}catch{}
+    }
+    return {sent};
   } catch { return {sent:false as const}; }
 }
