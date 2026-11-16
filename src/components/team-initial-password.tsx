@@ -11,6 +11,6 @@ function PasswordField({id,label,value,onChange,autoComplete}:{id:string;label:s
 }
 export function TeamInitialPassword({onChanged}:{onChanged:()=>void}) {
  const change=useServerFn(completeInitialPasswordChange);
- [password,setPassword]=useState(''),[confirm,setConfirm]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ const [password,setPassword]=useState(''),[confirm,setConfirm]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  return <form className="mx-auto grid max-w-sm gap-4" onSubmit={async e=>{e.preventDefault();if(password!==confirm){setError('Les deux nouveaux mots de passe doivent être identiques.');return;}setBusy(true);setError('');try{await change({data:{password}});onChanged();}catch(e){setError(e instanceof Error?e.message:'Changement interrompu.');}finally{setBusy(false);}}}><h2 className="text-xl font-semibold">Choisir votre mot de passe personnel</h2><PasswordField id="initial-new" label="Nouveau mot de passe (au choix)" value={password} onChange={setPassword} autoComplete="new-password"/><PasswordField id="initial-confirm" label="Confirmer le nouveau mot de passe" value={confirm} onChange={setConfirm} autoComplete="new-password"/>{error&&<p role="alert">{error}</p>}<Button variant="medical" disabled={busy} type="submit">Enregistrer mon mot de passe</Button></form>;
 }
