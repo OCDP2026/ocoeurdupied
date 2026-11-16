@@ -8,3 +8,4 @@ export function composeReason(choice: string, details: string): string {
   const t = details.trim();
   return t ? `Autre : ${t}`.slice(0, 500) : '';
 }
+export const PURGE_REASONS = ['Rendez-vous test', 'Doublon', 'Erreur d’encodage', 'Nettoyage de l’agenda'] as const;

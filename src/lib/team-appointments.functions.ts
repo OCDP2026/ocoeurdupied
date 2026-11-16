@@ -80,3 +80,16 @@ export const resendTeamAppointmentEmail=createServerFn({method:'POST'}).middlewa
  // Keep existing management links valid: do not rotate the private token on a resend.
  try{return await sendTemplateEmail(cancelled?'booking-update':'booking-confirmation',booking.email,{templateData:{firstName:booking.first_name,kind:cancelled?'annulation':undefined,summary:`${new Date(booking.starts_at).toLocaleString('fr-BE',{timeZone:'Europe/Brussels'})} avec ${booking.practitioner}`,location:draft.location==='cabinet'?'Cabinet, Eeuwfeestlaan 6, 1860 Meise':booking.address},idempotencyKey:`booking-resend-${booking.id}-${crypto.randomUUID()}`});}catch(error){console.error('Appointment resend failed',error instanceof Error?error.name:'Email error');throw new Error('L’e-mail n’a pas pu être envoyé. Vérifiez l’adresse puis réessayez plus tard.');}
 });
+/** Admin-only: removes a cancelled booking from the agenda; the database keeps the row, dossier and history, and Drive keeps a trace. */
+export const purgeCancelledAppointment=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({bookingId:z.string().uuid(),reason:z.string().trim().min(1).max(500)}).parse(d)).handler(async({data,context})=>{
+ const {data:admin,error}=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});
+ if(error||!admin)throw new Error('Suppression réservée à l’administration.');
+ const ev=await context.supabase.from('bookings').select('calendar_event_id,practitioner').eq('id',data.bookingId).single();
+ const purged=await context.supabase.rpc('purge_cancelled_booking',{_booking_id:data.bookingId,_reason:data.reason});
+ if(purged.error)throw new Error('Suppression refusée : seul un rendez-vous annulé peut être supprimé.');
+ let calendarRemoved=true;
+ if(ev.data?.calendar_event_id){try{const {deleteEvent}=await import('./google-calendar.server');await deleteEvent(ev.data.practitioner.toLowerCase(),ev.data.calendar_event_id);}catch{calendarRemoved=false;}}
+ const {logPurgedBooking}=await import('./activity-drive.server');
+ const logged=await logPurgedBooking({...(purged.data as {practitioner:string;starts_at:string;location:string;last_name:string;first_name:string;birth_date:string;cancelled_at:string|null;change_reason:string|null}),reason:data.reason});
+ return {ok:true,calendarRemoved,logged};
+});

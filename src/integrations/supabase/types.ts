@@ -245,6 +245,7 @@ export type Database = {
           phone: string
           practitioner: string
           practitioner_key: string | null
+          purged_at: string | null
           referral: string
           referral_other: string | null
           reschedule_count: number
@@ -285,6 +286,7 @@ export type Database = {
           phone: string
           practitioner: string
           practitioner_key?: string | null
+          purged_at?: string | null
           referral: string
           referral_other?: string | null
           reschedule_count?: number
@@ -325,6 +327,7 @@ export type Database = {
           phone?: string
           practitioner?: string
           practitioner_key?: string | null
+          purged_at?: string | null
           referral?: string
           referral_other?: string | null
           reschedule_count?: number
@@ -728,6 +731,10 @@ export type Database = {
           _method: string
           _parking: number
         }
+        Returns: Json
+      }
+      purge_cancelled_booking: {
+        Args: { _booking_id: string; _reason: string }
         Returns: Json
       }
       read_clinical_dossier: { Args: { _booking_id: string }; Returns: Json }

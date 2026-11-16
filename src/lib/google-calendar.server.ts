@@ -148,3 +148,10 @@ export async function copyMovedEvent(source:string,eventId:string,target:string,
   const event=await insertEvent(target,{...body,transparency:'opaque',description:[notes,body['description']].filter(Boolean).join('\n\n'),...(original.attachments?{attachments:original.attachments}:{})});
   return event.id;
 }
+/** Admin-only purge of a cancelled booking's event; a missing event counts as already removed. */
+export async function deleteEvent(practitioner:string,eventId:string){
+  const calendarId=PRACTITIONER_CALENDARS.find(c=>c.practitioner===practitioner)?.id;
+  if(!calendarId)throw new Error('Sous-agenda introuvable');
+  const response=await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`,{method:'DELETE',headers:headers()});
+  if(!response.ok&&response.status!==404&&response.status!==410){await response.text();throw new Error(`Suppression Google impossible [${response.status}]`);}
+}
