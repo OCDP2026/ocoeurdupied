@@ -183,6 +183,13 @@
       "when": 1794846281453,
       "tag": "0025_admin_purge_cancelled_bookings",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1794849033126,
+      "tag": "0026_grant_bookings_purged_at",
+      "breakpoints": true
     }
   ]
 }

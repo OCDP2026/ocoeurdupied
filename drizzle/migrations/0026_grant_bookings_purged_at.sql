@@ -1,0 +1,1 @@
+GRANT SELECT (purged_at) ON public.bookings TO authenticated;
