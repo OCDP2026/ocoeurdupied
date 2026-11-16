@@ -33,6 +33,8 @@ const Email = ({ firstName, summary, location, manageUrl }: Props) => (
             </Button>
           </>
         ) : null}
+        <Text style={text}>Besoin d’un ou plusieurs autres rendez-vous ?</Text>
+        <Button style={button} href="https://ocoeurdupied.be/rendez-vous">Prendre un autre rdv</Button>
         <Hr style={hr} />
         <Text style={small}>
           Annulation gratuite jusqu’à 24 heures avant le rendez-vous. À moins de 24 heures, des

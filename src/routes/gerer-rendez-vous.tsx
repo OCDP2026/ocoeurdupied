@@ -1,4 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { ChangeReasonPicker } from "@/components/change-reason-picker";
+import { PATIENT_CHANGE_REASONS } from "@/lib/change-reasons";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -68,7 +70,7 @@ function Manage() {
     ? cancellationTerms(Date.parse(b.starts_at), Date.now(), b.deposit_paid_cents)
     : null;
   async function act(action: "cancel" | "reschedule") {
-    if(!changeReason.trim()){setNotice("Indiquez la raison de votre demande.");return;}
+    if(!changeReason.trim()){setNotice("Choisissez une raison (avec « Autre », précisez-la).");return;}
     setBusy(true);
     try {
       const r = await change({
@@ -117,7 +119,8 @@ function Manage() {
             <p className="booking-hint">
               Avec {b.practitioner} · {b.location === "cabinet" ? "Au cabinet" : "À domicile"}
             </p>
-            {b.status === "confirmed" && <label className="grid gap-2">Raison de votre demande<textarea className="input" maxLength={500} value={changeReason} onChange={e=>setChangeReason(e.target.value)}/></label>}
+            <Button variant="medicalOutline" asChild><Link to="/rendez-vous">Prendre un autre rdv</Link></Button>
+            {b.status === "confirmed" && <ChangeReasonPicker label="Raison de votre demande" reasons={PATIENT_CHANGE_REASONS} onChange={setChangeReason}/>}
             {b.status === "confirmed" ? (
               <>
                 {canReschedule(Date.parse(b.starts_at), Date.now()) && (
