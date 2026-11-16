@@ -143,6 +143,19 @@ function RootComponent() {
   const path = useRouterState({ select: s => s.location.pathname });
   const privateWorkspace = path === '/admin' || path === '/outils' || path.startsWith('/anamnese/');
 
+  const router=useRouter();
+  useEffect(()=>{
+    if(!privateWorkspace)return;
+    const state=window.history.state;
+    if(!state?.ocdpTeamBoundary)window.history.pushState({...state,ocdpTeamBoundary:true},'',window.location.href);
+    const back=()=>{
+      if(window.location.pathname!==path)return;
+      if(path.startsWith('/anamnese/')){void router.navigate({to:'/outils',replace:true});return;}
+      window.dispatchEvent(new Event('ocdp-team-back'));
+      window.history.pushState({...window.history.state,ocdpTeamBoundary:true},'',window.location.href);
+    };
+    window.addEventListener('popstate',back);return()=>window.removeEventListener('popstate',back);
+  },[privateWorkspace,path,router]);
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}

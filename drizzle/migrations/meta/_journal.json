@@ -169,6 +169,13 @@
       "when": 1794756382751,
       "tag": "0023_document_links_and_clinical_revisions",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1794821861162,
+      "tag": "0024_agenda_change_reasons",
+      "breakpoints": true
     }
   ]
 }

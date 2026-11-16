@@ -12,7 +12,7 @@
 ## Application rules
 - Reuse Care Compass clinical form steps and field model under anamnesis modules; persist booking-linked records through authenticated RLS with optimistic version checks, never through source IndexedDB or public Drive access.
 - Monthly accounts are linked to bookings, explicitly marked performed, and editable only by active assigned practitioners or admins; CSV export neutralizes spreadsheet formulas.
-- Booking audit entries are append-only trigger records; resolve authenticated actors from protected team membership, and tag patient actions only after validating their private token.
+- Booking audit entries are append-only with protected actors and change reasons. Tag patient actions only after token validation; send one privacy-safe owner email per completed operation.
 - Patient chat validation accepts AI SDK step-start and reasoning parts with their metadata so accumulated multi-turn messages remain valid without transcript storage.
 - Patient AI uses AI Elements and a server-only streaming gateway with session-only messages; no transcript storage, so no patient history is retained by this application.
 - Patient booking changes require a high-entropy private token stored only as a hash; reserve time ranges before narrowly patching Google events to preserve their existing notes and attachments.
@@ -32,14 +32,14 @@
 - Upload clinical photos to the private clinical-photos bucket and persist storage paths, not embedded images or signed URLs, so photo access can expire and follow dossier permissions.
 - The team install manifest never enables offline patient caching, so closing or revoking a session does not leave an offline dossier copy.
 - Edit exact availability times in the existing authenticated window model; retain database conflict guards and test minute-level boundaries so planning edits cannot bypass booking constraints.
-- Share the private workspace between admin and tools; practitioner selection filters data without impersonating accounts or bypassing clinical permissions.
+- Share admin/tools; practitioner views filter authorized data, never impersonate. Back closes panels within the private workspace.
 - Delegate session persistence and token refresh to the generated auth client; do not add application age timers or MFA gates, while server-side validated identity, active membership and clinical consent checks preserve individual authorization.
 - Export private activity from authenticated period queries and enforce a single cabinet chair in both slot calculations and transaction-locked booking guards.
 - Create anamnesis records with a booking trigger and retain them after cancellation; financial PDFs use immutable numbered snapshots, authenticated account permissions and private storage, so archived documents remain reproducible.
 - WhatsApp opens a prefilled message with the revocable document link; financial email links use revocable hashed tokens, clinical links expire; managed emails have no attachments.
 - Financial document generation accepts incomplete optional issuer details without inventing values or claiming verified fiscal compliance; receipt-only disclaimers must never appear on invoices.
 - Archive daily clinical PDFs in limited-access Drive folders after audited authorization; immutable database revisions retain edits, caller permissions protect photos, initial copies use submitted identity only, and failed copies retry on reads/saves.
-- Share address-first validation, next-slot selection and calendar contacts; copy moved events with notes/attachments and retain transparent originals.
+- Share location/address validation and real slots; private Drive links use booking identity. Preserve notes/attachments when moving events.
 - Preserve and rotate all eligible practitioner slots to avoid array-order bias; never advertise slots without a writable calendar.
 - Financial PDFs mirror into the patient's private Drive folder, one file per document; embed the local HD logo, never fetch it.
 - Agenda shows Google/iCal events read-only, never imported.

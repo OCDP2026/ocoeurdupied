@@ -20,6 +20,7 @@ export default function PatientCalendar({ date, view, bookings, history, onSaved
   const [creating, setCreating] = useState<string | null>(null);
   const [external_, setExternal] = useState<ExternalCalendarEvent | null>(null);
   const [selected, setSelected] = useState<{ id: string; title: string; practitioner: string; archived: boolean; statusLabel: string } | null>(null);
+  useEffect(()=>{const back=()=>{setCreating(null);setSelected(null);setExternal(null);};window.addEventListener('ocdp-team-back',back);return()=>window.removeEventListener('ocdp-team-back',back);},[]);
   useEffect(() => {
     const api = calendar.current?.getApi();
     api?.changeView(views[view], date);
@@ -58,7 +59,7 @@ export default function PatientCalendar({ date, view, bookings, history, onSaved
     <Dialog open={creating !== null} onOpenChange={open => { if (!open) setCreating(null); }}>
       <DialogContent className="patient-calendar-dialog">
         <DialogTitle>Ajouter un rendez-vous</DialogTitle>
-        <DialogDescription>Encodez l’adresse du patient, puis continuez à l’heure choisie ou voyez les disponibilités.</DialogDescription>
+        <DialogDescription></DialogDescription>
         {creating && <TeamAppointmentEditor key={creating} initialStart={creating} initialPractitioner={defaultPractitioner} onSaved={onSaved} />}
         <Button variant="medicalOutline" onClick={() => setCreating(null)}>Fermer</Button>
       </DialogContent>

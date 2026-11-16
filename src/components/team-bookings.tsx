@@ -13,7 +13,7 @@ import { downloadTeamBlob, exportTeamPdf, exportTeamExcel } from '@/lib/team-exp
 import { PatientCheckout } from './patient-checkout';
 
 type Booking = Awaited<ReturnType<typeof getMonthlyBookings>>[number];
-type Audit = { id: string; action: string; actor_name: string; created_at: string; old_start: string | null; new_start: string | null };
+type Audit = { id: string; action: string; actor_name: string; created_at: string; old_start: string | null; new_start: string | null;change_reason:string|null };
 const date = new Intl.DateTimeFormat("fr-BE", { timeZone: "Europe/Brussels", dateStyle: "short", timeStyle: "short" });
 const euros = (cents: number) => (cents / 100).toLocaleString("fr-BE", { style: "currency", currency: "EUR" });
 
@@ -22,7 +22,7 @@ export function BookingHistory({ bookingId }: { bookingId: string }) {
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    supabase.from("booking_history").select("id,action,actor_name,created_at,old_start,new_start")
+    supabase.from("booking_history").select("id,action,actor_name,created_at,old_start,new_start,change_reason")
       .eq("booking_id", bookingId).order("created_at", { ascending: false }).then(({ data, error }) => {
         if (!active) return;
         if (error) setError("L’historique n’a pas pu être chargé.");
@@ -35,7 +35,7 @@ export function BookingHistory({ bookingId }: { bookingId: string }) {
     {error && <p role="alert">{error}</p>}
     {!error && rows.length === 0 && <p>Aucune action enregistrée depuis la mise en place de l’historique.</p>}
     <ol className="grid gap-3">{rows.map(row => <li key={row.id} className="border-l-2 border-border pl-3">
-      <p>{row.action} · <strong>{row.actor_name}</strong></p>
+      <p>{row.action} · <strong>{row.actor_name}</strong></p>{row.change_reason&&<p>Raison : {row.change_reason}</p>}
       <p className="text-sm text-muted-foreground">{date.format(new Date(row.created_at))}</p>
       {row.old_start && row.new_start && row.old_start !== row.new_start && <p className="text-sm">{date.format(new Date(row.old_start))} → {date.format(new Date(row.new_start))}</p>}
     </li>)}</ol>

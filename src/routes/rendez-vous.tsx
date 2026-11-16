@@ -309,10 +309,10 @@ function Booking() {
           </div>
 <div className="booking-fields">            {(
               <>
-                <p className="booking-hint wide">
+                {location === "domicile" && <p className="booking-hint wide">
                   <strong>Soin à domicile : 60 €. Les frais de parking éventuels sont à votre charge.</strong>{" "}
                   Indiquez dans les commentaires s’il est difficile de se garer dans votre rue.
-                </p>
+                </p>}
                 <label className="wide">
                   Adresse du patient (rue et numéro) *
                   <input required maxLength={200} value={form.street} onChange={set("street")} autoComplete="street-address" />

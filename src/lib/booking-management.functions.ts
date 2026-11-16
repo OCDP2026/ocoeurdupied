@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { calendarPatientFields } from "./calendar-patient";
+
 import { dateSchema } from "./booking-schema";
 import { canReschedule, cancellationTerms, requiresDeposit } from "./cabinet-policy";
 const tokenSchema = z.string().regex(/^[a-f0-9]{64}$/);
@@ -35,6 +35,7 @@ export const changeManagedBooking = createServerFn({ method: "POST" })
         date: dateSchema.optional(),
         start: z.number().int().optional(),
         acceptFee: z.boolean().default(false),
+        changeReason:z.string().trim().min(1).max(500),
       })
       .parse(d),
   )
@@ -88,6 +89,7 @@ export const changeManagedBooking = createServerFn({ method: "POST" })
       .from("bookings")
       .update({
         last_actor_name: "Patient (lien personnel)",
+        change_reason:data.changeReason,
         last_actor_id: null,
         change_original_start: b.starts_at,
         operation_id: operation,
@@ -109,11 +111,12 @@ export const changeManagedBooking = createServerFn({ method: "POST" })
     if (lockError || !locked)
       return { error: "Ce créneau ne peut plus être modifié. Contactez le cabinet." };
     try {
+      const {calendarDossierFields}=await import('./calendar-dossier.server');
       const { patchEvent, copyMovedEvent } = await import("./google-calendar.server");
       let eventId=b.calendar_event_id;
       if(data.action==='reschedule') {
         await patchEvent(practitioner,b.calendar_event_id,{transparency:'transparent',colorId:'8'});
-        eventId=await copyMovedEvent(practitioner,b.calendar_event_id,practitioner,{id:operation.replaceAll('-',''),colorId:practitioner==='lucie'?'3':'5',...calendarPatientFields({firstName:b.first_name,lastName:b.last_name,birthDate:b.birth_date,phone:b.phone,email:b.email??'',address:b.address,sector:b.sector}),start:{dateTime:new Date(data.start??0).toISOString(),timeZone:'Europe/Brussels'},end:{dateTime:new Date((data.start??0)+Date.parse(b.ends_at)-Date.parse(b.starts_at)).toISOString(),timeZone:'Europe/Brussels'}});
+        eventId=await copyMovedEvent(practitioner,b.calendar_event_id,practitioner,{id:operation.replaceAll('-',''),colorId:practitioner==='lucie'?'3':'5',...await calendarDossierFields(b.id,{firstName:b.first_name,lastName:b.last_name,birthDate:b.birth_date,phone:b.phone,email:b.email??'',address:b.address,sector:b.sector}),start:{dateTime:new Date(data.start??0).toISOString(),timeZone:'Europe/Brussels'},end:{dateTime:new Date((data.start??0)+Date.parse(b.ends_at)-Date.parse(b.starts_at)).toISOString(),timeZone:'Europe/Brussels'}});
       }
       if(data.action==='cancel')
       await patchEvent(
@@ -122,7 +125,7 @@ export const changeManagedBooking = createServerFn({ method: "POST" })
         data.action === "cancel"
           ? { transparency: "transparent", colorId: "8" }
           : {
-              ...calendarPatientFields({firstName:b.first_name,lastName:b.last_name,birthDate:b.birth_date,phone:b.phone,email:b.email??'',address:b.address,sector:b.sector}),
+              ...await calendarDossierFields(b.id,{firstName:b.first_name,lastName:b.last_name,birthDate:b.birth_date,phone:b.phone,email:b.email??'',address:b.address,sector:b.sector}),
               start: {
                 dateTime: new Date(data.start ?? 0).toISOString(),
                 timeZone: "Europe/Brussels",
@@ -184,6 +187,8 @@ export const changeManagedBooking = createServerFn({ method: "POST" })
           console.error("Update email failed", mailError);
         }
       }
+      const {notifyAgendaChange}=await import('./agenda-notification.server');
+      await notifyAgendaChange(data.action==='cancel'?'annulation':'modification',operation);
       return {
         ok: true,
         message:

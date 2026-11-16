@@ -10,7 +10,7 @@ import {
   appointmentDuration,
 } from "./booking-rules";
 import { requiresDeposit } from "./cabinet-policy";
-import { calendarPatientFields } from "./calendar-patient";
+
 import { bookingSchema, dateSchema, patientPractitionerIds } from "./booking-schema";
 import { practitionerSlots } from './practitioner-slots';
 
@@ -121,11 +121,12 @@ export const createBooking = createServerFn({ method: "POST" })
       };
     }
     try {
+      const {calendarDossierFields}=await import('./calendar-dossier.server');
       const event = await insertEvent(p.id, {
         id: reservation.id.replaceAll("-", ""),
         summary: `${data.lastName.slice(0,1).toUpperCase()}.${data.firstName.slice(0,1).toUpperCase()}. — ${data.location === "cabinet" ? "Cabinet" : "Domicile"}`,
         colorId: p.bookingColorId,
-        ...calendarPatientFields({...data, address, sector}),
+        ...await calendarDossierFields(reservation.id,{...data, address, sector}),
 
         start: { dateTime: new Date(data.start).toISOString(), timeZone: "Europe/Brussels" },
         end: { dateTime: new Date(end).toISOString(), timeZone: "Europe/Brussels" },
@@ -155,6 +156,8 @@ export const createBooking = createServerFn({ method: "POST" })
         // The booking is confirmed; the page still shows the private link.
         console.error("Confirmation email failed", mailError);
       }
+      const {notifyAgendaChange}=await import('./agenda-notification.server');
+      await notifyAgendaChange('création',reservation.id);
       return {
         ok: true as const,
         managementToken,

@@ -21,6 +21,11 @@ describe('correctifs après tests', () => {
       expect(fields.location).toContain(value); expect(fields.description).toContain(value);
     }
   });
+  it('ajoute le lien Drive privé et le lien anamnèse au rendez-vous Google',()=>{
+    const fields=calendarPatientFields({firstName:'Test',lastName:'Exemple',birthDate:'1970-01-02',phone:'0470000000',email:'test@example.be',address:'Rue Exemple 12',bookingId:'booking-test',dossierUrl:'https://drive.google.com/drive/folders/private-test'});
+    expect(fields.description).toContain('https://drive.google.com/drive/folders/private-test');
+    expect(fields.description).toContain('https://ocoeurdupied.be/anamnese/booking-test');
+  });
   it('affiche Sophie Peggy Lucie sans fusionner les droits ni inventer de compte', () => {
     const options=practitionerOptions([{display_name:'Sophie',user_id:'s1'},{display_name:'Sophie',user_id:'s2'},{display_name:'Peggy',user_id:null},{display_name:'Lucie',user_id:null}]);
     expect(options.map(o=>o.name)).toEqual(['Sophie','Peggy','Lucie']);

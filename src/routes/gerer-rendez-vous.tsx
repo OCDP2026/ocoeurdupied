@@ -33,6 +33,7 @@ function Manage() {
   const [slots, setSlots] = useState<number[]>([]);
   const [start, setStart] = useState<number | null>(null);
   const [accepted, setAccepted] = useState(false);
+  const [changeReason,setChangeReason]=useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const read = useServerFn(getManagedBooking);
@@ -67,6 +68,7 @@ function Manage() {
     ? cancellationTerms(Date.parse(b.starts_at), Date.now(), b.deposit_paid_cents)
     : null;
   async function act(action: "cancel" | "reschedule") {
+    if(!changeReason.trim()){setNotice("Indiquez la raison de votre demande.");return;}
     setBusy(true);
     try {
       const r = await change({
@@ -74,6 +76,7 @@ function Manage() {
           token,
           action,
           acceptFee: accepted,
+          changeReason,
           ...(action === "reschedule" && start !== null ? { date, start } : {}),
         },
       });
@@ -114,6 +117,7 @@ function Manage() {
             <p className="booking-hint">
               Avec {b.practitioner} · {b.location === "cabinet" ? "Au cabinet" : "À domicile"}
             </p>
+            {b.status === "confirmed" && <label className="grid gap-2">Raison de votre demande<textarea className="input" maxLength={500} value={changeReason} onChange={e=>setChangeReason(e.target.value)}/></label>}
             {b.status === "confirmed" ? (
               <>
                 {canReschedule(Date.parse(b.starts_at), Date.now()) && (

@@ -14,17 +14,17 @@ const day = (s: string) => s ? new Date(s.length === 10 ? `${s}T12:00:00Z` : s).
 const euros = (c: number) => (c / 100).toLocaleString('fr-BE', { style: 'currency', currency: 'EUR' });
 const methods: Record<string, string> = { cash: 'Espèces', payconiq: 'Payconiq', transfer: 'Virement', invoice: 'À payer (facture)' };
 
-export function TeamDocuments({ admin }: { admin: boolean }) {
+export function TeamDocuments({ admin,selectedName }: { admin: boolean;selectedName?:string|undefined }) {
   const list = useServerFn(listAllPatientDocuments), mail = useServerFn(sendPatientDocumentEmail), archiveAll = useServerFn(archiveAllDocumentsToDrive), link = useServerFn(getPatientDocumentLink);
   const [rows, setRows] = useState<DocumentRow[] | null>(null);
   const [query, setQuery] = useState(''); const [kind, setKind] = useState<'all' | 'invoice' | 'receipt'>('all');
   const [message, setMessage] = useState(''); const [busy, setBusy] = useState('');
   useEffect(() => { void list().then(setRows).catch(() => { setRows([]); setMessage('Les factures ne peuvent pas être chargées. Reconnectez-vous.'); }); }, [list]);
-  const shown = useMemo(() => filterDocuments(rows ?? [], query, kind), [rows, query, kind]);
+  const shown = useMemo(() => filterDocuments((rows ?? []).filter(r=>!selectedName||r.practitioner.toLowerCase()===selectedName.toLowerCase()), query, kind), [rows, query, kind,selectedName]);
   async function run(id: string, fn: () => Promise<string>) { setBusy(id); setMessage(''); try { setMessage(await fn()); } catch (e) { setMessage(e instanceof Error ? e.message : 'Action interrompue.'); } finally { setBusy(''); } }
   async function download(r: DocumentRow) { if (!r.storagePath) throw new Error('PDF pas encore archivé.'); const { data, error } = await supabase.storage.from('patient-documents').download(r.storagePath); if (error || !data) throw new Error('Téléchargement refusé.'); downloadTeamBlob(data, `${r.number}.pdf`); }
   return <section className="grid gap-4" aria-labelledby="documents-title">
-    <div className="flex flex-wrap items-end justify-between gap-3"><h2 id="documents-title" className="text-xl font-semibold">Factures & reçus de tous les patients</h2>
+    <div className="flex flex-wrap items-end justify-between gap-3"><h2 id="documents-title" className="text-xl font-semibold">Factures & reçus{selectedName?` · ${selectedName}`:' de tous les patients'}</h2>
       {admin && <Button variant="medicalOutline" disabled={!!busy} onClick={() => void run('drive', async () => { const r = await archiveAll(); return `${r.copied} document(s) rangé(s) dans les dossiers patients du Drive${r.failed ? ` · ${r.failed} à réessayer` : ''}.`; })}><FolderHeart />Ranger tout dans le Drive</Button>}</div>
     <div className="billing-search">
       <Search className="billing-search-icon" aria-hidden />

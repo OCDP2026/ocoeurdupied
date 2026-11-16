@@ -170,6 +170,7 @@ export type Database = {
           actor_id: string | null
           actor_name: string
           booking_id: string
+          change_reason: string | null
           created_at: string
           id: string
           new_start: string | null
@@ -182,6 +183,7 @@ export type Database = {
           actor_id?: string | null
           actor_name: string
           booking_id: string
+          change_reason?: string | null
           created_at?: string
           id?: string
           new_start?: string | null
@@ -194,6 +196,7 @@ export type Database = {
           actor_id?: string | null
           actor_name?: string
           booking_id?: string
+          change_reason?: string | null
           created_at?: string
           id?: string
           new_start?: string | null
@@ -221,6 +224,7 @@ export type Database = {
           cancelled_at: string | null
           care: string
           change_original_start: string | null
+          change_reason: string | null
           checkout_session_id: string | null
           created_at: string
           deposit_paid_cents: number
@@ -260,6 +264,7 @@ export type Database = {
           cancelled_at?: string | null
           care: string
           change_original_start?: string | null
+          change_reason?: string | null
           checkout_session_id?: string | null
           created_at?: string
           deposit_paid_cents?: number
@@ -299,6 +304,7 @@ export type Database = {
           cancelled_at?: string | null
           care?: string
           change_original_start?: string | null
+          change_reason?: string | null
           checkout_session_id?: string | null
           created_at?: string
           deposit_paid_cents?: number

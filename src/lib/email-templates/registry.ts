@@ -21,8 +21,10 @@ import { template as bookingConfirmation } from './booking-confirmation'
 import { template as bookingReminder } from './booking-reminder'
 import { template as bookingUpdate } from './booking-update'
 import { template as patientDocument } from './patient-document'
+import { template as agendaChange } from './agenda-change'
 
 export const TEMPLATES: Record<string, TemplateEntry> = {
+  'agenda-change': agendaChange,
   'patient-document': patientDocument,
   'booking-confirmation': bookingConfirmation,
   'booking-reminder': bookingReminder,

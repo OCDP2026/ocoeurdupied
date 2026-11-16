@@ -1,4 +1,6 @@
 # Référencement (SEO)
+- [x] Ajustements du 16 novembre : vues Peggy/Lucie, semaine initiale, retour GSM, alertes privées avec raisons, lieux et premiers créneaux équipe ; vérifiés connecté PC/GSM. 24 rendez-vous Google complétés avec liens ; deux événements Google introuvables (404), aucune réservation recréée.
+- [ ] Réception réelle des nouvelles alertes agenda : à confirmer lors du prochain changement réel ; aucun rendez-vous fictif créé pour déclencher un e-mail.
 - [x] Étape 1 : adresses officielles des pages, robots.txt, plan du site, accueil (titre, H1, texte, fiche entreprise), 5 pages de soins, tarifs, mentions légales, confidentialité, pied de page, bouton Appeler, page 404
 - [x] Étape 2 : /pedicure-a-domicile + pages communes, /conseils (5 articles), /contact avec carte Google, /equipe (Person), FAQ enrichie — après validation de la cliente
 - [x] Images en WebP, vitesse mobile
@@ -88,7 +90,7 @@
 
 # Finalisation équipe (15/11)
 - [x] Agendas Google de Peggy et Lucie affichés dans l’agenda de l’application (lecture seule)
-- [ ] TimeTree 2026 : aucun accès automatique possible ; nécessite un export fourni par la cliente
+- [ ] TimeTree 2026 reporté par la cliente : attendre ses captures d’écran.
 - [x] Factures et reçus copiés dans le dossier Drive du patient
 - [x] Ajout d’un rendez-vous en touchant une heure du calendrier (PC et téléphone)
 - [x] Logo net sur factures et reçus

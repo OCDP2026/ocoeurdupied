@@ -22,6 +22,11 @@ function driveRequester() {
   };
 }
 type DriveRequest = NonNullable<ReturnType<typeof driveRequester>>;
+/** Caller has authorized the booking; only submitted identity is used, never clinical fields. */
+export async function patientDriveFolderUrl(patient:{nom:string;prenom:string;naissance:string}) {
+  const request=driveRequester();if(!request)return null;
+  try{const id=await patientFolder(request,patient);return id?`https://drive.google.com/drive/folders/${id}`:null;}catch{return null;}
+}
 /** Finds or creates the private patient folder (same key for anamnesis, invoices and receipts). */
 async function patientFolder(request: DriveRequest, patient: {nom?:string;prenom?:string;naissance?:string}) {
   const folder = await (await request(`/drive/v3/files/${CLINICAL_DRIVE_FOLDER}?fields=inheritedPermissionsDisabled,permissions(type,role,permissionDetails)`)).json();
