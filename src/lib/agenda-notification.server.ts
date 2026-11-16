@@ -1,9 +1,9 @@
 import {agendaNotice} from './agenda-policy';
-const OWNER='sophielincz76@gmail.com';
+const OWNERS=['sophielincz.ocdp@gmail.com','info.ocdp@gmail.com','agenda.ocdp@gmail.com'];
 const PRACTITIONER_EMAILS:Record<string,string>={peggy:'peggy.teteauxpieds@gmail.com',lucie:'soinslucie@gmail.com'};
 export function agendaAlertRecipients(practitioner?:string|null){
   const own=practitioner?PRACTITIONER_EMAILS[practitioner.trim().toLowerCase()]:undefined;
-  return own?[OWNER,own]:[OWNER];
+  return own?[...OWNERS,own]:[...OWNERS];
 }
 export async function notifyAgendaChange(action:'création'|'modification'|'annulation',operation:string,practitioner?:string|null) {
   try {
