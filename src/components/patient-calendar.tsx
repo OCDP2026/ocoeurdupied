@@ -8,6 +8,7 @@ import frLocale from '@fullcalendar/core/locales/fr';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
 import { TeamAppointmentEditor } from './team-appointment-editor';
+import { agendaTitle } from '@/lib/appointment-title';
 import { patientCalendarEvents, externalCalendarEvents, type CalendarBooking, type CalendarHistory, type ExternalCalendarEvent } from '@/lib/patient-calendar';
 import type { CalendarView } from '@/lib/booking-flow';
 
@@ -29,7 +30,7 @@ export default function PatientCalendar({ date, view, bookings, history, onSaved
     if (!focusId) return;
     const booking = bookings.find(b => b.id === focusId);
     if (booking) setSelected({
-      id: booking.id, title: `${booking.first_name} ${booking.last_name}`, practitioner: booking.practitioner,
+      id: booking.id, title: agendaTitle({ lastName: booking.last_name, firstName: booking.first_name, birthDate: booking.birth_date, address: booking.address, sector: booking.sector, location: booking.location }), practitioner: booking.practitioner,
       archived: booking.status === 'cancelled', statusLabel: booking.status === 'cancelled' ? 'Annulé' : '',
     });
   }, [focusId, bookings]);

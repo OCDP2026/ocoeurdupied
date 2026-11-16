@@ -1,3 +1,4 @@
+import { googleEventTitle } from './appointment-title';
 import { createServerFn } from '@tanstack/react-start';
 import { appointmentFields, appointmentDraft } from './team-appointment-fields';
 
@@ -42,7 +43,7 @@ export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([req
  const id=reserved.data.id;
  try{
   const {calendarDossierFields}=await import('./calendar-dossier.server');
-  const body=data.action==='cancel'?{transparency:'transparent',colorId:'8'}:{colorId:practitioners.find(p=>p.name===data.practitioner)?.bookingColorId,...await calendarDossierFields(id,{...data,address:data.address,sector:data.sector}),summary:`${data.lastName.slice(0,1)}.${data.firstName.slice(0,1)}. — ${data.location==='cabinet'?'Cabinet':'Domicile'}`,start:{dateTime:data.starts,timeZone:'Europe/Brussels'},end:{dateTime:new Date(end).toISOString(),timeZone:'Europe/Brussels'}};
+  const body=data.action==='cancel'?{transparency:'transparent',colorId:'8'}:{colorId:practitioners.find(p=>p.name===data.practitioner)?.bookingColorId,...await calendarDossierFields(id,{...data,address:data.address,sector:data.sector}),summary:googleEventTitle(data),start:{dateTime:data.starts,timeZone:'Europe/Brussels'},end:{dateTime:new Date(end).toISOString(),timeZone:'Europe/Brussels'}};
   let eventId=old?.data?.calendar_event_id;
   if(eventId&&old?.data&&moved){await patchEvent(old.data.practitioner.toLowerCase(),eventId,{transparency:'transparent',colorId:'8'});const {copyMovedEvent}=await import('./google-calendar.server');eventId=await copyMovedEvent(old.data.practitioner.toLowerCase(),eventId,key,{...body,id:operation.replaceAll('-','')});}else if(eventId)await patchEvent(key,eventId,body);else if(data.action==='save'){const event=await insertEvent(key,{...body,id:id.replaceAll('-','')});eventId=event.id;}
   const final=await context.supabase.from('bookings').update({status:data.action==='cancel'?'cancelled':'confirmed',operation_id:null,calendar_event_id:eventId??null,...(moved?{rescheduled_at:new Date().toISOString(),reschedule_count:(old?.data?.reschedule_count??0)+1}:{}),...(data.action==='cancel'?{cancelled_at:new Date().toISOString()}:{})}).eq('id',id).eq('operation_id',operation);

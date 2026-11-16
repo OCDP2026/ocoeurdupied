@@ -1,6 +1,8 @@
+import { agendaTitle } from './appointment-title';
 export type CalendarBooking = {
   id: string; starts_at: string; ends_at: string; practitioner: string;
   first_name: string; last_name: string; location: string; status: string;
+  birth_date?: string | null; address?: string | null; sector?: string | null;
 };
 export type CalendarHistory = {
   id: string; booking_id: string; old_start: string | null;
@@ -10,7 +12,7 @@ export type CalendarHistory = {
 export function patientCalendarEvents(bookings: CalendarBooking[], history: CalendarHistory[]) {
   return [
     ...bookings.map(b => ({
-      id: b.id, title: `${b.first_name} ${b.last_name}`, start: b.starts_at, end: b.ends_at,
+      id: b.id, title: agendaTitle({ lastName: b.last_name, firstName: b.first_name, birthDate: b.birth_date, address: b.address, sector: b.sector, location: b.location }), start: b.starts_at, end: b.ends_at,
       classNames: ['patient-event', `patient-${b.practitioner.toLowerCase()}`, ...(b.status === 'cancelled' ? ['patient-archived'] : [])],
       extendedProps: { bookingId: b.id, practitioner: b.practitioner, location: b.location, archived: b.status === 'cancelled', statusLabel: b.status === 'cancelled' ? 'Annulé' : '' },
     })),

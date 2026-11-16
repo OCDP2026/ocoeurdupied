@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
 export const activatePractitioner = createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
- .inputValidator(d=>z.object({name:z.enum(['Peggy','Lucie']),password:z.string().min(8).max(128)}).parse(d))
+ .inputValidator(d=>z.object({name:z.enum(['Peggy','Lucie']),password:z.string().min(6).max(128)}).parse(d))
  .handler(async({data,context})=>{
   const {data:allowed}=await context.supabase.rpc('is_team_member',{_user_id:context.userId});
   const {data:admin}=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});
@@ -31,7 +31,7 @@ export const requirePractitionerPasswordChange = createServerFn({method:'POST'})
   return {ok:true};
  });
 export const completeInitialPasswordChange = createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
- .inputValidator(d=>z.object({currentPassword:z.string().min(1).max(128),password:z.string().min(10).max(128)}).refine(d=>d.password!==d.currentPassword,'Choisissez un nouveau mot de passe.').parse(d))
+ .inputValidator(d=>z.object({currentPassword:z.string().min(1).max(128),password:z.string().min(6).max(128)}).refine(d=>d.password!==d.currentPassword,'Choisissez un nouveau mot de passe.').parse(d))
  .handler(async({data,context})=>{
   const {data:required}=await context.supabase.rpc('requires_initial_password_change');
   if(!required)throw new Error('Changement initial non disponible.');

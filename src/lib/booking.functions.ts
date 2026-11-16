@@ -1,3 +1,4 @@
+import { googleEventTitle } from './appointment-title';
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -124,7 +125,7 @@ export const createBooking = createServerFn({ method: "POST" })
       const {calendarDossierFields}=await import('./calendar-dossier.server');
       const event = await insertEvent(p.id, {
         id: reservation.id.replaceAll("-", ""),
-        summary: `${data.lastName.slice(0,1).toUpperCase()}.${data.firstName.slice(0,1).toUpperCase()}. — ${data.location === "cabinet" ? "Cabinet" : "Domicile"}`,
+        summary:googleEventTitle(data),
         colorId: p.bookingColorId,
         ...await calendarDossierFields(reservation.id,{...data, address, sector}),
 
