@@ -27,7 +27,9 @@ export const getTeamCalendarEvents = createServerFn({ method: 'POST' }).middlewa
     const seen = new Set<string>();
     const result: ExternalCalendarEvent[] = [];
     for (const e of events) {
-      if (e.holiday || appIds.has(e.id) || appIds.has((e.iCalUID ?? '').split('@')[0] ?? '')) continue;
+      // Site bookings (and their agenda.ocdp mirror copies ending in "ocdp") are already shown from the database.
+      const uid = (e.iCalUID ?? '').split('@')[0] ?? '';
+      if (e.holiday || [e.id, uid].some(x => appIds.has(x) || appIds.has(x.replace(/ocdp$/, '')))) continue;
       if (!admin && e.practitioner !== own) continue;
       const start = e.start.dateTime ?? e.start.date; const end = e.end.dateTime ?? e.end.date;
       if (!start || !end) continue;

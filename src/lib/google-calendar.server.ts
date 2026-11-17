@@ -110,6 +110,9 @@ export async function listEvents(timeMin: string, timeMax: string) {
   // Prefer live API occurrences (iCal omits colors); unmatched feed events block conservatively.
   const extra = ical.filter(
     (event) =>
+      // Sophie's feed is her personal calendar: only site bookings count there.
+      (event.practitioner !== "sophie" || (event.description ?? "").includes("[Coordonnées ÔCDP]")) &&
+      !(event.id ?? "").endsWith(MIRROR) && !(event.iCalUID ?? "").split("@")[0]?.endsWith(MIRROR) &&
       !google.some(
         (candidate) =>
           candidate.iCalUID === event.iCalUID &&
