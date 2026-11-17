@@ -216,6 +216,7 @@ export type Database = {
       }
       bookings: {
         Row: {
+          access_notes: string | null
           address: string
           admin_override: boolean
           availability_id: string | null
@@ -258,6 +259,7 @@ export type Database = {
           terms_accepted_at: string | null
         }
         Insert: {
+          access_notes?: string | null
           address: string
           admin_override?: boolean
           availability_id?: string | null
@@ -300,6 +302,7 @@ export type Database = {
           terms_accepted_at?: string | null
         }
         Update: {
+          access_notes?: string | null
           address?: string
           admin_override?: boolean
           availability_id?: string | null
