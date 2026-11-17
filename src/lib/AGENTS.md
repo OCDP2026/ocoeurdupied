@@ -3,3 +3,4 @@
 - Keep specialization education browser-safe and separate from scheduling rules; distinguish general guidance from medical red flags and diagnosis.
 - Keep specialization artwork in a browser-safe image map, reusing approved service artwork; downloadable guides use CDN asset pointers.
 - Resume legacy Drive anamneses only after audited clinical authorization and birth-date verification; retain original documents and full source text, with idempotent imports and optimistic writes.
+- Import old Drive patient folders one at a time, admin-only, after name and birth-date confirmation against an existing booking.
