@@ -225,6 +225,13 @@
       "when": 1794911473243,
       "tag": "0031_booking_extra_emails",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1794911902466,
+      "tag": "0032_admin_override_allows_overlap",
+      "breakpoints": true
     }
   ]
 }

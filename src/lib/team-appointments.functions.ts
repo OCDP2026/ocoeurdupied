@@ -98,7 +98,7 @@ export const purgeCancelledAppointment=createServerFn({method:'POST'}).middlewar
 });
 
 function refusalMessage(db:string,forced:boolean){
- if(/déjà occupée|bookings_no_overlap|travel_no_overlap/i.test(db))return forced?'Réservation refusée : la praticienne a déjà un rendez-vous qui se chevauche avec cette heure. Choisissez une heure après la fin de ce soin.':'Réservation refusée : la praticienne a déjà un rendez-vous à cette heure (ou la marge de trajet de 30 min n’est pas respectée). Cochez « Encodage forcé (admin) » pour ignorer la marge.';
+ if(/déjà occupée|bookings_no_overlap|travel_no_overlap/i.test(db))return forced?'Réservation refusée : conflit avec un autre rendez-vous.':'Réservation refusée : la praticienne a déjà un rendez-vous à cette heure (ou la marge de trajet de 30 min n’est pas respectée). Cochez « Encodage forcé (admin) » pour ignorer la marge.';
  if(/Capacité du cabinet/i.test(db))return 'Réservation refusée : le fauteuil du cabinet est déjà occupé à cette heure.';
  if(/Jour off|Aucune plage|Cabinet fermé|Tournée domicile|flexible/i.test(db))return 'Réservation refusée : hors des horaires de la praticienne. Cochez « Encodage forcé (admin) » pour l’encoder quand même.';
  return 'Réservation refusée : ce créneau est occupé ou vos horaires ne le permettent pas.';

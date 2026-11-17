@@ -31,7 +31,9 @@ ROLLBACK;`;
 describe.skipIf(!databaseAvailable)('Forçage admin — vrais contrôles, sans conservation', () => {
   it('accepte un domicile 30 minutes après la fin du précédent malgré ses marges', () => checkReservation(true, '10:30', 'domicile', true));
   it('accepte deux soins consécutifs sans marge en forçage', () => checkReservation(true, '10:00', 'domicile', true));
-  it('refuse un chevauchement réel même forcé', () => checkReservation(true, '09:30', 'domicile', false));
+  it('accepte temporairement un chevauchement en forçage admin', () => checkReservation(true, '09:30', 'domicile', true));
+  it('refuse un chevauchement sans forçage', () => checkReservation(false, '09:30', 'domicile', false));
+  it('refuse un chevauchement forcé sans compte admin', () => checkReservation(true, '09:30', 'domicile', false, 'Lucie', 'domicile', false));
   it('conserve les marges sans forçage', () => checkReservation(false, '10:30', 'domicile', false));
   it('conserve le fauteuil unique même forcé', () => checkReservation(true, '09:30', 'cabinet', false, 'Peggy', 'cabinet'));
   it('refuse le contournement des marges sans compte admin', () => checkReservation(true, '10:30', 'domicile', false, 'Lucie', 'domicile', false));
