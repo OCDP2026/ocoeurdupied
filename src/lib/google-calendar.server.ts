@@ -10,13 +10,10 @@ const PRACTITIONER_CALENDARS = [
     id: "e0fb21e5619fbb2ffbaeb17707be29e77d21dde48ef925620c75eed3c6da72eb@group.calendar.google.com",
     practitioner: "peggy",
   },
+  // Sophie's own Google calendar (sophielincz.ocdp@gmail.com), never shown on the public site.
+  { id: "sophielincz.ocdp@gmail.com", practitioner: "sophie" },
 ] as const;
-// Sophie has no dedicated subcalendar: her team-entered bookings are written to the main team
-// calendar with her color, which listEvents already reads and attributes by color.
-const WRITE_CALENDARS: { id: string; practitioner: string }[] = [
-  ...PRACTITIONER_CALENDARS,
-  { id: TEAM_CALENDAR, practitioner: "sophie" },
-];
+const WRITE_CALENDARS: readonly { id: string; practitioner: string }[] = PRACTITIONER_CALENDARS;
 const writeCalendarId = (practitioner: string) => WRITE_CALENDARS.find((c) => c.practitioner === practitioner)?.id;
 
 export function hasBookingCalendar(practitioner: string) {
