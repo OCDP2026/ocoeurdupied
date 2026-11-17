@@ -105,7 +105,10 @@ async function importVisitFolders(request:(path:string,init?:RequestInit)=>Promi
   }
   visits.push(legacyVisit(sub.id,date,notes.filter(Boolean).join('\n\n'),photos));changed=true;
  }
+ const own=visits.findIndex(v=>!v.id.startsWith('drive-'));
+ if(own>0){visits.unshift(...visits.splice(own,1));changed=true;}
  if(!changed)return patient;
- visits.sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999'));
+ // visits[0] stays the current booking's visit; older Drive visits follow, newest first.
+ visits.splice(1,visits.length,...visits.slice(1).sort((a,b)=>(b.date||'').localeCompare(a.date||'')));
  return {...patient,visits,updatedAt:new Date().toISOString()};
 }
