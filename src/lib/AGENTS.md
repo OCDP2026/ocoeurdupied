@@ -4,3 +4,4 @@
 - Keep specialization artwork in a browser-safe image map, reusing approved service artwork; downloadable guides use CDN asset pointers.
 - Resume legacy Drive anamneses only after audited clinical authorization and birth-date verification; retain original documents and full source text, with idempotent imports and optimistic writes.
 - Import old Drive patient folders one at a time, admin-only, after name and birth-date confirmation against an existing booking.
+- Merge dated legacy visit sub-folders once each, copying their photos into private clinical storage by path.

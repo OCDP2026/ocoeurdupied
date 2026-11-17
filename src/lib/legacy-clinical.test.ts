@@ -17,3 +17,9 @@ it('conserve intégralement le texte et ne réimporte pas la même anamnèse',()
  expect(importLegacyDocument('24/02/24 : suivi et photos',result,'old-document').visits).toHaveLength(2);
 });
 it('lit les tableaux Google sans perdre les cellules',()=>expect(documentText([{table:{tableRows:[{tableCells:[{content:[{paragraph:{elements:[{textRun:{content:'DATE\n'}}]}}]},{content:[{paragraph:{elements:[{textRun:{content:'24/02/24\n'}}]}}]}]}]}}])).toBe('DATE | 24/02/24\n'));
+import { legacyVisitDate } from './legacy-clinical';
+import { it as visitIt, expect as visitExpect } from 'vitest';
+visitIt('reads the visit date of old Drive visit folders', () => {
+  visitExpect(legacyVisitDate('5 - 15.10.26 - VEREECKEN Robby')).toBe('2026-10-15');
+  visitExpect(legacyVisitDate('VEREECKEN Robby - 04.01.1985')).toBe('');
+});

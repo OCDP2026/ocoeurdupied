@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Patient } from './anamnesis/model';
 import type { Json } from '@/integrations/supabase/types';
-import { documentText, importLegacyDocument, legacyBirthDate, legacyFolderMatches } from './legacy-clinical';
+import { documentText, importLegacyDocument, legacyVisit, legacyVisitDate, legacyBirthDate, legacyFolderMatches } from './legacy-clinical';
 import { CLINICAL_DRIVE_FOLDER, privateClinicalFolder } from './clinical-drive-policy';
 import { patientFolder, archiveClinicalDossier } from './clinical-drive.server';
 type Tab = {documentTab?:{body?:{content?:Parameters<typeof documentText>[0]} };childTabs?:Tab[]};
@@ -30,7 +30,15 @@ export async function resumeLegacyClinical(bookingId:string, client:SupabaseClie
  }while(token);
  if(candidates.length>1)throw new Error('Plusieurs dossiers portent cette identité : vérification nécessaire avant de les rapprocher.');
  const candidate=candidates[0];if(!candidate)return result;
- if(patient.driveFileId===`folder:${candidate.id}`){await patientFolder(request,patient,candidate.id);return result;}
+ if(patient.driveFileId===`folder:${candidate.id}`){
+  await patientFolder(request,patient,candidate.id);
+  const merged=await importVisitFolders(request,candidate.id,patient,bookingId,client);
+  if(merged===patient)return result;
+  const saved=await client.rpc('write_clinical_dossier',{_booking_id:bookingId,_version:result.record.version,_dossier:merged as unknown as Json});
+  if(saved.error||!saved.data)throw new Error('La fiche a changé pendant la reprise. Rechargez-la.');
+  await archiveClinicalDossier(bookingId,saved.data,merged,client);
+  return {...result,record:{dossier:merged,version:saved.data}};
+ }
  const permissions=await (await request(`/drive/v3/files/${candidate.id}?fields=permissions(type,role,permissionDetails)`)).json();
  if(!privateClinicalFolder(permissions))throw new Error('L’ancienne anamnèse doit être privée avant sa reprise.');
  const q=`'${candidate.id}' in parents and trashed=false and mimeType='application/vnd.google-apps.document'`;
@@ -51,6 +59,7 @@ export async function resumeLegacyClinical(bookingId:string, client:SupabaseClie
  }
  if(!verified)throw new Error('Date de naissance manquante dans l’ancien dossier : vérification nécessaire, aucun doublon créé.');
  for(const original of originals)patient=importLegacyDocument(original.text,patient,original.id);
+ patient=await importVisitFolders(request,candidate.id,patient,bookingId,client);
  patient={...patient,driveFileId:`folder:${candidate.id}`,updatedAt:new Date().toISOString()};
  const saved=await client.rpc('write_clinical_dossier',{_booking_id:bookingId,_version:result.record.version,_dossier:patient as unknown as Json});
  if(saved.error||!saved.data)throw new Error('La fiche a changé pendant la reprise. Rechargez-la.');
@@ -72,4 +81,31 @@ export async function listLegacyFolders() {
   folders.push(...(page.files??[]).map((f:{id:string;name:string})=>({id:f.id,name:f.name,suggestedBirthDate:legacyBirthDate(f.name)})));token=page.nextPageToken??'';
  }while(token);
  return folders;
+}
+
+/** Merges dated visit sub-folders (photos + text notes) once each; photos go to private clinical storage. */
+async function importVisitFolders(request:(path:string,init?:RequestInit)=>Promise<Response>,folderId:string,patient:Patient,bookingId:string,client:SupabaseClient):Promise<Patient>{
+ const q=`'${folderId}' in parents and trashed=false and mimeType='application/vnd.google-apps.folder'`;
+ const subs=((await (await request(`/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name)&pageSize=200`)).json()).files??[]) as {id:string;name:string}[];
+ const visits=[...patient.visits];let changed=false;
+ for(const sub of subs){
+  const date=legacyVisitDate(sub.name);if(!date||visits.some(v=>v.id===`drive-visit-${sub.id}`))continue;
+  const fq=`'${sub.id}' in parents and trashed=false`;
+  const files=((await (await request(`/drive/v3/files?q=${encodeURIComponent(fq)}&fields=files(id,name,mimeType)&pageSize=200`)).json()).files??[]) as {id:string;name:string;mimeType:string}[];
+  const photos:{id:string;storagePath:string}[]=[];const notes:string[]=[];
+  for(const f of files){
+   if(f.mimeType.startsWith('image/')){
+    const bytes=await (await request(`/drive/v3/files/${f.id}?alt=media`)).arrayBuffer();
+    const path=`${bookingId}/drive-${f.id}.${f.mimeType==='image/png'?'png':f.mimeType==='image/webp'?'webp':'jpg'}`;
+    const up=await client.storage.from('clinical-photos').upload(path,bytes,{contentType:f.mimeType,upsert:false});
+    if(up.error&&!/exist|duplicate/i.test(up.error.message))throw new Error('Une ancienne photo n’a pas pu être reprise.');
+    photos.push({id:`drive-${f.id}`,storagePath:path});
+   }else if(f.mimeType==='text/plain'){notes.push((await (await request(`/drive/v3/files/${f.id}?alt=media`)).text()).trim());}
+   else if(f.mimeType==='application/vnd.google-apps.document'){notes.push((await (await request(`/drive/v3/files/${f.id}/export?mimeType=text/plain`)).text()).trim());}
+  }
+  visits.push(legacyVisit(sub.id,date,notes.filter(Boolean).join('\n\n'),photos));changed=true;
+ }
+ if(!changed)return patient;
+ visits.sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999'));
+ return {...patient,visits,updatedAt:new Date().toISOString()};
 }

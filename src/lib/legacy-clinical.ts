@@ -32,3 +32,11 @@ export function importLegacyDocument(text: string, current: Patient, documentId:
   const base = migratePatient({...newPatient(),...current});
   return {...base,visits:[...base.visits,visit],docs:[...(base.docs ?? []),{id:documentId,name:'Anamnèse antérieure',link:`https://docs.google.com/document/d/${documentId}/edit`}]};
 }
+/** Old visit sub-folders are named "N - DD.MM.YY - NOM Prénom"; returns the ISO visit date or ''. */
+export function legacyVisitDate(name: string) {
+  const m = name.match(/^\s*\d+\s*-\s*(\d{1,2}[./-]\d{1,2}[./-](?:\d{4}|\d{2}))\b/);
+  return m?.[1] ? legacyBirthDate(m[1]) : '';
+}
+export function legacyVisit(folderId: string, date: string, notes: string, photos: { id: string; storagePath: string }[]) {
+  return {...newVisit(),id:`drive-visit-${folderId}`,date,notes:notes || 'Visite reprise de l’ancien dossier Drive.',photosAvant:photos.map(p=>({id:p.id,data:'',storagePath:p.storagePath,takenAt:date}))};
+}
