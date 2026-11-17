@@ -16,6 +16,27 @@ const PRACTITIONER_CALENDARS = [
 const WRITE_CALENDARS: readonly { id: string; practitioner: string }[] = PRACTITIONER_CALENDARS;
 const writeCalendarId = (practitioner: string) => WRITE_CALENDARS.find((c) => c.practitioner === practitioner)?.id;
 
+const MIRROR = "ocdp";
+/** Sophie's bookings are mirrored into the team calendar (agenda.ocdp) so they appear there too. */
+async function syncMirror(practitioner: string, eventId: string) {
+  if (practitioner !== "sophie") return;
+  try {
+    const src = await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent("sophielincz.ocdp@gmail.com")}/events/${encodeURIComponent(eventId)}`, { headers: headers() });
+    if (!src.ok) return;
+    const e = (await src.json()) as Record<string, unknown>;
+    const body = { summary: e["summary"], description: e["description"], location: e["location"], start: e["start"], end: e["end"], colorId: e["colorId"], transparency: e["transparency"], status: e["status"] === "cancelled" ? "cancelled" : "confirmed" };
+    const id = eventId + MIRROR;
+    const base = `${GATEWAY_URL}/calendars/${encodeURIComponent(TEAM_CALENDAR)}/events`;
+    const put = await fetch(`${base}/${id}`, { method: "PUT", headers: headers(), body: JSON.stringify(body) });
+    if (put.status === 404) {
+      const post = await fetch(base, { method: "POST", headers: headers(), body: JSON.stringify({ ...body, id }) });
+      if (!post.ok) console.error(`Team mirror insert failed [${post.status}]: ${await post.text()}`);
+    } else if (!put.ok) console.error(`Team mirror update failed [${put.status}]: ${await put.text()}`);
+  } catch (error) {
+    console.error("Team mirror failed", error instanceof Error ? error.message : error);
+  }
+}
+
 export function hasBookingCalendar(practitioner: string) {
   return Boolean(writeCalendarId(practitioner));
 }
@@ -78,8 +99,14 @@ export async function listEvents(timeMin: string, timeMax: string) {
       (await list(c.id, timeMin, timeMax)).map((e) => ({ ...e, practitioner: c.practitioner })),
     ),
   ]);
-  // Holidays block everyone: strip any color.
-  const google = [...main, ...individual.flat()];
+  // Sophie's calendar is personal: keep only bookings written by the site, and hide her mirrors in the team calendar.
+  const flat = individual.flat();
+  const others = new Set([...main, ...flat.filter((e) => e.practitioner !== "sophie")].map((e) => e.iCalUID ?? e.id));
+  const sophieIds = new Set(flat.filter((e) => e.practitioner === "sophie").map((e) => e.id));
+  const google = [
+    ...main.filter((e) => !(e.id.endsWith(MIRROR) && sophieIds.has(e.id.slice(0, -MIRROR.length)))),
+    ...flat.filter((e) => e.practitioner !== "sophie" || (!others.has(e.iCalUID ?? e.id) && (e.description ?? "").includes("[Coordonnées ÔCDP]"))),
+  ];
   // Prefer live API occurrences (iCal omits colors); unmatched feed events block conservatively.
   const extra = ical.filter(
     (event) =>
@@ -117,7 +144,9 @@ export async function insertEvent(practitioner: string, body: Record<string, unk
       console.error(`Calendar insert failed [${res.status}]`);
       throw new Error(`Impossible d’inscrire le rendez-vous [${res.status}]`);
   }
-  return (await res.json()) as { id: string };
+  const created = (await res.json()) as { id: string };
+  await syncMirror(practitioner, created.id);
+  return created;
 }
 
 export async function patchEvent(
@@ -140,6 +169,7 @@ export async function patchEvent(
     { method: "PATCH", headers: headers(), body: JSON.stringify(body) },
   );
   if (!response.ok) throw new Error(`La mise à jour Google a échoué [${response.status}]`);
+  await syncMirror(practitioner, eventId);
 }
 export async function copyMovedEvent(source:string,eventId:string,target:string,body:Record<string,unknown>) {
   const calendarId=writeCalendarId(source);
@@ -157,4 +187,5 @@ export async function deleteEvent(practitioner:string,eventId:string){
   if(!calendarId)throw new Error('Sous-agenda introuvable');
   const response=await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`,{method:'DELETE',headers:headers()});
   if(!response.ok&&response.status!==404&&response.status!==410){await response.text();throw new Error(`Suppression Google impossible [${response.status}]`);}
+  if(practitioner==='sophie')await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(TEAM_CALENDAR)}/events/${encodeURIComponent(eventId+MIRROR)}`,{method:'DELETE',headers:headers()}).catch(()=>undefined);
 }
