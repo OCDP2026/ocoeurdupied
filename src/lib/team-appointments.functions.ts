@@ -8,7 +8,7 @@ import { upcomingDates, practitioners } from './booking-rules';
 import { sectorFromAddress } from './home-sectors';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({bookingId:z.string().uuid().optional(),action:z.enum(['save','cancel']),practitioner:z.enum(['Peggy','Lucie','Sophie']),location:z.enum(['cabinet','domicile']),starts:z.string().datetime(),firstName:z.string().trim().min(1).max(100),lastName:z.string().trim().min(1).max(100),birthDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),phone:z.string().min(5).max(50),email:z.string().email(),address:z.string().max(400),sector:z.string().max(80),accessNotes:z.string().trim().max(500).optional(),changeReason:z.string().trim().min(1).max(500),force:z.boolean().optional()}).parse(d)).handler(async({data,context})=>{
+export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({bookingId:z.string().uuid().optional(),action:z.enum(['save','cancel']),practitioner:z.enum(['Peggy','Lucie','Sophie']),location:z.enum(['cabinet','domicile']),starts:z.string().datetime(),firstName:z.string().trim().min(1).max(100),lastName:z.string().trim().min(1).max(100),birthDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),phone:z.string().min(5).max(50),email:z.string().email(),extraEmails:z.string().max(600).optional().transform(v=>[...new Set((v??'').split(/[\s,;]+/).map(e=>e.trim().toLowerCase()).filter(Boolean))]).pipe(z.array(z.string().email('Adresse e-mail supplémentaire invalide.')).max(5,'Maximum 5 adresses supplémentaires.')),address:z.string().max(400),sector:z.string().max(80),accessNotes:z.string().trim().max(500).optional(),changeReason:z.string().trim().min(1).max(500),force:z.boolean().optional()}).parse(d)).handler(async({data,context})=>{
  const {data:team,error:teamError}=await context.supabase.rpc('is_team_member',{_user_id:context.userId});if(teamError||!team)throw new Error('Accès équipe refusé.');
  const {data:member,error:memberError}=await context.supabase.from('team_members').select('display_name').eq('user_id',context.userId).eq('active',true).single();if(memberError||!member)throw new Error('Compte équipe introuvable.');
  const {data:admin,error:roleError}=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});if(roleError)throw new Error('Accès non vérifiable.');
@@ -39,9 +39,9 @@ const forced=!!data.force&&!!admin;
  const managementToken=Array.from(crypto.getRandomValues(new Uint8Array(32))).map(v=>v.toString(16).padStart(2,'0')).join('');
  const managementHash=await hashToken(managementToken);
  const moved=!!old?.data && data.action==='save' && (Date.parse(old.data.starts_at)!==start || old.data.practitioner!==data.practitioner);
- const patch={practitioner:data.practitioner,first_name:data.firstName,last_name:data.lastName,birth_date:data.birthDate,phone:data.phone,email:data.email,address:data.address,location:data.location,starts_at:data.starts,ends_at:new Date(end).toISOString(),sector:data.location==='domicile'?data.sector||null:null,access_notes:data.location==='domicile'?data.accessNotes||null:null,admin_override:forced};
+ const patch={practitioner:data.practitioner,first_name:data.firstName,last_name:data.lastName,birth_date:data.birthDate,phone:data.phone,email:data.email,address:data.address,location:data.location,starts_at:data.starts,ends_at:new Date(end).toISOString(),sector:data.location==='domicile'?data.sector||null:null,access_notes:data.location==='domicile'?data.accessNotes||null:null,extra_emails:data.extraEmails.filter(e=>e!==data.email.toLowerCase()),admin_override:forced};
  const reserved=old?.data?await context.supabase.from('bookings').update({...(data.action==='save'?patch:{}),status:'changing',operation_id:operation,change_original_start:old.data.starts_at,change_reason:data.changeReason}).eq('id',old.data.id).eq('status','confirmed').is('operation_id',null).select('id').single():await context.supabase.from('bookings').insert({...patch,practitioner:data.practitioner,care:'Soin de pédicure médicale',referral:'Équipe',status:'changing',operation_id:operation,management_token_hash:managementHash,change_reason:data.changeReason}).select('id').single();
- if(reserved.error||!reserved.data)throw new Error('Réservation refusée : ce créneau est occupé ou vos horaires ne le permettent pas.');
+ if(reserved.error||!reserved.data)throw new Error(refusalMessage(reserved.error?.message??'',forced));
  const id=reserved.data.id;
  try{
   const {calendarDossierFields}=await import('./calendar-dossier.server');
@@ -59,14 +59,14 @@ const forced=!!data.force&&!!admin;
   try {
     const {sendTemplateEmail}=await import('./email-templates/send-email');
     const summary=`${new Date(data.starts).toLocaleString('fr-BE',{timeZone:'Europe/Brussels'})} avec ${data.practitioner}`;
-    const result=await sendTemplateEmail(!old?.data?'booking-confirmation':'booking-update',data.email,{templateData:{firstName:data.firstName,summary,kind:data.action==='cancel'?'annulation':'modification',location:data.location==='cabinet'?'Cabinet, Eeuwfeestlaan 6, 1860 Meise':data.address,...(!old?.data?{manageUrl:`https://ocoeurdupied.be/gerer-rendez-vous#cle=${managementToken}`}:{})},idempotencyKey:`booking-${data.action}-${id}-${operation}`});
+    let result={sent:false};for(const [index,recipient] of [data.email,...data.extraEmails.filter(e=>e!==data.email.toLowerCase())].entries()){const sent=await sendTemplateEmail(!old?.data?'booking-confirmation':'booking-update',recipient,{templateData:{firstName:data.firstName,summary,kind:data.action==='cancel'?'annulation':'modification',location:data.location==='cabinet'?'Cabinet, Eeuwfeestlaan 6, 1860 Meise':data.address,...(!old?.data?{manageUrl:`https://ocoeurdupied.be/gerer-rendez-vous#cle=${managementToken}`}:{})},idempotencyKey:`booking-${data.action}-${id}-${operation}${index?`-${index}`:''}`});if(index===0)result=sent;}
     emailSent=result.sent;
   } catch(error) { console.error('Appointment email failed',error instanceof Error?error.name:'Email error'); }
   const {notifyAgendaChange}=await import('./agenda-notification.server');
   const notification=await notifyAgendaChange(data.action==='cancel'?'annulation':old?.data?'modification':'création',operation,data.practitioner);
   const oldPractitioner=(old?.data as {practitioner?:string}|null|undefined)?.practitioner;
   if(oldPractitioner&&oldPractitioner!==data.practitioner) await notifyAgendaChange('modification',operation+'-previous',oldPractitioner);
-  return {ok:true,driveArchived,emailSent,notificationSent:notification.sent};
+  return {ok:true,bookingId:id,driveArchived,emailSent,notificationSent:notification.sent};
  }catch{throw new Error('La mise à jour Google est à vérifier. Le créneau reste réservé pour éviter un doublon ; ne recommencez pas.');}
 });
 // Fixed template and recipient derived from the authorized booking, never supplied by the browser.
@@ -81,7 +81,7 @@ export const resendTeamAppointmentEmail=createServerFn({method:'POST'}).middlewa
  const {sendTemplateEmail}=await import('./email-templates/send-email');
  const cancelled=booking.status==='cancelled';
  // Keep existing management links valid: do not rotate the private token on a resend.
- try{return await sendTemplateEmail(cancelled?'booking-update':'booking-confirmation',booking.email,{templateData:{firstName:booking.first_name,kind:cancelled?'annulation':undefined,summary:`${new Date(booking.starts_at).toLocaleString('fr-BE',{timeZone:'Europe/Brussels'})} avec ${booking.practitioner}`,location:draft.location==='cabinet'?'Cabinet, Eeuwfeestlaan 6, 1860 Meise':booking.address},idempotencyKey:`booking-resend-${booking.id}-${crypto.randomUUID()}`});}catch(error){console.error('Appointment resend failed',error instanceof Error?error.name:'Email error');throw new Error('L’e-mail n’a pas pu être envoyé. Vérifiez l’adresse puis réessayez plus tard.');}
+ try{for(const extra of (booking.extra_emails??[]))await sendTemplateEmail(cancelled?'booking-update':'booking-confirmation',extra,{templateData:{firstName:booking.first_name,kind:cancelled?'annulation':undefined,summary:`${new Date(booking.starts_at).toLocaleString('fr-BE',{timeZone:'Europe/Brussels'})} avec ${booking.practitioner}`,location:draft.location==='cabinet'?'Cabinet, Eeuwfeestlaan 6, 1860 Meise':booking.address},idempotencyKey:`booking-resend-${booking.id}-${crypto.randomUUID()}`});return await sendTemplateEmail(cancelled?'booking-update':'booking-confirmation',booking.email,{templateData:{firstName:booking.first_name,kind:cancelled?'annulation':undefined,summary:`${new Date(booking.starts_at).toLocaleString('fr-BE',{timeZone:'Europe/Brussels'})} avec ${booking.practitioner}`,location:draft.location==='cabinet'?'Cabinet, Eeuwfeestlaan 6, 1860 Meise':booking.address},idempotencyKey:`booking-resend-${booking.id}-${crypto.randomUUID()}`});}catch(error){console.error('Appointment resend failed',error instanceof Error?error.name:'Email error');throw new Error('L’e-mail n’a pas pu être envoyé. Vérifiez l’adresse puis réessayez plus tard.');}
 });
 /** Admin-only: removes a cancelled booking from the agenda; the database keeps the row, dossier and history, and Drive keeps a trace. */
 export const purgeCancelledAppointment=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({bookingId:z.string().uuid(),reason:z.string().trim().min(1).max(500)}).parse(d)).handler(async({data,context})=>{
@@ -96,3 +96,10 @@ export const purgeCancelledAppointment=createServerFn({method:'POST'}).middlewar
  const logged=await logPurgedBooking({...(purged.data as {practitioner:string;starts_at:string;location:string;last_name:string;first_name:string;birth_date:string;cancelled_at:string|null;change_reason:string|null}),reason:data.reason});
  return {ok:true,calendarRemoved,logged};
 });
+
+function refusalMessage(db:string,forced:boolean){
+ if(/déjà occupée|bookings_no_overlap|travel_no_overlap/i.test(db))return forced?'Réservation refusée : la praticienne a déjà un rendez-vous qui se chevauche avec cette heure. Choisissez une heure après la fin de ce soin.':'Réservation refusée : la praticienne a déjà un rendez-vous à cette heure (ou la marge de trajet de 30 min n’est pas respectée). Cochez « Encodage forcé (admin) » pour ignorer la marge.';
+ if(/Capacité du cabinet/i.test(db))return 'Réservation refusée : le fauteuil du cabinet est déjà occupé à cette heure.';
+ if(/Jour off|Aucune plage|Cabinet fermé|Tournée domicile|flexible/i.test(db))return 'Réservation refusée : hors des horaires de la praticienne. Cochez « Encodage forcé (admin) » pour l’encoder quand même.';
+ return 'Réservation refusée : ce créneau est occupé ou vos horaires ne le permettent pas.';
+}

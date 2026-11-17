@@ -1,8 +1,8 @@
 import { sectorFromAddress } from './home-sectors';
 
 // Only columns explicitly granted for team logistics; clinical notes stay private.
-export const appointmentFields = 'id,practitioner,location,starts_at,ends_at,first_name,last_name,birth_date,phone,email,address,status,access_notes' as const;
-export function appointmentDraft(row: { practitioner: string; location: string; starts_at: string; first_name: string; last_name: string; birth_date: string; phone: string; email: string | null; address: string; access_notes?: string | null }) {
+export const appointmentFields = 'id,practitioner,location,starts_at,ends_at,first_name,last_name,birth_date,phone,email,address,status,access_notes,extra_emails' as const;
+export function appointmentDraft(row: { practitioner: string; location: string; starts_at: string; first_name: string; last_name: string; birth_date: string; phone: string; email: string | null; address: string; access_notes?: string | null; extra_emails?: string[] | null }) {
   return {
     practitioner: row.practitioner === 'Lucie' ? 'Lucie' as const : row.practitioner === 'Sophie' ? 'Sophie' as const : 'Peggy' as const,
     location: row.location === 'domicile' ? 'domicile' as const : 'cabinet' as const,
@@ -11,5 +11,6 @@ export function appointmentDraft(row: { practitioner: string; location: string; 
     phone: row.phone, email: row.email ?? '', address: row.address,
     sector: sectorFromAddress(row.address)?.slug ?? '',
     accessNotes: row.access_notes ?? '',
+    extraEmails: (row.extra_emails ?? []).join(', '),
   };
 }

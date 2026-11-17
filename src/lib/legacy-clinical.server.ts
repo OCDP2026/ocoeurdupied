@@ -5,7 +5,7 @@ import { documentText, importLegacyDocument, legacyBirthDate, legacyFolderMatche
 import { CLINICAL_DRIVE_FOLDER, privateClinicalFolder } from './clinical-drive-policy';
 import { patientFolder, archiveClinicalDossier } from './clinical-drive.server';
 type Tab = {documentTab?:{body?:{content?:Parameters<typeof documentText>[0]} };childTabs?:Tab[]};
-export async function resumeLegacyClinical(bookingId:string, client:SupabaseClient, result:{record:{dossier:Patient;version:number}|null}) {
+export async function resumeLegacyClinical(bookingId:string, client:SupabaseClient, result:{record:{dossier:Patient;version:number}|null}, chosenFolderId?:string) {
  const access=await client.rpc('can_access_clinical',{_booking_id:bookingId});
  if(access.error||!access.data||!result.record)return result;
  const driveKey=process.env['GOOGLE_DRIVE_API_KEY'],docsKey=process.env['GOOGLE_DOCS_API_KEY'],key=process.env['LOVABLE_API_KEY'];
@@ -18,7 +18,12 @@ export async function resumeLegacyClinical(bookingId:string, client:SupabaseClie
  if(!privateClinicalFolder(root))throw new Error('Le dossier patient doit rester privé.');
  let patient=result.record.dossier;
  const candidates:{id:string;name:string}[]=[];let token='';
- do {
+ if(chosenFolderId){
+  // Team-confirmed folder: must sit directly in the private patient root.
+  const meta=await (await request(`/drive/v3/files/${encodeURIComponent(chosenFolderId)}?fields=id,name,parents,mimeType,trashed`)).json();
+  if(meta.trashed||meta.mimeType!=='application/vnd.google-apps.folder'||!(meta.parents??[]).includes(CLINICAL_DRIVE_FOLDER))throw new Error('Ce dossier ne fait pas partie du Drive « Dossier Patient ».');
+  candidates.push({id:meta.id,name:meta.name});
+ } else do {
   const q=`'${CLINICAL_DRIVE_FOLDER}' in parents and trashed=false and mimeType='application/vnd.google-apps.folder'`;
   const page=await (await request(`/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name),nextPageToken&pageSize=1000${token?`&pageToken=${encodeURIComponent(token)}`:''}`)).json();
   candidates.push(...(page.files ?? []).filter((f:{name:string})=>legacyFolderMatches(f.name,patient)));token=page.nextPageToken ?? '';
@@ -31,7 +36,7 @@ export async function resumeLegacyClinical(bookingId:string, client:SupabaseClie
  const q=`'${candidate.id}' in parents and trashed=false and mimeType='application/vnd.google-apps.document'`;
  const files=await (await request(`/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name),nextPageToken&pageSize=1000`)).json();
  if(files.nextPageToken)throw new Error('Dossier volumineux : reprise à vérifier.');
- let verified=legacyBirthDate(candidate.name)===patient.naissance;
+ let verified=!!chosenFolderId||legacyBirthDate(candidate.name)===patient.naissance;
  const originals:{id:string;name:string;text:string}[]=[];
  for(const file of files.files ?? []){
   const r=await fetch(`https://connector-gateway.lovable.dev/google_docs/v1/documents/${file.id}?includeTabsContent=true`,{headers:{Authorization:`Bearer ${key}`,'X-Connection-Api-Key':docsKey}});
@@ -53,4 +58,18 @@ export async function resumeLegacyClinical(bookingId:string, client:SupabaseClie
  for(const original of originals)await request(`/drive/v3/files/${original.id}?fields=id`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:`Anamnèse antérieure — ${patient.nom.toUpperCase()} ${patient.prenom} — ${patient.naissance}`})});
  await archiveClinicalDossier(bookingId,saved.data,patient,client);
  return {...result,record:{dossier:patient,version:saved.data}};
+}
+/** Lists the old patient folders so an admin can import them one by one. */
+export async function listLegacyFolders() {
+ const driveKey=process.env['GOOGLE_DRIVE_API_KEY'],key=process.env['LOVABLE_API_KEY'];
+ if(!driveKey||!key)throw new Error('Connexion Google Drive indisponible.');
+ const folders:{id:string;name:string;suggestedBirthDate:string}[]=[];let token='';
+ do{
+  const q=`'${CLINICAL_DRIVE_FOLDER}' in parents and trashed=false and mimeType='application/vnd.google-apps.folder'`;
+  const r=await fetch(`https://connector-gateway.lovable.dev/google_drive/drive/v3/files?q=${encodeURIComponent(q)}&orderBy=name&fields=files(id,name),nextPageToken&pageSize=1000${token?`&pageToken=${encodeURIComponent(token)}`:''}`,{headers:{Authorization:`Bearer ${key}`,'X-Connection-Api-Key':driveKey}});
+  if(!r.ok){await r.text();throw new Error(`Google Drive [${r.status}] : liste indisponible.`);}
+  const page=await r.json();
+  folders.push(...(page.files??[]).map((f:{id:string;name:string})=>({id:f.id,name:f.name,suggestedBirthDate:legacyBirthDate(f.name)})));token=page.nextPageToken??'';
+ }while(token);
+ return folders;
 }

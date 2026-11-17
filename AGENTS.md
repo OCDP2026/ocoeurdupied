@@ -44,3 +44,4 @@
 - Financial PDFs mirror into the patient's private Drive folder, one file per document; embed the local HD logo, never fetch it.
 - Agenda shows Google/iCal events read-only, never imported.
 - Admin-only booking override skips zone/hour/day-off and both neighboring travel margins, never actual care overlap or cabinet capacity; locked triggers validate the caller before any early return.
+- Import old Drive patient folders one at a time from an admin-only screen, after the admin confirms name and birth date against an existing booking, so no clinical dossier is created without a booking.

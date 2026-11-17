@@ -21,6 +21,7 @@ import { TeamReview } from './team-review';
 import { TeamAppointmentHistory } from './team-appointment-history';
 import { TeamAppointmentEditor } from './team-appointment-editor';
 import { TeamDocuments } from './team-documents';
+import { LegacyDriveImport } from './legacy-drive-import';
 import type { Window } from '@/lib/availability';
 const PatientCalendar=lazy(()=>import('./patient-calendar'));
 type Data=Awaited<ReturnType<typeof getTeamPeriod>>;
@@ -56,7 +57,7 @@ export function TeamWorkspace({userId,children}:{userId:string;children?:React.R
  {['horaires','demi'].includes(tab)&&<TeamAvailability admin={adminView} userId={userId} title={tab==='demi'?'Demi-journées & Horaires libres':'Horaires Praticiennes'} />}
  {tab==='facturation'&&<div className="grid gap-5"><div className="billing-subtabs" aria-label="Facturation"><Button variant={billingView==='documents'?'medical':'medicalOutline'} aria-pressed={billingView==='documents'} onClick={()=>setBillingView('documents')}>Factures & reçus</Button><Button variant={billingView==='prestations'?'medical':'medicalOutline'} aria-pressed={billingView==='prestations'} onClick={()=>setBillingView('prestations')}>Prestations & comptabilité</Button></div>{billingView==='documents'?<TeamDocuments admin={adminView} selectedName={practitionerView||undefined}/>:<TeamBookings selectedName={adminView?undefined:member?.display_name??own?.display_name} />}</div>}
  {tab==='historique'&&<TeamAppointmentHistory selectedName={adminView?undefined:member?.display_name??own?.display_name} />}
- {tab==='dossiers'&&dossiers}
+ {tab==='dossiers'&&<>{dossiers}{adminView&&<LegacyDriveImport/>}</>}
  {tab==='praticiennes'&&<><div className="flex flex-wrap gap-3">{data.members.map(m=><Button variant="ghost" className="planning-person" data-person={m.display_name.toLowerCase()} aria-pressed={person===m.id} key={m.id} onClick={()=>{setPerson(m.id);setSub('semaine');}}>{m.display_name}</Button>)}</div>{member&&<><h3 className="text-xl font-semibold">Espace de {member.display_name}</h3><div className="flex flex-wrap gap-2">{['semaine','maps','anamnese','facturation','fiches'].map(s=><Button key={s} variant={sub===s?'medical':'medicalOutline'} onClick={()=>setSub(s)}>{({semaine:'Agenda',maps:'Maps',anamnese:'Anamnèse',facturation:'Facturation',fiches:'Fiches techniques'})[s]}</Button>)}</div>{sub==='semaine'&&calendar}{sub==='maps'&&<TravelList rows={rows} />}{sub==='anamnese'&&dossiers}{sub==='facturation'&&<TeamBookings selectedName={member.display_name} />}{sub==='fiches'&&<TechnicalSheets />}</>}{children}</>}
  {!data.isAdmin&&tab==='agenda'&&<><TravelList rows={rows} /><TechnicalSheets /></>}
  </div>;

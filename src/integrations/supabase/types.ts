@@ -232,6 +232,7 @@ export type Database = {
           deposit_paid_cents: number
           email: string | null
           ends_at: string
+          extra_emails: string[]
           first_name: string
           id: string
           last_actor_id: string | null
@@ -275,6 +276,7 @@ export type Database = {
           deposit_paid_cents?: number
           email?: string | null
           ends_at: string
+          extra_emails?: string[]
           first_name: string
           id?: string
           last_actor_id?: string | null
@@ -318,6 +320,7 @@ export type Database = {
           deposit_paid_cents?: number
           email?: string | null
           ends_at?: string
+          extra_emails?: string[]
           first_name?: string
           id?: string
           last_actor_id?: string | null
