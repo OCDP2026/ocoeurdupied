@@ -8,7 +8,7 @@ import { upcomingDates, practitioners } from './booking-rules';
 import { sectorFromAddress } from './home-sectors';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({bookingId:z.string().uuid().optional(),action:z.enum(['save','cancel']),practitioner:z.enum(['Peggy','Lucie','Sophie']),location:z.enum(['cabinet','domicile']),starts:z.string().datetime(),firstName:z.string().trim().min(1).max(100),lastName:z.string().trim().min(1).max(100),birthDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),phone:z.string().min(5).max(50),email:z.string().email(),extraEmails:z.string().max(600).optional().transform(v=>[...new Set((v??'').split(/[\s,;]+/).map(e=>e.trim().toLowerCase()).filter(Boolean))]).pipe(z.array(z.string().email('Adresse e-mail supplémentaire invalide.')).max(5,'Maximum 5 adresses supplémentaires.')),address:z.string().max(400),sector:z.string().max(80),accessNotes:z.string().trim().max(500).optional(),changeReason:z.string().trim().min(1).max(500),force:z.boolean().optional()}).parse(d)).handler(async({data,context})=>{
+export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({bookingId:z.string().uuid().optional(),action:z.enum(['save','cancel']),practitioner:z.enum(['Peggy','Lucie','Sophie']),location:z.enum(['cabinet','domicile']),starts:z.string().datetime(),firstName:z.string().trim().min(1).max(100),lastName:z.string().trim().min(1).max(100),birthDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),phone:z.string().min(5).max(50),email:z.string().email(),extraEmails:z.string().max(600).optional().transform(v=>[...new Set((v??'').split(/[\s,;]+/).map(e=>e.trim().toLowerCase()).filter(Boolean))]).pipe(z.array(z.string().email('Adresse e-mail supplémentaire invalide.')).max(5,'Maximum 5 adresses supplémentaires.')),address:z.string().max(400),sector:z.string().max(80),accessNotes:z.string().trim().max(500).optional(),changeReason:z.string().trim().min(1).max(500),force:z.boolean().optional(),skipPatientEmail:z.boolean().optional()}).parse(d)).handler(async({data,context})=>{
  const {data:team,error:teamError}=await context.supabase.rpc('is_team_member',{_user_id:context.userId});if(teamError||!team)throw new Error('Accès équipe refusé.');
  const {data:member,error:memberError}=await context.supabase.from('team_members').select('display_name').eq('user_id',context.userId).eq('active',true).single();if(memberError||!member)throw new Error('Compte équipe introuvable.');
  const {data:admin,error:roleError}=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});if(roleError)throw new Error('Accès non vérifiable.');
@@ -25,6 +25,8 @@ export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([req
  const {freeSlots}=await import('./booking-availability.server');
  const {insertEvent,patchEvent}=await import('./google-calendar.server');
 const forced=!!data.force&&!!admin;
+ if(data.skipPatientEmail&&!admin)throw new Error('Cette option est réservée à l’administration.');
+ const skipPatientEmail=!!data.skipPatientEmail&&!!admin;
  if(data.force&&!admin)throw new Error('Le forçage est réservé à l’administration.');
  if(data.action==='save'&&!forced){
   const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Brussels'}).format(new Date(start));
@@ -59,14 +61,14 @@ const forced=!!data.force&&!!admin;
   try {
     const {sendTemplateEmail}=await import('./email-templates/send-email');
     const summary=`${new Date(data.starts).toLocaleString('fr-BE',{timeZone:'Europe/Brussels'})} avec ${data.practitioner}`;
-    let result={sent:false};for(const [index,recipient] of [data.email,...data.extraEmails.filter(e=>e!==data.email.toLowerCase())].entries()){const sent=await sendTemplateEmail(!old?.data?'booking-confirmation':'booking-update',recipient,{templateData:{firstName:data.firstName,summary,kind:data.action==='cancel'?'annulation':'modification',location:data.location==='cabinet'?'Cabinet, Eeuwfeestlaan 6, 1860 Meise':data.address,...(!old?.data?{manageUrl:`https://ocoeurdupied.be/gerer-rendez-vous#cle=${managementToken}`}:{})},idempotencyKey:`booking-${data.action}-${id}-${operation}${index?`-${index}`:''}`});if(index===0)result=sent;}
+    let result={sent:false};if(!skipPatientEmail)for(const [index,recipient] of [data.email,...data.extraEmails.filter(e=>e!==data.email.toLowerCase())].entries()){const sent=await sendTemplateEmail(!old?.data?'booking-confirmation':'booking-update',recipient,{templateData:{firstName:data.firstName,summary,kind:data.action==='cancel'?'annulation':'modification',location:data.location==='cabinet'?'Cabinet, Eeuwfeestlaan 6, 1860 Meise':data.address,...(!old?.data?{manageUrl:`https://ocoeurdupied.be/gerer-rendez-vous#cle=${managementToken}`}:{})},idempotencyKey:`booking-${data.action}-${id}-${operation}${index?`-${index}`:''}`});if(index===0)result=sent;}
     emailSent=result.sent;
   } catch(error) { console.error('Appointment email failed',error instanceof Error?error.name:'Email error'); }
   const {notifyAgendaChange}=await import('./agenda-notification.server');
   const notification=await notifyAgendaChange(data.action==='cancel'?'annulation':old?.data?'modification':'création',operation,data.practitioner);
   const oldPractitioner=(old?.data as {practitioner?:string}|null|undefined)?.practitioner;
   if(oldPractitioner&&oldPractitioner!==data.practitioner) await notifyAgendaChange('modification',operation+'-previous',oldPractitioner);
-  return {ok:true,bookingId:id,driveArchived,emailSent,notificationSent:notification.sent};
+  return {ok:true,bookingId:id,driveArchived,emailSent,emailSkipped:skipPatientEmail,notificationSent:notification.sent};
  }catch{throw new Error('La mise à jour Google est à vérifier. Le créneau reste réservé pour éviter un doublon ; ne recommencez pas.');}
 });
 // Fixed template and recipient derived from the authorized booking, never supplied by the browser.
