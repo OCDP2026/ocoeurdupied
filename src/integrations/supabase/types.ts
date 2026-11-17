@@ -217,6 +217,7 @@ export type Database = {
       bookings: {
         Row: {
           address: string
+          admin_override: boolean
           availability_id: string | null
           birth_date: string
           calendar_event_id: string | null
@@ -258,6 +259,7 @@ export type Database = {
         }
         Insert: {
           address: string
+          admin_override?: boolean
           availability_id?: string | null
           birth_date: string
           calendar_event_id?: string | null
@@ -299,6 +301,7 @@ export type Database = {
         }
         Update: {
           address?: string
+          admin_override?: boolean
           availability_id?: string | null
           birth_date?: string
           calendar_event_id?: string | null

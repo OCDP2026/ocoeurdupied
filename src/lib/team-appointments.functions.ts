@@ -8,7 +8,7 @@ import { upcomingDates, practitioners } from './booking-rules';
 import { sectorFromAddress } from './home-sectors';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({bookingId:z.string().uuid().optional(),action:z.enum(['save','cancel']),practitioner:z.enum(['Peggy','Lucie','Sophie']),location:z.enum(['cabinet','domicile']),starts:z.string().datetime(),firstName:z.string().trim().min(1).max(100),lastName:z.string().trim().min(1).max(100),birthDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),phone:z.string().min(5).max(50),email:z.string().email(),address:z.string().max(400),sector:z.string().max(80),changeReason:z.string().trim().min(1).max(500)}).parse(d)).handler(async({data,context})=>{
+export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({bookingId:z.string().uuid().optional(),action:z.enum(['save','cancel']),practitioner:z.enum(['Peggy','Lucie','Sophie']),location:z.enum(['cabinet','domicile']),starts:z.string().datetime(),firstName:z.string().trim().min(1).max(100),lastName:z.string().trim().min(1).max(100),birthDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),phone:z.string().min(5).max(50),email:z.string().email(),address:z.string().max(400),sector:z.string().max(80),changeReason:z.string().trim().min(1).max(500),force:z.boolean().optional()}).parse(d)).handler(async({data,context})=>{
  const {data:team,error:teamError}=await context.supabase.rpc('is_team_member',{_user_id:context.userId});if(teamError||!team)throw new Error('Accès équipe refusé.');
  const {data:member,error:memberError}=await context.supabase.from('team_members').select('display_name').eq('user_id',context.userId).eq('active',true).single();if(memberError||!member)throw new Error('Compte équipe introuvable.');
  const {data:admin,error:roleError}=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});if(roleError)throw new Error('Accès non vérifiable.');
@@ -24,7 +24,9 @@ export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([req
  if(data.action==='save'&&!hasBookingCalendar(key==='lucie'?'lucie':key==='peggy'?'peggy':'sophie'))throw new Error('L’agenda Google de cette praticienne doit être connecté avant de modifier ses rendez-vous.');
  const {freeSlots}=await import('./booking-availability.server');
  const {insertEvent,patchEvent}=await import('./google-calendar.server');
- if(data.action==='save'){
+const forced=!!data.force&&!!admin;
+ if(data.force&&!admin)throw new Error('Le forçage est réservé à l’administration.');
+ if(data.action==='save'&&!forced){
   const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Brussels'}).format(new Date(start));
   const available=await freeSlots(day,key==='lucie'?'lucie':key==='peggy'?'peggy':'sophie',data.location==='cabinet'?45:60,data.location,{...(old?.data?{bookingId:old.data.id,eventId:old.data.calendar_event_id}:{}),...(data.sector?{sector:data.sector}:{})});
   if(!available.includes(start)) {
@@ -37,7 +39,7 @@ export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([req
  const managementToken=Array.from(crypto.getRandomValues(new Uint8Array(32))).map(v=>v.toString(16).padStart(2,'0')).join('');
  const managementHash=await hashToken(managementToken);
  const moved=!!old?.data && data.action==='save' && (Date.parse(old.data.starts_at)!==start || old.data.practitioner!==data.practitioner);
- const patch={practitioner:data.practitioner,first_name:data.firstName,last_name:data.lastName,birth_date:data.birthDate,phone:data.phone,email:data.email,address:data.address,location:data.location,starts_at:data.starts,ends_at:new Date(end).toISOString(),sector:data.location==='domicile'?data.sector||null:null};
+ const patch={practitioner:data.practitioner,first_name:data.firstName,last_name:data.lastName,birth_date:data.birthDate,phone:data.phone,email:data.email,address:data.address,location:data.location,starts_at:data.starts,ends_at:new Date(end).toISOString(),sector:data.location==='domicile'?data.sector||null:null,admin_override:forced};
  const reserved=old?.data?await context.supabase.from('bookings').update({...(data.action==='save'?patch:{}),status:'changing',operation_id:operation,change_original_start:old.data.starts_at,change_reason:data.changeReason}).eq('id',old.data.id).eq('status','confirmed').is('operation_id',null).select('id').single():await context.supabase.from('bookings').insert({...patch,practitioner:data.practitioner,care:'Soin de pédicure médicale',referral:'Équipe',status:'changing',operation_id:operation,management_token_hash:managementHash,change_reason:data.changeReason}).select('id').single();
  if(reserved.error||!reserved.data)throw new Error('Réservation refusée : ce créneau est occupé ou vos horaires ne le permettent pas.');
  const id=reserved.data.id;

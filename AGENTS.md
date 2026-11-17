@@ -43,3 +43,4 @@
 - Preserve and rotate all eligible practitioner slots to avoid array-order bias; never advertise slots without a writable calendar.
 - Financial PDFs mirror into the patient's private Drive folder, one file per document; embed the local HD logo, never fetch it.
 - Agenda shows Google/iCal events read-only, never imported.
+- Admin-only booking override (admin_override) skips zone/hour/day-off rules but never overlap or cabinet capacity; the trigger resets it for non-admins so patients and practitioners stay rule-bound.
