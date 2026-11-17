@@ -10,11 +10,17 @@ const PRACTITIONER_CALENDARS = [
     id: "e0fb21e5619fbb2ffbaeb17707be29e77d21dde48ef925620c75eed3c6da72eb@group.calendar.google.com",
     practitioner: "peggy",
   },
-  // Sophie's former Google subcalendar no longer exists; her private iCal feed still blocks her time.
 ] as const;
+// Sophie has no dedicated subcalendar: her team-entered bookings are written to the main team
+// calendar with her color, which listEvents already reads and attributes by color.
+const WRITE_CALENDARS: { id: string; practitioner: string }[] = [
+  ...PRACTITIONER_CALENDARS,
+  { id: TEAM_CALENDAR, practitioner: "sophie" },
+];
+const writeCalendarId = (practitioner: string) => WRITE_CALENDARS.find((c) => c.practitioner === practitioner)?.id;
 
 export function hasBookingCalendar(practitioner: string) {
-  return PRACTITIONER_CALENDARS.some(calendar => calendar.practitioner === practitioner);
+  return Boolean(writeCalendarId(practitioner));
 }
 
 function headers() {
@@ -102,7 +108,7 @@ export async function listEvents(timeMin: string, timeMax: string) {
 
 export async function insertEvent(practitioner: string, body: Record<string, unknown>) {
   // Each practitioner's bookings go to her dedicated sub-calendar.
-  const calendarId = PRACTITIONER_CALENDARS.find((c) => c.practitioner === practitioner)?.id;
+  const calendarId = writeCalendarId(practitioner);
   if (!calendarId) throw new Error("Sous-agenda introuvable");
   const res = await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(calendarId)}/events${body['attachments']?'?supportsAttachments=true':''}`, {
     method: "POST",
@@ -122,7 +128,7 @@ export async function patchEvent(
   eventId: string,
   body: Record<string, unknown>,
 ) {
-  const calendarId = PRACTITIONER_CALENDARS.find((c) => c.practitioner === practitioner)?.id;
+  const calendarId = writeCalendarId(practitioner);
   if (!calendarId) throw new Error("Sous-agenda introuvable");
   const eventUrl = `${GATEWAY_URL}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`;
   if (typeof body['description'] === 'string') {
@@ -139,7 +145,7 @@ export async function patchEvent(
   if (!response.ok) throw new Error(`La mise à jour Google a échoué [${response.status}]`);
 }
 export async function copyMovedEvent(source:string,eventId:string,target:string,body:Record<string,unknown>) {
-  const calendarId=PRACTITIONER_CALENDARS.find(c=>c.practitioner===source)?.id;
+  const calendarId=writeCalendarId(source);
   if(!calendarId)throw new Error('Sous-agenda introuvable');
   const response=await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`,{headers:headers()});
   if(!response.ok)throw new Error(`Lecture Google impossible [${response.status}]`);
@@ -150,7 +156,7 @@ export async function copyMovedEvent(source:string,eventId:string,target:string,
 }
 /** Admin-only purge of a cancelled booking's event; a missing event counts as already removed. */
 export async function deleteEvent(practitioner:string,eventId:string){
-  const calendarId=PRACTITIONER_CALENDARS.find(c=>c.practitioner===practitioner)?.id;
+  const calendarId=writeCalendarId(practitioner);
   if(!calendarId)throw new Error('Sous-agenda introuvable');
   const response=await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`,{method:'DELETE',headers:headers()});
   if(!response.ok&&response.status!==404&&response.status!==410){await response.text();throw new Error(`Suppression Google impossible [${response.status}]`);}

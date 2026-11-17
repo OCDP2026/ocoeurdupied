@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { dateSchema } from "./booking-schema";
+import { practitioners } from "./booking-rules";
 import { canReschedule, cancellationTerms, requiresDeposit } from "./cabinet-policy";
 const tokenSchema = z.string().regex(/^[a-f0-9]{64}$/);
 export async function hashToken(token: string) {
@@ -116,7 +117,7 @@ export const changeManagedBooking = createServerFn({ method: "POST" })
       let eventId=b.calendar_event_id;
       if(data.action==='reschedule') {
         await patchEvent(practitioner,b.calendar_event_id,{transparency:'transparent',colorId:'8'});
-        eventId=await copyMovedEvent(practitioner,b.calendar_event_id,practitioner,{id:operation.replaceAll('-',''),colorId:practitioner==='lucie'?'3':'5',...await calendarDossierFields(b.id,{firstName:b.first_name,lastName:b.last_name,birthDate:b.birth_date,phone:b.phone,email:b.email??'',address:b.address,sector:b.sector}),start:{dateTime:new Date(data.start??0).toISOString(),timeZone:'Europe/Brussels'},end:{dateTime:new Date((data.start??0)+Date.parse(b.ends_at)-Date.parse(b.starts_at)).toISOString(),timeZone:'Europe/Brussels'}});
+        eventId=await copyMovedEvent(practitioner,b.calendar_event_id,practitioner,{id:operation.replaceAll('-',''),colorId:practitioners.find(p=>p.id===practitioner)?.bookingColorId,...await calendarDossierFields(b.id,{firstName:b.first_name,lastName:b.last_name,birthDate:b.birth_date,phone:b.phone,email:b.email??'',address:b.address,sector:b.sector}),start:{dateTime:new Date(data.start??0).toISOString(),timeZone:'Europe/Brussels'},end:{dateTime:new Date((data.start??0)+Date.parse(b.ends_at)-Date.parse(b.starts_at)).toISOString(),timeZone:'Europe/Brussels'}});
       }
       if(data.action==='cancel')
       await patchEvent(
