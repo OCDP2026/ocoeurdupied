@@ -1,5 +1,6 @@
 import { CLINICAL_DRIVE_FOLDER, privateClinicalFolder } from './clinical-drive-policy';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { legacyFolderMatches, legacyBirthDate } from './legacy-clinical';
 const GATEWAY = 'https://connector-gateway.lovable.dev/google_drive';
 // Existing dossiers require audited authorization; new-booking copies contain submitted identification only.
 export async function archiveNewBooking(bookingId: string, booking: {firstName:string;lastName:string;birthDate:string;address:string;phone:string;email:string;starts:string;practitioner:string;location:string}) {
@@ -28,13 +29,32 @@ export async function patientDriveFolderUrl(patient:{nom:string;prenom:string;na
   try{const id=await patientFolder(request,patient);return id?`https://drive.google.com/drive/folders/${id}`:null;}catch{return null;}
 }
 /** Finds or creates the private patient folder (same key for anamnesis, invoices and receipts). */
-async function patientFolder(request: DriveRequest, patient: {nom?:string;prenom?:string;naissance?:string}) {
+export async function patientFolder(request: DriveRequest, patient: {nom?:string;prenom?:string;naissance?:string}, verifiedLegacyId?:string) {
   const folder = await (await request(`/drive/v3/files/${CLINICAL_DRIVE_FOLDER}?fields=inheritedPermissionsDisabled,permissions(type,role,permissionDetails)`)).json();
   if (!privateClinicalFolder(folder)) return null;
   const patientKey = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode([patient.nom,patient.prenom,patient.naissance].map(v => (v ?? '').trim().toLowerCase()).join('|'))))).map(v=>v.toString(16).padStart(2,'0')).join('');
   const folderQuery = `'${CLINICAL_DRIVE_FOLDER}' in parents and trashed = false and mimeType = 'application/vnd.google-apps.folder' and appProperties has { key='patient' and value='${patientKey}' }`;
   const folders = await (await request(`/drive/v3/files?q=${encodeURIComponent(folderQuery)}&fields=files(id)&pageSize=1`)).json();
   let parent = folders.files?.[0]?.id as string | undefined;
+  if (!parent) {
+    const candidates: {id:string;name:string;appProperties?:Record<string,string>}[]=[];
+    let token='';
+    do {
+      const q=`'${CLINICAL_DRIVE_FOLDER}' in parents and trashed=false and mimeType='application/vnd.google-apps.folder'`;
+      const page=await (await request(`/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name,appProperties),nextPageToken&pageSize=1000${token?`&pageToken=${encodeURIComponent(token)}`:''}`)).json();
+      candidates.push(...(page.files ?? []).filter((f:{name:string})=>legacyFolderMatches(f.name,patient)));
+      token=page.nextPageToken ?? '';
+    } while(token);
+    const verified=candidates.filter(f=>legacyBirthDate(f.name)===patient.naissance || f.id===verifiedLegacyId);
+    // Never create a second folder or guess a birth date when a legacy identity is ambiguous.
+    if(candidates.length && verified.length!==1)throw new Error('Dossier antérieur à vérifier : date de naissance manquante ou homonymes.');
+    parent=verified[0]?.id;
+    if(parent){
+      const permissions=await (await request(`/drive/v3/files/${parent}?fields=permissions(type,role,permissionDetails)`)).json();
+      if(!privateClinicalFolder(permissions))return null;
+      await request(`/drive/v3/files/${parent}?fields=id`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:[patient.nom?.toUpperCase(),patient.prenom,patient.naissance].filter(Boolean).join(' - '),appProperties:{...verified[0]?.appProperties,patient:patientKey,source:'ocdp-clinical'}})});
+    }
+  }
   if (!parent) {
     const created = await (await request('/drive/v3/files?fields=id', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:[patient.nom,patient.prenom,patient.naissance].filter(Boolean).join(' - '),mimeType:'application/vnd.google-apps.folder',parents:[CLINICAL_DRIVE_FOLDER],appProperties:{patient:patientKey,source:'ocdp-clinical'}})})).json();
     parent = created.id;

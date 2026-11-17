@@ -52,7 +52,7 @@ const forced=!!data.force&&!!admin;
   if(final.error)throw new Error();
   let driveArchived = false;
   if(data.action==='save') {
-    if(!old?.data) { const {archiveNewBooking}=await import('./clinical-drive.server'); driveArchived=await archiveNewBooking(id,data); }
+    if(!old?.data) { const clinical=await context.supabase.rpc('read_clinical_dossier',{_booking_id:id});if(!clinical.error&&clinical.data){try{const {resumeLegacyClinical}=await import('./legacy-clinical.server');const resumed=await resumeLegacyClinical(id,context.supabase,clinical.data as unknown as {record:{dossier:import('./anamnesis/model').Patient;version:number}|null});if(resumed.record){const {archiveClinicalDossier}=await import('./clinical-drive.server');driveArchived=await archiveClinicalDossier(id,resumed.record.version,resumed.record.dossier,context.supabase);}}catch{driveArchived=false;}} }
     else { const clinical=await context.supabase.rpc('read_clinical_dossier',{_booking_id:id}); if(!clinical.error&&clinical.data){const record=(clinical.data as unknown as {record?:{version:number;dossier:unknown}}).record;if(record){const {archiveClinicalDossier}=await import('./clinical-drive.server');driveArchived=await archiveClinicalDossier(id,record.version,record.dossier,context.supabase);}} }
   }
   let emailSent=false;

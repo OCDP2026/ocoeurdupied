@@ -1,0 +1,56 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Patient } from './anamnesis/model';
+import type { Json } from '@/integrations/supabase/types';
+import { documentText, importLegacyDocument, legacyBirthDate, legacyFolderMatches } from './legacy-clinical';
+import { CLINICAL_DRIVE_FOLDER, privateClinicalFolder } from './clinical-drive-policy';
+import { patientFolder, archiveClinicalDossier } from './clinical-drive.server';
+type Tab = {documentTab?:{body?:{content?:Parameters<typeof documentText>[0]} };childTabs?:Tab[]};
+export async function resumeLegacyClinical(bookingId:string, client:SupabaseClient, result:{record:{dossier:Patient;version:number}|null}) {
+ const access=await client.rpc('can_access_clinical',{_booking_id:bookingId});
+ if(access.error||!access.data||!result.record)return result;
+ const driveKey=process.env['GOOGLE_DRIVE_API_KEY'],docsKey=process.env['GOOGLE_DOCS_API_KEY'],key=process.env['LOVABLE_API_KEY'];
+ if(!driveKey||!docsKey||!key)throw new Error('La reprise des anciennes anamnèses nécessite la connexion Google Docs.');
+ const request=async(path:string,init?:RequestInit)=>{
+  const r=await fetch(`https://connector-gateway.lovable.dev/google_drive${path}`,{...init,headers:{Authorization:`Bearer ${key}`,'X-Connection-Api-Key':driveKey,...init?.headers}});
+  if(!r.ok){await r.text();throw new Error(`Google Drive [${r.status}] : reprise indisponible.`);}return r;
+ };
+ const root=await (await request(`/drive/v3/files/${CLINICAL_DRIVE_FOLDER}?fields=permissions(type,role,permissionDetails),inheritedPermissionsDisabled`)).json();
+ if(!privateClinicalFolder(root))throw new Error('Le dossier patient doit rester privé.');
+ let patient=result.record.dossier;
+ const candidates:{id:string;name:string}[]=[];let token='';
+ do {
+  const q=`'${CLINICAL_DRIVE_FOLDER}' in parents and trashed=false and mimeType='application/vnd.google-apps.folder'`;
+  const page=await (await request(`/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name),nextPageToken&pageSize=1000${token?`&pageToken=${encodeURIComponent(token)}`:''}`)).json();
+  candidates.push(...(page.files ?? []).filter((f:{name:string})=>legacyFolderMatches(f.name,patient)));token=page.nextPageToken ?? '';
+ }while(token);
+ if(candidates.length>1)throw new Error('Plusieurs dossiers portent cette identité : vérification nécessaire avant de les rapprocher.');
+ const candidate=candidates[0];if(!candidate)return result;
+ if(patient.driveFileId===`folder:${candidate.id}`){await patientFolder(request,patient,candidate.id);return result;}
+ const permissions=await (await request(`/drive/v3/files/${candidate.id}?fields=permissions(type,role,permissionDetails)`)).json();
+ if(!privateClinicalFolder(permissions))throw new Error('L’ancienne anamnèse doit être privée avant sa reprise.');
+ const q=`'${candidate.id}' in parents and trashed=false and mimeType='application/vnd.google-apps.document'`;
+ const files=await (await request(`/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name),nextPageToken&pageSize=1000`)).json();
+ if(files.nextPageToken)throw new Error('Dossier volumineux : reprise à vérifier.');
+ let verified=legacyBirthDate(candidate.name)===patient.naissance;
+ const originals:{id:string;name:string;text:string}[]=[];
+ for(const file of files.files ?? []){
+  const r=await fetch(`https://connector-gateway.lovable.dev/google_docs/v1/documents/${file.id}?includeTabsContent=true`,{headers:{Authorization:`Bearer ${key}`,'X-Connection-Api-Key':docsKey}});
+  if(!r.ok){await r.text();throw new Error(`Google Docs [${r.status}] : reprise indisponible.`);}
+  const doc=await r.json();
+  const tabText=(tabs:Tab[]):string=>tabs.map(t=>documentText(t.documentTab?.body?.content ?? [])+tabText(t.childTabs ?? [])).join('\n');
+  const text=tabText(doc.tabs ?? []) || documentText(doc.body?.content ?? []);
+  const birth=text.match(/(?:\bDN\b|Date de naissance)\s*[|:\s]+(\d{1,2}[./-]\d{1,2}[./-](?:\d{4}|\d{2}))/i)?.[1];
+  if(birth && legacyBirthDate(birth)!==patient.naissance)throw new Error('La date de naissance de l’ancienne anamnèse ne correspond pas : reprise arrêtée.');
+  if(birth)verified=true;
+  originals.push({...file,text});
+ }
+ if(!verified)throw new Error('Date de naissance manquante dans l’ancien dossier : vérification nécessaire, aucun doublon créé.');
+ for(const original of originals)patient=importLegacyDocument(original.text,patient,original.id);
+ patient={...patient,driveFileId:`folder:${candidate.id}`,updatedAt:new Date().toISOString()};
+ const saved=await client.rpc('write_clinical_dossier',{_booking_id:bookingId,_version:result.record.version,_dossier:patient as unknown as Json});
+ if(saved.error||!saved.data)throw new Error('La fiche a changé pendant la reprise. Rechargez-la.');
+ const parent=await patientFolder(request,patient,candidate.id);if(!parent)throw new Error('Classement Drive indisponible.');
+ for(const original of originals)await request(`/drive/v3/files/${original.id}?fields=id`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:`Anamnèse antérieure — ${patient.nom.toUpperCase()} ${patient.prenom} — ${patient.naissance}`})});
+ await archiveClinicalDossier(bookingId,saved.data,patient,client);
+ return {...result,record:{dossier:patient,version:saved.data}};
+}

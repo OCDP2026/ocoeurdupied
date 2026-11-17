@@ -2,3 +2,4 @@
 - Keep shared care descriptions and metadata helpers in a browser-safe content module, so pages remain consistent without a server dependency.
 - Keep specialization education browser-safe and separate from scheduling rules; distinguish general guidance from medical red flags and diagnosis.
 - Keep specialization artwork in a browser-safe image map, reusing approved service artwork; downloadable guides use CDN asset pointers.
+- Resume legacy Drive anamneses only after audited clinical authorization and birth-date verification; retain original documents and full source text, with idempotent imports and optimistic writes.

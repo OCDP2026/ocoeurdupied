@@ -9,12 +9,13 @@ export const getAnamnesis = createServerFn({ method: "POST" }).middleware([requi
   .handler(async ({ data, context }) => {
     const { data: result, error } = await context.supabase.rpc('read_clinical_dossier', { _booking_id: data.bookingId });
     if (error || !result) throw new Error('Vous n’avez pas accès à cette fiche.');
-    const clinical = result as unknown as { record: { dossier: Patient; version: number } | null };
+    const {resumeLegacyClinical}=await import('./legacy-clinical.server');
+    const clinical = await resumeLegacyClinical(data.bookingId,context.supabase,result as unknown as { record: { dossier: Patient; version: number } | null });
     if (clinical.record) {
       const { archiveClinicalDossier } = await import('./clinical-drive.server');
       await archiveClinicalDossier(data.bookingId, clinical.record.version, clinical.record.dossier, context.supabase);
     }
-    return result as unknown as { booking: { id: string; first_name: string; last_name: string; birth_date: string; address: string; phone: string; email: string | null; starts_at: string; practitioner: string; location: string; care: string }; record: { dossier: Patient; version: number } | null };
+    return {...(result as object),record:clinical.record} as unknown as { booking: { id: string; first_name: string; last_name: string; birth_date: string; address: string; phone: string; email: string | null; starts_at: string; practitioner: string; location: string; care: string }; record: { dossier: Patient; version: number } | null };
   });
 export const saveAnamnesis = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator(d => z.object({ bookingId: z.string().uuid(), version: z.number().int().min(0), dossier: z.object({ id: z.string(), nom: z.string(), prenom: z.string(), visits: z.array(z.object({ id: z.string(), date: z.string() }).passthrough()) }).passthrough() }).parse(d))

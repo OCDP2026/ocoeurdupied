@@ -1,4 +1,6 @@
 # Référencement (SEO)
+- [x] Reprise sécurisée des anciennes anamnèses Google : identité et naissance vérifiées, texte et originaux conservés, classement sans création en cas d’ambiguïté ; tests automatisés réalisés.
+- [ ] Répartition complète des anciens tableaux dans chaque champ du nouveau formulaire : non réalisée ; texte original et photos restent consultables.
 - [x] Ajustements du 16 novembre : vues Peggy/Lucie, semaine initiale, retour GSM, alertes privées avec raisons, lieux et premiers créneaux équipe ; vérifiés connecté PC/GSM. 24 rendez-vous Google complétés avec liens ; deux événements Google introuvables (404), aucune réservation recréée.
 - [ ] Réception réelle des nouvelles alertes agenda : à confirmer lors du prochain changement réel ; aucun rendez-vous fictif créé pour déclencher un e-mail.
 - [x] Étape 1 : adresses officielles des pages, robots.txt, plan du site, accueil (titre, H1, texte, fiche entreprise), 5 pages de soins, tarifs, mentions légales, confidentialité, pied de page, bouton Appeler, page 404
