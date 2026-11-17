@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { AddressSuggest } from "@/components/address-suggest";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarCheck, Loader2 } from "lucide-react";
@@ -315,7 +316,7 @@ function Booking() {
                 </p>}
                 <label className="wide">
                   Adresse du patient (rue et numéro) *
-                  <input required maxLength={200} value={form.street} onChange={set("street")} autoComplete="street-address" />
+                  <AddressSuggest value={form.street} onChange={(v) => setForm((p) => ({ ...p, street: v }))} onPick={(a) => setForm((p) => ({ ...p, street: a.street, postalCode: a.postalCode, city: a.city }))} />
                 </label>
                 <label>
                   Code postal *
