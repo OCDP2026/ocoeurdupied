@@ -239,6 +239,13 @@
       "when": 1794999547442,
       "tag": "0033_team_read_referral",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1795022915285,
+      "tag": "0034_record_email_resend",
+      "breakpoints": true
     }
   ]
 }

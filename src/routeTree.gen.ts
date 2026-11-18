@@ -20,6 +20,7 @@ import { Route as EquipeRouteImport } from './routes/equipe'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as GererRendezVousRouteImport } from './routes/gerer-rendez-vous'
 import { Route as MentionsLegalesRouteImport } from './routes/mentions-legales'
+import { Route as MesRendezVousRouteImport } from './routes/mes-rendez-vous'
 import { Route as OutilsRouteImport } from './routes/outils'
 import { Route as PaiementRouteImport } from './routes/paiement'
 import { Route as PedicureADomicileRouteImport } from './routes/pedicure-a-domicile'
@@ -92,6 +93,11 @@ const GererRendezVousRoute = GererRendezVousRouteImport.update({
 const MentionsLegalesRoute = MentionsLegalesRouteImport.update({
   id: '/mentions-legales',
   path: '/mentions-legales',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MesRendezVousRoute = MesRendezVousRouteImport.update({
+  id: '/mes-rendez-vous',
+  path: '/mes-rendez-vous',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OutilsRoute = OutilsRouteImport.update({
@@ -201,6 +207,7 @@ export interface FileRoutesByFullPath {
   '/faq': typeof FaqRoute
   '/gerer-rendez-vous': typeof GererRendezVousRoute
   '/mentions-legales': typeof MentionsLegalesRoute
+  '/mes-rendez-vous': typeof MesRendezVousRoute
   '/outils': typeof OutilsRoute
   '/paiement': typeof PaiementRoute
   '/pedicure-a-domicile': typeof PedicureADomicileRoute
@@ -232,6 +239,7 @@ export interface FileRoutesByTo {
   '/faq': typeof FaqRoute
   '/gerer-rendez-vous': typeof GererRendezVousRoute
   '/mentions-legales': typeof MentionsLegalesRoute
+  '/mes-rendez-vous': typeof MesRendezVousRoute
   '/outils': typeof OutilsRoute
   '/paiement': typeof PaiementRoute
   '/pedicure-a-domicile': typeof PedicureADomicileRoute
@@ -264,6 +272,7 @@ export interface FileRoutesById {
   '/faq': typeof FaqRoute
   '/gerer-rendez-vous': typeof GererRendezVousRoute
   '/mentions-legales': typeof MentionsLegalesRoute
+  '/mes-rendez-vous': typeof MesRendezVousRoute
   '/outils': typeof OutilsRoute
   '/paiement': typeof PaiementRoute
   '/pedicure-a-domicile': typeof PedicureADomicileRoute
@@ -297,6 +306,7 @@ export interface FileRouteTypes {
     | '/faq'
     | '/gerer-rendez-vous'
     | '/mentions-legales'
+    | '/mes-rendez-vous'
     | '/outils'
     | '/paiement'
     | '/pedicure-a-domicile'
@@ -328,6 +338,7 @@ export interface FileRouteTypes {
     | '/faq'
     | '/gerer-rendez-vous'
     | '/mentions-legales'
+    | '/mes-rendez-vous'
     | '/outils'
     | '/paiement'
     | '/pedicure-a-domicile'
@@ -359,6 +370,7 @@ export interface FileRouteTypes {
     | '/faq'
     | '/gerer-rendez-vous'
     | '/mentions-legales'
+    | '/mes-rendez-vous'
     | '/outils'
     | '/paiement'
     | '/pedicure-a-domicile'
@@ -391,6 +403,7 @@ export interface RootRouteChildren {
   FaqRoute: typeof FaqRoute
   GererRendezVousRoute: typeof GererRendezVousRoute
   MentionsLegalesRoute: typeof MentionsLegalesRoute
+  MesRendezVousRoute: typeof MesRendezVousRoute
   OutilsRoute: typeof OutilsRoute
   PaiementRoute: typeof PaiementRoute
   PedicureADomicileRoute: typeof PedicureADomicileRoute
@@ -488,6 +501,13 @@ declare module '@tanstack/react-router' {
       path: '/mentions-legales'
       fullPath: '/mentions-legales'
       preLoaderRoute: typeof MentionsLegalesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mes-rendez-vous': {
+      id: '/mes-rendez-vous'
+      path: '/mes-rendez-vous'
+      fullPath: '/mes-rendez-vous'
+      preLoaderRoute: typeof MesRendezVousRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/outils': {
@@ -631,6 +651,7 @@ const rootRouteChildren: RootRouteChildren = {
   FaqRoute: FaqRoute,
   GererRendezVousRoute: GererRendezVousRoute,
   MentionsLegalesRoute: MentionsLegalesRoute,
+  MesRendezVousRoute: MesRendezVousRoute,
   OutilsRoute: OutilsRoute,
   PaiementRoute: PaiementRoute,
   PedicureADomicileRoute: PedicureADomicileRoute,

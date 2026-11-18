@@ -487,7 +487,7 @@ function Booking() {
               <a className="help-link" href="tel:+32476794309">
                 contactez-nous au 0476 79 43 09
               </a>{" "}
-              — notre agenda évolue quotidiennement —{" "}
+              — notre agenda évolue quotidiennement. Pour un soin dans la journée même, à moins de 2 heures : c’est une urgence, merci d’appeler —{" "}
               ou{" "}
               <Link className="help-link" to="/discuter-avec-ia">
                 posez votre question à notre aide en ligne

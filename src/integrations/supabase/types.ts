@@ -748,6 +748,10 @@ export type Database = {
       }
       read_clinical_dossier: { Args: { _booking_id: string }; Returns: Json }
       read_clinical_revisions: { Args: { _booking_id: string }; Returns: Json }
+      record_booking_email_resend: {
+        Args: { _booking_id: string }
+        Returns: undefined
+      }
       requires_initial_password_change: { Args: never; Returns: boolean }
       set_cabinet_capacity: { Args: { _capacity: number }; Returns: undefined }
       signed_clinical_photo: { Args: { _path: string }; Returns: boolean }

@@ -1,0 +1,3 @@
+CREATE OR REPLACE FUNCTION public.record_booking_email_resend(_booking_id uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ DECLARE who text; BEGIN IF NOT public.can_access_booking(_booking_id) THEN RAISE EXCEPTION 'Accès refusé'; END IF; SELECT display_name INTO who FROM public.team_members WHERE user_id=auth.uid() AND active LIMIT 1; IF who IS NULL THEN RAISE EXCEPTION 'Accès refusé'; END IF; INSERT INTO public.booking_history(booking_id,action,actor_id,actor_name) VALUES(_booking_id,'e-mail du rdv renvoyé',auth.uid(),who); END $$;
+REVOKE ALL ON FUNCTION public.record_booking_email_resend(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.record_booking_email_resend(uuid) TO authenticated;

@@ -125,6 +125,7 @@ export function SiteFooter() {
               {c.h1.split(/[,:]/)[0] ?? c.h1}
             </Link>
           ))}
+          <Link to="/mes-rendez-vous">Mes rendez-vous</Link>
           <Link to="/gerer-rendez-vous">Gérer mon rendez-vous</Link>
           <Link to="/reglement">Règlement du cabinet & CGV</Link>
           <Link to="/mentions-legales">Mentions légales</Link>

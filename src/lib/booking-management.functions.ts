@@ -189,7 +189,7 @@ export const changeManagedBooking = createServerFn({ method: "POST" })
         }
       }
       const {notifyAgendaChange}=await import('./agenda-notification.server');
-      await notifyAgendaChange(data.action==='cancel'?'annulation':'modification',operation,practitioner);
+      await notifyAgendaChange(data.action==='cancel'?'annulation':'modification',operation,practitioner,data.action==='cancel'||data.start===undefined?null:new Date(data.start).toISOString());
       return {
         ok: true,
         message:

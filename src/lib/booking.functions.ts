@@ -158,7 +158,7 @@ export const createBooking = createServerFn({ method: "POST" })
         console.error("Confirmation email failed", mailError);
       }
       const {notifyAgendaChange}=await import('./agenda-notification.server');
-      await notifyAgendaChange('création',reservation.id,p.name);
+      await notifyAgendaChange('création',reservation.id,p.name,new Date(data.start).toISOString());
       return {
         ok: true as const,
         managementToken,
