@@ -13,9 +13,9 @@ import { patientCalendarEvents, externalCalendarEvents, type CalendarBooking, ty
 import type { CalendarView } from '@/lib/booking-flow';
 
 const views = { jour: 'timeGridDay', semaine: 'timeGridWeek', mois: 'dayGridMonth' };
-export default function PatientCalendar({ date, view, bookings, history, onSaved, focusId, external = [], defaultPractitioner }: {
+export default function PatientCalendar({ date, view, bookings, history, onSaved, focusId, external = [], defaultPractitioner, adminView = true }: {
   date: string; view: CalendarView; bookings: CalendarBooking[]; history: CalendarHistory[]; onSaved: () => void; focusId?: string;
-  external?: ExternalCalendarEvent[]; defaultPractitioner?: 'Peggy' | 'Lucie' | 'Sophie' | undefined;
+  external?: ExternalCalendarEvent[]; defaultPractitioner?: 'Peggy' | 'Lucie' | 'Sophie' | undefined; adminView?: boolean;
 }) {
   const calendar = useRef<FullCalendar>(null);
   const [creating, setCreating] = useState<string | null>(null);
@@ -53,7 +53,7 @@ export default function PatientCalendar({ date, view, bookings, history, onSaved
       <DialogContent className="patient-calendar-dialog">
         <DialogTitle>{selected?.title ?? 'Rendez-vous'}</DialogTitle>
         <DialogDescription>{selected?.practitioner}{selected?.archived ? ` · ${selected.statusLabel} · créneau libéré` : ''}</DialogDescription>
-        {selected && <TeamAppointmentEditor key={selected.id} bookingId={selected.id} readOnly={selected.archived} onSaved={onSaved} />}
+        {selected && <TeamAppointmentEditor key={selected.id} bookingId={selected.id} readOnly={selected.archived} onSaved={onSaved} adminView={adminView} />}
         <Button variant="medicalOutline" onClick={() => setSelected(null)}>Fermer</Button>
       </DialogContent>
     </Dialog>
@@ -61,7 +61,7 @@ export default function PatientCalendar({ date, view, bookings, history, onSaved
       <DialogContent className="patient-calendar-dialog">
         <DialogTitle>Ajouter un rendez-vous</DialogTitle>
         <DialogDescription></DialogDescription>
-        {creating && <TeamAppointmentEditor key={creating} initialStart={creating} initialPractitioner={defaultPractitioner} onSaved={onSaved} />}
+        {creating && <TeamAppointmentEditor key={creating} initialStart={creating} initialPractitioner={defaultPractitioner} onSaved={onSaved} adminView={adminView} />}
         <Button variant="medicalOutline" onClick={() => setCreating(null)}>Fermer</Button>
       </DialogContent>
     </Dialog>
