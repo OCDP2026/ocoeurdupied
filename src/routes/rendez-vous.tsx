@@ -329,8 +329,8 @@ function Booking() {
                   )}
                   {isOnlinePostalCode(form.postalCode) && (
                     <span>
-                      Vous ne trouvez pas le créneau qui vous convient ? Appelez le{" "}
-                      <a href="tel:+32476794309">0476 79 43 09</a>.
+                      Vous ne trouvez pas de créneau correspondant à vos souhaits ? Contactez-nous au{" "}
+                      <a href="tel:+32476794309">0476 79 43 09</a> : notre agenda évolue quotidiennement.
                     </span>
                   )}
                 </label>
@@ -485,8 +485,9 @@ function Booking() {
             <p className="booking-hint">
               Vous ne trouvez pas de créneau correspondant à vos souhaits ?{" "}
               <a className="help-link" href="tel:+32476794309">
-                Appelez le 0476 79 43 09
+                contactez-nous au 0476 79 43 09
               </a>{" "}
+              — notre agenda évolue quotidiennement —{" "}
               ou{" "}
               <Link className="help-link" to="/discuter-avec-ia">
                 posez votre question à notre aide en ligne
