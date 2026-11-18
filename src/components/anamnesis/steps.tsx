@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card, Field, Choice, PhotoPicker } from "./form";
 import { ACTES, uid, type Patient, type Visit } from "@/lib/anamnesis/model";
 import { PRACTITIONERS } from "@/lib/anamnesis/podology";
+import { referralOptions } from "@/lib/booking-rules";
 type SetP = <K extends keyof Patient>(k: K, v: Patient[K]) => void;
 type SetV = <K extends keyof Visit>(k: K, v: Visit[K]) => void;
 
@@ -17,6 +18,9 @@ export function IdentityStep({ p, set }: { p: Patient; set: SetP }) {
           <Field label="Téléphone / GSM"><input type="tel" className="input" value={p.tel} onChange={(e) => set("tel", e.target.value)} /></Field>
           <Field label="Adresse e-mail"><input type="email" className="input" value={p.email} onChange={(e) => set("email", e.target.value)} /></Field>
           <Field label="Adresse complète"><input className="input" value={p.adresse} onChange={(e) => set("adresse", e.target.value)} /></Field>
+          <Field label="Mutuelle (facultatif)"><input className="input" value={p.mutuelle ?? ""} onChange={(e) => set("mutuelle", e.target.value)} /></Field>
+          <Field label="Référence : comment nous a-t-il connus ? (facultatif)"><select className="input" value={p.referral ?? ""} onChange={(e) => set("referral", e.target.value)}><option value="">Non précisé</option>{referralOptions.map((o) => <option key={o} value={o}>{o === "Autre" ? "Autre (précisez)" : o}</option>)}</select></Field>
+          {p.referral === "Autre" && <Field label="Précisez"><input className="input" maxLength={200} value={p.referralOther ?? ""} onChange={(e) => set("referralOther", e.target.value)} /></Field>}
         </div>
       </Card>
       <Card title="Personne responsable / Tiers payant">

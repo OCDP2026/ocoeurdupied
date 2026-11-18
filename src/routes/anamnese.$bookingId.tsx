@@ -1,3 +1,4 @@
+import { referralChoice } from "@/lib/booking-rules";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState, type ReactNode } from "react";
@@ -48,6 +49,7 @@ function Dossier({ bookingId }: { bookingId: string }) {
     load({ data: { bookingId } }).then(async ({ booking: b, record }) => {
       if (!active) return;
       const p = record ? migratePatient(record.dossier as unknown as Patient) : { ...newPatient(), id: b.id, nom: b.last_name, prenom: b.first_name, naissance: b.birth_date, adresse: b.address, tel: b.phone, email: b.email ?? "", visits: [{ ...newVisit(), date: new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Brussels", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(b.starts_at)), praticienne: b.practitioner === "Peggy" || b.practitioner === "Lucie" || b.practitioner === "Sophie" ? b.practitioner : "", lieu: b.location === "domicile" ? "Domicile" : "Cabinet", motif: b.care } as Visit] };
+      if (!p.referral) { const ref = await supabase.from("bookings").select("referral,referral_other").eq("id", bookingId).maybeSingle(); const choice = referralChoice(ref.data?.referral); if (choice) { p.referral = choice; p.referralOther = ref.data?.referral_other ?? ""; } }
       const hydrated = await loadClinicalPhotos(p);
       if (active) { setPatient(hydrated); setVersion(record?.version ?? 0); }
     }).catch(e => { if (active) setError(e instanceof Error ? e.message : "Chargement impossible."); });

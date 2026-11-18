@@ -61,6 +61,9 @@ export type Patient = {
   email: string;
   responsable?: ResponsiblePerson;
   mutuelle: string;
+  /** How the patient found the cabinet (shared referral list). */
+  referral?: string;
+  referralOther?: string;
   medecin: string;
   chirurgie: string;
   pathologies: string;

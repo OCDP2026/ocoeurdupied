@@ -40,7 +40,12 @@ export function bookingBuffer(location: BookingLocation) {
   return location === "cabinet" ? 0 : 15;
 }
 
-export const referralOptions = ["Réseaux sociaux", "Recherche Google", "Bouche-à-oreille", "Médecin / soignant", "Autre"] as const;
+export const referralOptions = ["Doctoranytime", "Site ocoeurdupied.be", "Google", "Infirmier", "Médecin", "Bouche-à-oreille", "Carte de visite", "Autre"] as const;
+/** Team-encoded appointments default to Doctoranytime, where most of them come from. */
+export const TEAM_DEFAULT_REFERRAL = "Doctoranytime" as const;
+export function referralChoice(value: string | null | undefined): (typeof referralOptions)[number] | "" {
+  return (referralOptions as readonly string[]).includes(value ?? "") ? (value as (typeof referralOptions)[number]) : "";
+}
 
 export const SLOT_STEP_MIN = 45;
 export const MIN_LEAD_MIN = 120;
