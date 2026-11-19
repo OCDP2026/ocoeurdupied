@@ -19,9 +19,9 @@ const Email = ({ firstName, summary, location, manageUrl }: Props) => (
         <Heading style={h1}>Votre rendez-vous est confirmé</Heading>
         <Text style={text}>{firstName ? `Bonjour ${firstName},` : 'Bonjour,'}</Text>
         <Text style={text}>
-          Nous avons bien enregistré votre rendez-vous{summary ? ` : ${summary}` : ''}.
+          Nous avons bien enregistré votre rendez-vous{summary ? ` : ${summary}` : ''}{location && !location.startsWith('Cabinet') ? `, qui vous rencontrera à l’adresse suivante : ${location}` : ''}.
         </Text>
-        {location ? <Text style={text}>Lieu : {location}</Text> : null}
+        {location && location.startsWith('Cabinet') ? <Text style={text}>Lieu : {location}</Text> : null}
         {manageUrl ? (
           <>
             <Text style={text}>

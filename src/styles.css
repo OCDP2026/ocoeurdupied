@@ -581,3 +581,6 @@
 .team-tabs [data-tab="horaires"] { --tab: color-mix(in oklab, var(--primary) 50%, oklch(0.7 0.12 85)); }
 .team-tabs [data-tab="facturation"] { --tab: color-mix(in oklab, var(--primary) 50%, oklch(0.62 0.12 20)); }
 .team-tabs [data-tab="historique"], .team-tabs [data-tab="forcage"] { --tab: color-mix(in oklab, var(--primary) 40%, var(--muted-foreground)); }
+
+.team-tabs.team-tabs-practitioner { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.team-tabs.team-tabs-practitioner [data-slot="button"] { justify-content:center; text-align:center; white-space:normal; height:auto; min-height:44px; padding-inline:6px; }
