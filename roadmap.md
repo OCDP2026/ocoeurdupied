@@ -103,4 +103,13 @@
 - [x] 18.11 : référence (Doctoranytime par défaut côté équipe) + mutuelle dans l'anamnèse, « Annuler et reporter », recherche patient connu avec créneaux selon son adresse, prises en charge passées admin depuis 01.2025 (sans agenda Google ni e-mail). Pas encore essayé à l'écran.
 - [x] Anamnèse: identité CP/commune/info, Dossier médical, Bilan podologique, Consultation historique, rappel enregistrement
 - [x] Fiche du 19.11 : âge, étapes Facturation/Avis, historique encaissements, allergies avant médecin, bilan anatomie/dermatologie/pathologie, motifs multiples et visites datées ; vérification connectée sans sauvegarde de données patient.
-- [ ] Suggestions automatiques de médecins INAMI : accès de recherche intégrable non confirmé ; accès officiel Health PRO et saisie adresse/téléphone ajoutés en attendant.
+- [x] Suggestions de médecins connectées à Health PRO officiel : recherche par nom, adresse et téléphone si publiés ; sélection vérifiée connecté sans sauvegarder la fiche patient.
+
+# Ajustements du 19 novembre au soir
+- [x] Ajouter CBIP et connecter les suggestions de médecins vérifiables.
+- [x] Déplacer le partage dans Dossier médical, près de Nouveau RDV.
+- [x] Rendre les quatre onglets lisibles sur GSM et afficher seulement la praticienne choisie dans ses disponibilités.
+- [x] Ajouter Nouvelle indisponibilité datée, heures/demi-journée/journée et zones, avec historique.
+- [x] Mettre Prestations avant Documents et clarifier les prestations sur GSM ; essais connectés.
+
+- Vérification : vues Lucie/Peggy/Sophie sur GSM, onglets colorés, formulaires et prestations sans débordement, recherche réelle Health PRO ; 40 tests réussis. Aucun planning ni dossier patient réel modifié pendant les essais ; enregistrement d’une indisponibilité réelle non essayé.

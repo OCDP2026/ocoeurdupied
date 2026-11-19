@@ -30,5 +30,15 @@ describe('Disponibilités sécurisées',()=>{
   it('la première réservation fixe le lieu de la plage flexible',()=>expect(availabilitySlots({...args,windows:[{...w,kind:'flexible'}],bookings:[b]})).toEqual([]));
   it('les secteurs de tournée excluent un autre secteur',()=>expect(availabilitySlots({...args,location:'domicile',windows:[{...w,kind:'domicile',sectors:['meise-grimbergen']}],sector:'bruxelles-est'})).toEqual([]));
   it('les plages domicile ne sont pas utilisées pour combler le cabinet',()=>expect(availabilitySlots({...args,windows:[{...w,kind:'domicile'}]})).toEqual([]));
+  it('une indisponibilité datée conserve les heures habituelles hors de sa plage',()=>{
+    const slots=availabilitySlots({...args,windows:[w,{...w,id:'off',kind:'indisponible',weekday:null,exception_date:date,starts:'09:00',ends:'13:00'}]});
+    expect(slots).not.toContain(t(9)); expect(slots).toContain(t(13,30));
+  });
+  it('une indisponibilité par zone ne bloque que cette zone à domicile',()=>{
+    const windows=[{...w,kind:'flexible'},{...w,id:'off',kind:'indisponible',weekday:null,exception_date:date,sectors:['bruxelles-est']}];
+    expect(availabilitySlots({...args,location:'domicile',sector:'bruxelles-est',windows})).toEqual([]);
+    expect(availabilitySlots({...args,location:'domicile',sector:'meise-grimbergen',windows})).toContain(t(9));
+    expect(availabilitySlots({...args,windows})).toContain(t(9));
+  });
   it('une tournée prioritaire bloque un cabinet simultané',()=>expect(availabilitySlots({...args,windows:[w,{...w,id:'tour',kind:'domicile'}]})).toEqual([]));
 });

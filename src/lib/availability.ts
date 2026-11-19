@@ -11,10 +11,10 @@ export function availabilitySlots({ date, memberId, name, location, windows, boo
 }) {
   const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
   const own = windows.filter(w => w.member_id === memberId && w.active);
-  const exceptions = own.filter(w => w.exception_date === date);
+  const exceptions = own.filter(w => w.exception_date === date && w.kind !== 'indisponible');
   const applicable = exceptions.length ? exceptions : own.filter(w => w.exception_date === null && w.weekday === weekday);
   // A recurring day off remains a hard lock even when an exception is added.
-  const off = own.filter(w => w.kind === 'indisponible' && (w.exception_date === date || (w.exception_date === null && w.weekday === weekday)));
+  const off = own.filter(w => w.kind === 'indisponible' && (!w.sectors.length || (location === 'domicile' && (!sector || w.sectors.includes(sector)))) && (w.exception_date === date || (w.exception_date === null && w.weekday === weekday)));
   const ownBookings = bookings.filter(b => b.id !== excludeId && b.practitioner.toLowerCase().trim() === name.toLowerCase().trim());
   const pad = location === 'domicile' ? TRAVEL_MINUTES * 60000 : 0;
   const blocked = [...busy, ...ownBookings.map(paddedBooking)].map(b => ({ start: b.start - pad, end: b.end + pad }));

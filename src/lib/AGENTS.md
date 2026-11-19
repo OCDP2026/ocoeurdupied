@@ -5,3 +5,5 @@
 - Resume legacy Drive anamneses only after audited clinical authorization and birth-date verification; retain original documents and full source text, with idempotent imports and optimistic writes.
 - Import old Drive patient folders one at a time, admin-only, after name and birth-date confirmation against an existing booking.
 - Merge dated legacy visit sub-folders once each, copying their photos into private clinical storage by path.
+- Query public Health PRO only for doctor names through an authenticated team function; never invent missing contact fields.
+- Dated off windows subtract time without replacing recurring hours; zone-scoped off windows affect matching home zones only, mirrored in locked SQL guards.

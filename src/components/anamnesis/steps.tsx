@@ -4,6 +4,7 @@ import { Card, Field, Choice, PhotoPicker } from "./form";
 import { ACTES, uid, type Patient, type Visit } from "@/lib/anamnesis/model";
 import { ChevronDown } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { DoctorSearch } from "./doctor-search";
 import { VISIT_REASONS } from "@/lib/anamnesis/visit-details";
 import { referralOptions } from "@/lib/booking-rules";
 type SetP = <K extends keyof Patient>(k: K, v: Patient[K]) => void;
@@ -51,7 +52,7 @@ export function HistoryStep({ p, set }: { p: Patient; set: SetP }) {
         )}
       </Card>
       <Card title="Médecin référant" icon={<User size={18} />}>
-        <Field label="Médecin référant"><input className="input" value={p.medecin} onChange={(e) => set("medecin", e.target.value)} /></Field>
+        <DoctorSearch value={p.medecin} onChange={value => set("medecin", value)} onSelect={d => { set("medecin", d.name); set("medecinAdresse", d.address); set("medecinTel", d.phone); }} />
         <Button variant="medicalOutline" asChild><a href="https://apps.health.belgium.be/healthpro/home" target="_blank" rel="noopener noreferrer">Rechercher dans l’annuaire INAMI · Health PRO</a></Button>
         <div className="grid gap-3 sm:grid-cols-2"><Field label="Adresse du médecin"><input className="input" value={p.medecinAdresse ?? ''} onChange={e => set('medecinAdresse', e.target.value)} /></Field><Field label="Téléphone du médecin"><input type="tel" className="input" value={p.medecinTel ?? ''} onChange={e => set('medecinTel', e.target.value)} /></Field></div>
       </Card>
@@ -76,6 +77,7 @@ export function HistoryStep({ p, set }: { p: Patient; set: SetP }) {
         <Button variant="medicalOutline" className="chip" onClick={() => set("pathologiesList", [...p.pathologiesList, { id: uid(), label: "", periode: "Actuelle" }])}><Plus size={14} /> Ajouter une pathologie</Button>
       </Card>
       <Card title="Médications en cours">
+        <Button variant="medicalOutline" asChild><a href="https://www.cbip.be/fr/keywords?q=A&type=substance" target="_blank" rel="noopener noreferrer">CBIP · Répertoire des médicaments ↗</a></Button>
         {p.medications.map((m, i) => {
           const up = (k: keyof typeof m, v: string) => set("medications", p.medications.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
           return (
