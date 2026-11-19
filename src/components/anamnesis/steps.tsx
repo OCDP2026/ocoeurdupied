@@ -17,15 +17,27 @@ export function IdentityStep({ p, set }: { p: Patient; set: SetP }) {
           <Field label="Date de naissance"><input type="date" className="input" value={p.naissance} onChange={(e) => set("naissance", e.target.value)} /></Field>
           <Field label="Téléphone / GSM"><input type="tel" className="input" value={p.tel} onChange={(e) => set("tel", e.target.value)} /></Field>
           <Field label="Adresse e-mail"><input type="email" className="input" value={p.email} onChange={(e) => set("email", e.target.value)} /></Field>
-          <Field label="Adresse complète"><input className="input" value={p.adresse} onChange={(e) => set("adresse", e.target.value)} /></Field>
+          <Field label="Adresse (rue et numéro)"><input className="input" value={p.adresse} onChange={(e) => set("adresse", e.target.value)} /></Field>
+          <div className="grid grid-cols-[7rem_1fr] gap-3"><Field label="Code postal"><input className="input" inputMode="numeric" maxLength={4} value={p.cp ?? ""} onChange={(e) => set("cp", e.target.value)} /></Field><Field label="Commune"><input className="input" value={p.commune ?? ""} onChange={(e) => set("commune", e.target.value)} /></Field></div>
+          <Field label="Info complémentaire (parking, étage, code…)"><textarea className="input min-h-20" maxLength={500} value={p.adresseInfo ?? ""} onChange={(e) => set("adresseInfo", e.target.value)} /></Field>
           <Field label="Mutuelle (facultatif)"><input className="input" value={p.mutuelle ?? ""} onChange={(e) => set("mutuelle", e.target.value)} /></Field>
           <Field label="Référence : comment nous a-t-il connus ? (facultatif)"><select className="input" value={p.referral ?? ""} onChange={(e) => set("referral", e.target.value)}><option value="">Non précisé</option>{referralOptions.map((o) => <option key={o} value={o}>{o === "Autre" ? "Autre (précisez)" : o}</option>)}</select></Field>
           {p.referral === "Autre" && <Field label="Précisez"><input className="input" maxLength={200} value={p.referralOther ?? ""} onChange={(e) => set("referralOther", e.target.value)} /></Field>}
         </div>
       </Card>
-      <Card title="Personne responsable / Tiers payant">
+      <details className="anamnesis-fold" open={!!p.responsable?.nom}><summary>Personne responsable / Tiers payant <span className="text-sm font-normal">· toucher pour ouvrir</span></summary><div className="grid gap-4 py-3">
         <div className="grid gap-4 sm:grid-cols-2">{([['nom','Nom'],['prenom','Prénom'],['lien','Lien avec le patient'],['tel','Téléphone / GSM pour WhatsApp'],['email','Adresse e-mail']] as const).map(([key,label])=><Field key={key} label={label}><input className="input" type={key==='email'?'email':key==='tel'?'tel':'text'} value={p.responsable?.[key] ?? ''} onChange={e=>set('responsable',{nom:'',prenom:'',lien:'',tel:'',email:'',destinatairePrincipal:false,...p.responsable,[key]:e.target.value})} /></Field>)}</div>
         <label className="flex items-center gap-3"><input type="checkbox" checked={p.responsable?.destinatairePrincipal ?? false} onChange={e=>set('responsable',{nom:'',prenom:'',lien:'',tel:'',email:'',...p.responsable,destinatairePrincipal:e.target.checked})} />Destinataire principal des documents</label>
+      </div></details>
+    </>
+  );
+}
+
+export function HistoryStep({ p, set }: { p: Patient; set: SetP }) {
+  return (
+    <>
+      <Card title="Médecin référant" icon={<User size={18} />}>
+        <Field label="Médecin référant"><input className="input" value={p.medecin} onChange={(e) => set("medecin", e.target.value)} /></Field>
       </Card>
       <Card title="Alerte allergies" icon={<AlertTriangle size={18} />}>
         <div className="flex gap-2">
@@ -38,30 +50,6 @@ export function IdentityStep({ p, set }: { p: Patient; set: SetP }) {
             {!p.allergieDetail && <span className="text-xs text-destructive">Champ obligatoire</span>}
           </Field>
         )}
-      </Card>
-      <Card title="Informations complémentaires" icon={<User size={18} />}>
-        <Field label="Médecin référant"><input className="input" value={p.medecin} onChange={(e) => set("medecin", e.target.value)} /></Field>
-      </Card>
-
-    </>
-  );
-}
-
-export function HistoryStep({ p, set }: { p: Patient; set: SetP }) {
-  return (
-    <>
-      <Card title="Antécédents chirurgicaux" icon={<History size={18} />}>
-        {p.chirurgies.map((c, i) => {
-          const up = (k: keyof typeof c, v: string) => set("chirurgies", p.chirurgies.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
-          return (
-            <div key={c.id} className="grid grid-cols-[1fr_7rem_auto] gap-2 rounded-xl bg-secondary/50 p-3">
-              <input className="input" placeholder="Intervention" value={c.label} onChange={(e) => up("label", e.target.value)} />
-              <input className="input" placeholder="Année" inputMode="numeric" maxLength={4} value={c.annee} onChange={(e) => up("annee", e.target.value)} />
-              <Button variant="medicalOutline" className="btn-ghost justify-center px-3 text-destructive" aria-label="Retirer" onClick={() => set("chirurgies", p.chirurgies.filter((_, j) => j !== i))}><Trash2 size={18} /></Button>
-            </div>
-          );
-        })}
-        <Button variant="medicalOutline" className="chip" onClick={() => set("chirurgies", [...p.chirurgies, { id: uid(), label: "", annee: "" }])}><Plus size={14} /> Ajouter un antécédent chirurgical</Button>
       </Card>
       <Card title="Pathologies antérieures et actuelles">
         {p.pathologiesList.map((pa, i) => {
@@ -97,13 +85,26 @@ export function HistoryStep({ p, set }: { p: Patient; set: SetP }) {
         })}
         <Button variant="medicalOutline" className="chip" onClick={() => set("medications", [...p.medications, { name: "", start: "", reason: "" }])}><Plus size={14} /> Ajouter un médicament</Button>
       </Card>
+      <Card title="Antécédents chirurgicaux" icon={<History size={18} />}>
+        {p.chirurgies.map((c, i) => {
+          const up = (k: keyof typeof c, v: string) => set("chirurgies", p.chirurgies.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+          return (
+            <div key={c.id} className="grid grid-cols-[1fr_7rem_auto] gap-2 rounded-xl bg-secondary/50 p-3">
+              <input className="input" placeholder="Intervention" value={c.label} onChange={(e) => up("label", e.target.value)} />
+              <input className="input" placeholder="Année" inputMode="numeric" maxLength={4} value={c.annee} onChange={(e) => up("annee", e.target.value)} />
+              <Button variant="medicalOutline" className="btn-ghost justify-center px-3 text-destructive" aria-label="Retirer" onClick={() => set("chirurgies", p.chirurgies.filter((_, j) => j !== i))}><Trash2 size={18} /></Button>
+            </div>
+          );
+        })}
+        <Button variant="medicalOutline" className="chip" onClick={() => set("chirurgies", [...p.chirurgies, { id: uid(), label: "", annee: "" }])}><Plus size={14} /> Ajouter un antécédent chirurgical</Button>
+      </Card>
     </>
   );
 }
 
 export function ConsultStep({ v, setV }: { v: Visit; setV: SetV }) {
   return (
-    <Card title="Consultation podologique" icon={<Stethoscope size={18} />}>
+    <Card title="Bilan podologique" icon={<Stethoscope size={18} />}>
       <Field label="Date de la visite"><input type="date" className="input" value={v.date} onChange={(e) => setV("date", e.target.value)} /></Field>
       <div className="space-y-2"><span className="text-sm font-semibold">Praticienne</span><div className="flex flex-wrap gap-2">{PRACTITIONERS.map((pr) => <Button key={pr.name} variant={v.praticienne === pr.name ? "secondary" : "outline"} onClick={() => setV("praticienne", v.praticienne === pr.name ? "" : pr.name)} aria-pressed={v.praticienne === pr.name}><span className={`size-3 rounded-full ${pr.className}`} aria-hidden="true" />{pr.name}</Button>)}</div></div>
       <Field label="Lieu de la visite"><Choice value={v.lieu} options={["Cabinet", "Domicile", "Résidence"] as const} onChange={(x) => setV("lieu", x)} /></Field>

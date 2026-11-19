@@ -101,3 +101,4 @@
 - [x] Facturation : liste de tous les documents avec loupe (nom de famille / date de naissance)
 - [x] Facture fictive envoyée à l’adresse privée (réception à confirmer)
 - [x] 18.11 : référence (Doctoranytime par défaut côté équipe) + mutuelle dans l'anamnèse, « Annuler et reporter », recherche patient connu avec créneaux selon son adresse, prises en charge passées admin depuis 01.2025 (sans agenda Google ni e-mail). Pas encore essayé à l'écran.
+- [x] Anamnèse: identité CP/commune/info, Dossier médical, Bilan podologique, Consultation historique, rappel enregistrement

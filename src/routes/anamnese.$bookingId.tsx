@@ -16,7 +16,7 @@ import { pageMeta } from "@/lib/site-content";
 import { PatientCheckout } from '@/components/patient-checkout';
 import { TeamAppointmentEditor } from "@/components/team-appointment-editor";
 
-const steps = ["Identité", "Antécédents", "Consultation", "Soins du jour", "Nouveau rdv"] as const;
+const steps = ["Identité", "Dossier médical", "Bilan podologique", "Consultation"] as const;
 
 export const Route = createFileRoute("/anamnese/$bookingId")({ staticData: { sitemap: false }, head: ({ params }) => pageMeta("Anamnèse privée — Ô Cœur du Pied", "Fiche clinique privée, réservée aux praticiennes autorisées.", undefined, `/anamnese/${params.bookingId}`, true), component: Page });
 function Page() {
@@ -44,6 +44,8 @@ function Dossier({ bookingId }: { bookingId: string }) {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [newRdv, setNewRdv] = useState(false);
+  const [pendingStep, setPendingStep] = useState<number | null>(null);
   useEffect(() => {
     let active = true;
     load({ data: { bookingId } }).then(async ({ booking: b, record }) => {
@@ -62,30 +64,35 @@ function Dossier({ bookingId }: { bookingId: string }) {
   }, [dirty]);
   const update = (next: Patient) => { setPatient(next); setDirty(true); setNotice(""); };
   if (!patient) return <div className="grid gap-4"><p role={error ? "alert" : undefined}>{error || "Chargement de la fiche…"}</p><Link to="/outils">Retour aux outils</Link></div>;
+  const saveNow = async () => {
+    if (!patient) return false;
+    setBusy(true); setError("");
+    try { const stored = await storeClinicalPhotos(patient, bookingId); const result = await save({ data: { bookingId, version, dossier: stored } }); setPatient(await loadClinicalPhotos(stored)); setVersion(result.version); setDirty(false); setNotice(result.driveArchived ? "Fiche enregistrée et archivée dans Google Drive." : "Fiche enregistrée. La copie Google Drive sera réessayée à la prochaine ouverture ou sauvegarde."); if(sendAfterSave){await exportPdf({data:{bookingId,email:true}});setNotice('Fiche enregistrée et PDF envoyé au patient.');} return true; }
+    catch (e) { setError(e instanceof Error ? e.message : "Enregistrement impossible."); return false; }
+    finally { setBusy(false); }
+  };
+  const goStep = (n: number) => { if (n === step) return; if (dirty) { setPendingStep(n); return; } setStep(n); window.scrollTo({ top: 0 }); };
   const visit = patient.visits[0];
   if (!visit) return <p role="alert">Cette fiche ne contient pas de consultation.</p>;
   const set = <K extends keyof Patient>(key: K, value: Patient[K]) => update({ ...patient, [key]: value });
   const setV = <K extends keyof Visit>(key: K, value: Visit[K]) => update({ ...patient, visits: patient.visits.map((v, i) => i === 0 ? { ...v, [key]: value } : v) });
   return <div className="anamnesis-shell grid gap-5 mt-6">
-    <div className="flex flex-wrap items-center gap-3"><h2 className="mr-auto">{patient.nom.toUpperCase()} {patient.prenom} · {new Date(`${patient.naissance}T12:00:00`).toLocaleDateString("fr-BE")}</h2><Button asChild variant="medicalOutline"><Link to="/outils">Retour aux rendez-vous</Link></Button></div>
+    <div className="anamnesis-patient-name flex flex-wrap items-center gap-3"><h2 className="mr-auto">{patient.nom.toUpperCase()} {patient.prenom}<small>Né(e) le {new Date(`${patient.naissance}T12:00:00`).toLocaleDateString("fr-BE")}</small></h2><Button variant="medical" onClick={() => setNewRdv(v => !v)}>{newRdv ? "Fermer" : "Nouveau RDV"}</Button><Button asChild variant="medicalOutline"><Link to="/outils">Retour aux rendez-vous</Link></Button></div>
+    {newRdv && <section className="grid gap-3 rounded-lg border p-3"><h3 className="text-xl font-semibold">Proposer un prochain rendez-vous</h3><FutureAppointments render={(key, onSaved) => <TeamAppointmentEditor key={key} patient={{ firstName: patient.prenom, lastName: patient.nom, birthDate: patient.naissance, phone: patient.tel, email: patient.email, address: patient.adresse, location: visit.lieu === "Domicile" ? "domicile" : "cabinet" }} initialPractitioner={visit.praticienne === "Peggy" || visit.praticienne === "Lucie" || visit.praticienne === "Sophie" ? visit.praticienne : undefined} onSaved={onSaved} />} /></section>}
     {patient.allergie && <p className="text-destructive font-semibold">ALLERGIE : {patient.allergieDetail || "à préciser"}</p>}
     {patient.visits.some(v=>v.id.startsWith('drive-visit-'))&&<details className="anamnesis-fold" open><summary>Visites antérieures ({patient.visits.filter(v=>v.id.startsWith('drive-visit-')).length})</summary><div className="grid gap-4 py-3">{patient.visits.filter(v=>v.id.startsWith('drive-visit-')).map(v=><div key={v.id} className="grid gap-2 border-b border-border pb-3"><strong>{new Date(`${v.date}T12:00:00`).toLocaleDateString('fr-BE')}</strong>{v.notes&&<p className="whitespace-pre-wrap text-sm">{v.notes}</p>}{v.photosAvant.length>0?<div className="grid grid-cols-3 sm:grid-cols-4 gap-2">{v.photosAvant.map(ph=>ph.data?<a key={ph.id} href={ph.data} target="_blank" rel="noopener noreferrer"><img src={ph.data} alt={`Photo du ${new Date(`${v.date}T12:00:00`).toLocaleDateString('fr-BE')}`} className="aspect-square w-full rounded-md object-cover" loading="lazy"/></a>:null)}</div>:<p className="text-sm text-muted-foreground">Aucune photo pour cette visite.</p>}</div>)}</div></details>}
     {patient.visits.some(v=>v.id.startsWith('drive-')&&!v.id.startsWith('drive-visit-'))&&<details className="anamnesis-fold"><summary>Anamnèse antérieure · informations conservées</summary>{patient.visits.filter(v=>v.id.startsWith('drive-')&&!v.id.startsWith('drive-visit-')).map(v=><div key={v.id} className="whitespace-pre-wrap text-sm py-3">{v.anamnese}</div>)}{patient.docs?.map(d=><p key={d.id}><a className="text-primary underline" href={d.link} target="_blank" rel="noopener noreferrer">{d.name} · document original et photos</a></p>)}</details>}
-    <nav className="anamnesis-steps" aria-label="Étapes de l’anamnèse">{steps.map((label, i) => <Button key={label} variant={step === i ? "medical" : "medicalOutline"} aria-current={step === i ? "step" : undefined} onClick={() => setStep(i)}><span className="anamnesis-step-number">{i + 1}</span>{label}</Button>)}</nav>
-    <div className="grid gap-5">{step === 0 && <IdentityStep p={patient} set={set} />}{step === 1 && <HistoryStep p={patient} set={set} />}{step === 2 && <ConsultStep v={visit} setV={setV} />}{step === 3 && <div className="grid gap-4">
+    <nav className="anamnesis-steps" aria-label="Étapes de l’anamnèse">{steps.map((label, i) => <Button key={label} variant={step === i ? "medical" : "medicalOutline"} aria-current={step === i ? "step" : undefined} onClick={() => goStep(i)}><span className="anamnesis-step-number">{i + 1}</span>{label}</Button>)}</nav>
+    <div className="grid gap-5">{step === 0 && <IdentityStep p={patient} set={set} />}{step === 1 && <HistoryStep p={patient} set={set} />}{step === 2 && <div className="grid gap-4"><ConsultStep v={visit} setV={setV} />
       <details className="anamnesis-fold" open><summary>Évaluation des pieds</summary><PodologyEvaluation v={visit} onChange={feet => setV("pieds", feet)} /></details>
       <details className="anamnesis-fold anamnesis-fold-small"><summary>Partage du dossier <span className="text-sm font-normal">· en cas d’absence ou de transfert</span></summary><ClinicalSharing bookingId={bookingId} /></details>
       <details className="anamnesis-fold" open><summary>Actes réalisés</summary><ActsStep v={visit} setV={setV} /></details>
       <details className="anamnesis-fold"><summary>Pansements</summary><DressingStep v={visit} setV={setV} /></details>
-    </div>}{step === 4 && <section className="grid gap-3"><h3 className="text-xl font-semibold">Proposer un prochain rendez-vous</h3><p className="text-sm">Les coordonnées du patient sont déjà remplies. Touchez « Voir les disponibilités » pour voir les prochaines dates libres.</p><FutureAppointments render={(key, onSaved) => <TeamAppointmentEditor key={key} patient={{ firstName: patient.prenom, lastName: patient.nom, birthDate: patient.naissance, phone: patient.tel, email: patient.email, address: patient.adresse, location: visit.lieu === "Domicile" ? "domicile" : "cabinet" }} initialPractitioner={visit.praticienne === "Peggy" || visit.praticienne === "Lucie" || visit.praticienne === "Sophie" ? visit.praticienne : undefined} onSaved={onSaved} />} /></section>}</div>
-    {step < 4 && <div className="flex justify-between gap-3"><Button variant="medicalOutline" disabled={step === 0} onClick={() => { setStep(step - 1); window.scrollTo({ top: 0 }); }}>← Précédent</Button><Button variant="medicalOutline" onClick={() => { setStep(step + 1); window.scrollTo({ top: 0 }); }}>Suivant : {steps[step + 1]} →</Button></div>}
+    </div>}{step === 3 && <AppointmentHistory p={patient} />}</div>
+    {step < 3 && <div className="flex justify-between gap-3"><Button variant="medicalOutline" disabled={step === 0} onClick={() => goStep(step - 1)}>← Précédent</Button><Button variant="medicalOutline" onClick={() => goStep(step + 1)}>Suivant : {steps[step + 1]} →</Button></div>}
     {error && <p role="alert" className="text-destructive">{error}</p>}{notice && <p role="status">{notice}</p>}
-    <div className="anamnesis-savebar"><Button variant="medical" disabled={busy || !dirty} onClick={async () => {
-      setBusy(true); setError("");
-      try { const stored = await storeClinicalPhotos(patient, bookingId); const result = await save({ data: { bookingId, version, dossier: stored } }); setPatient(await loadClinicalPhotos(stored)); setVersion(result.version); setDirty(false); setNotice(result.driveArchived ? "Fiche enregistrée et archivée dans Google Drive." : "Fiche enregistrée. La copie Google Drive sera réessayée à la prochaine ouverture ou sauvegarde."); if(sendAfterSave){await exportPdf({data:{bookingId,email:true}});setNotice('Fiche enregistrée et PDF envoyé au patient.');} }
-      catch (e) { setError(e instanceof Error ? e.message : "Enregistrement impossible."); }
-      finally { setBusy(false); }
-    }}>{busy ? "Enregistrement…" : "Enregistrer la fiche"}</Button><p className="self-center text-sm">{dirty ? "Modifications non enregistrées." : "Fiche à jour."}</p></div>
+    <div className="anamnesis-savebar"><Button variant="medical" size="lg" className="anamnesis-save-button" disabled={busy || !dirty} onClick={() => void saveNow()}>{busy ? "Enregistrement…" : "Enregistrer la fiche"}</Button><p className="self-center text-sm">{dirty ? "Modifications non enregistrées." : "Fiche à jour."}</p></div>
+    {pendingStep !== null && <div className="anamnesis-reminder" role="dialog" aria-modal="true" aria-label="Rappel d’enregistrement"><div><p className="font-semibold">Vous n’avez pas encore enregistré la fiche.</p><p className="text-sm">Voulez-vous enregistrer avant de continuer ?</p><div className="flex flex-wrap gap-2 mt-3"><Button variant="medical" onClick={async () => { const n = pendingStep; if (await saveNow()) { setPendingStep(null); setStep(n); window.scrollTo({ top: 0 }); } }}>Enregistrer et continuer</Button><Button variant="medicalOutline" onClick={() => { const n = pendingStep; setPendingStep(null); setStep(n); window.scrollTo({ top: 0 }); }}>Continuer sans enregistrer</Button></div></div></div>}
     <label className="flex items-center gap-3"><input type="checkbox" checked={sendAfterSave} onChange={e=>setSendAfterSave(e.target.checked)}/>Envoyer le PDF au patient après l’enregistrement · {patient.email || 'E-mail manquant'}</label>
     <div className="flex flex-wrap gap-3"><Button variant="medicalOutline" disabled={busy||dirty} onClick={async()=>{setBusy(true);try{const r=await exportPdf({data:{bookingId,email:false}});window.open(r.url,'_blank','noopener,noreferrer');}catch(e){setError(e instanceof Error?e.message:'Export impossible.');}finally{setBusy(false);}}}>Télécharger l’anamnèse PDF</Button><Button variant="medicalOutline" disabled={busy||dirty||!patient.email} onClick={async()=>{setBusy(true);try{await exportPdf({data:{bookingId,email:true}});setNotice('PDF envoyé au patient.');}catch(e){setError(e instanceof Error?e.message:'Envoi impossible.');}finally{setBusy(false);}}}>Envoyer l’anamnèse par e-mail</Button></div>
     <section className="border-t border-border py-5"><h3 className="text-xl font-semibold">Historique du suivi</h3><div className="grid gap-3 mt-3">{Array.from(new Set(history.map(r=>new Intl.DateTimeFormat('fr-CA',{timeZone:'Europe/Brussels',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(r.recorded_at))))).map(day=><details key={day}><summary>{new Date(`${day}T12:00:00`).toLocaleDateString('fr-BE')}</summary><ol className="grid gap-2 py-3">{history.filter(r=>new Intl.DateTimeFormat('fr-CA',{timeZone:'Europe/Brussels',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(r.recorded_at))===day).map(r=><li key={r.version} className="flex flex-wrap items-center justify-between gap-2"><span>{new Date(r.recorded_at).toLocaleTimeString('fr-BE',{timeZone:'Europe/Brussels'})} · {r.actor_name} · version {r.version}</span><Button variant="medicalOutline" onClick={async()=>{try{setHistorical(await loadClinicalPhotos(migratePatient(r.dossier)));}catch{setError('Photos de cette version indisponibles.');}}}>Consulter cette version</Button></li>)}</ol></details>)}</div></section>
@@ -102,4 +109,13 @@ function FutureAppointments({ render }: { render: (key: number, onSaved: (info?:
     <p className="text-sm">Pour planifier plusieurs mois (6 mois, un an), enregistrez une date puis touchez « Ajouter une autre date ». Vous pouvez choisir « À partir du » pour chercher plus loin.</p>
     <button type="button" className="underline text-left" onClick={() => setKey((k) => k + 1)}>+ Ajouter une autre date</button>
   </div>;
+}
+
+function AppointmentHistory({ p }: { p: Patient }) {
+  const [rows, setRows] = useState<{ id: string; starts_at: string; practitioner: string; status: string; location: string }[] | null>(null);
+  useEffect(() => { void supabase.from("bookings").select("id,starts_at,practitioner,status,location").ilike("last_name", p.nom).ilike("first_name", p.prenom).eq("birth_date", p.naissance).order("starts_at", { ascending: false }).then(({ data }) => setRows((data ?? []) as never)); }, [p.nom, p.prenom, p.naissance]);
+  if (!rows) return <p role="status">Chargement des rendez-vous…</p>;
+  const now = Date.now();
+  const list = (items: typeof rows, title: string) => <section className="grid gap-2"><h3 className="text-xl font-semibold">{title} ({items.length})</h3>{items.length === 0 ? <p className="text-sm text-muted-foreground">Aucun.</p> : <ul className="grid gap-2">{items.map(r => <li key={r.id} className={`rounded-lg border p-3 ${r.status === "cancelled" ? "opacity-50" : ""}`}><Link to="/anamnese/$bookingId" params={{ bookingId: r.id }} className="font-semibold text-primary underline">{new Date(r.starts_at).toLocaleString("fr-BE", { timeZone: "Europe/Brussels", weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</Link> · {r.practitioner} · {r.location === "domicile" ? "Domicile" : "Cabinet"}{r.status === "cancelled" ? " · annulé" : ""}</li>)}</ul>}</section>;
+  return <div className="grid gap-5">{list([...rows.filter(r => new Date(r.starts_at).getTime() >= now)].reverse(), "Rendez-vous à venir")}{list(rows.filter(r => new Date(r.starts_at).getTime() < now), "Rendez-vous passés")}</div>;
 }

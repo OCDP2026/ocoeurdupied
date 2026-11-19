@@ -57,6 +57,9 @@ export type Patient = {
   prenom: string;
   naissance: string;
   adresse: string;
+  cp?: string;
+  commune?: string;
+  adresseInfo?: string;
   tel: string;
   email: string;
   responsable?: ResponsiblePerson;

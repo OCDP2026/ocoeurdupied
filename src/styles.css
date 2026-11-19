@@ -584,3 +584,10 @@
 
 .team-tabs.team-tabs-practitioner { grid-template-columns:repeat(4,minmax(0,1fr)); }
 .team-tabs.team-tabs-practitioner [data-slot="button"] { justify-content:center; text-align:center; white-space:normal; height:auto; min-height:44px; padding-inline:6px; }
+
+.anamnesis-patient-name h2 { font-size: clamp(1.5rem, 5vw, 2.1rem); font-weight: 700; color: var(--primary); display: grid; line-height: 1.15; }
+.anamnesis-patient-name h2 small { font-size: 0.95rem; font-weight: 500; color: var(--muted-foreground); }
+.anamnesis-save-button { min-height: 52px; font-weight: 700; box-shadow: var(--shadow-soft, 0 6px 18px color-mix(in oklab, var(--primary) 30%, transparent)); }
+.anamnesis-savebar { padding: 0.75rem; border-radius: 0.75rem 0.75rem 0 0; background: color-mix(in oklab, var(--primary) 8%, var(--background)); }
+.anamnesis-reminder { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 1rem; background: color-mix(in oklab, var(--foreground) 40%, transparent); }
+.anamnesis-reminder > div { max-width: 26rem; width: 100%; padding: 1.25rem; border-radius: 1rem; background: var(--background); border: 1px solid var(--border); }
