@@ -117,4 +117,4 @@
 # Publication et impression du 19 novembre
 - [x] Impression du PDF privé depuis la facturation et l’encaissement ; PDF réel ouvert sans modifier ses montants.
 - [x] Suivi des encaissements séparé par information sur GSM ; Health PRO réel déjà connecté, 41 tests ciblés réussis.
-- [ ] Publier puis vérifier Peggy et Lucie sur le domaine officiel.
+- [x] Publication confirmée à l’écran sur ocoeurdupied.be : vues Peggy/Lucie depuis le compte administrateur, quatre onglets dans l’ordre et colorés, seule la bonne praticienne dans ses disponibilités, choix 13:00–18:00, prestations sans débordement et impression présente. Aucun horaire réel enregistré pendant l’essai.
