@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { Link } from '@tanstack/react-router';
-import { Download, FileText, FolderHeart, Mail, MessageCircle, Search } from 'lucide-react';
+import { Download, FileText, FolderHeart, Mail, MessageCircle, Search, Printer } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -9,6 +9,7 @@ import { archiveAllDocumentsToDrive, listAllPatientDocuments, sendPatientDocumen
 import { filterDocuments, type DocumentRow } from '@/lib/document-search';
 import { whatsappNumber, whatsappDocumentUrl } from '@/lib/document-policy';
 import { downloadTeamBlob } from '@/lib/team-exports';
+import { printPatientDocument } from '@/lib/print-patient-document';
 
 const day = (s: string) => s ? new Date(s.length === 10 ? `${s}T12:00:00Z` : s).toLocaleDateString('fr-BE', { timeZone: 'Europe/Brussels', day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
 const euros = (c: number) => (c / 100).toLocaleString('fr-BE', { style: 'currency', currency: 'EUR' });
@@ -39,6 +40,7 @@ export function TeamDocuments({ admin,selectedName }: { admin: boolean;selectedN
       <dl className="billing-document-facts"><div><dt>Naissance</dt><dd>{day(r.birthDate)}</dd></div><div><dt>Soin</dt><dd>{day(r.careDate)}</dd></div><div><dt>Praticienne</dt><dd>{r.practitioner || '—'}</dd></div><div><dt>Montant</dt><dd><strong>{euros(r.totalCents)}</strong></dd></div><div><dt>Paiement</dt><dd>{methods[r.paymentMethod] ?? r.paymentMethod}</dd></div></dl>
       <div className="billing-document-actions">
         <Button variant="medical" size="sm" disabled={!!busy} onClick={() => void run(r.id, async () => { await download(r); return `${r.number} téléchargé.`; })}><Download />PDF</Button>
+        <Button variant="medicalOutline" size="sm" disabled={!!busy || !r.storagePath} onClick={() => void run(r.id, async () => { await printPatientDocument(r.storagePath); return 'PDF ouvert pour impression. Sur GSM, l’action Imprimer est aussi disponible dans le menu de partage du PDF.'; })}><Printer />{r.kind === 'invoice' ? 'Imprimer la facture' : 'Imprimer le reçu'}</Button>
         <Button variant="medicalOutline" size="sm" disabled={!!busy || !r.email} onClick={() => void run(r.id, async () => { await mail({ data: { id: r.id, requestId: crypto.randomUUID() } }); return `E-mail envoyé à ${r.email} (lien sans expiration).`; })}><Mail />E-mail</Button>
         <Button variant="medicalOutline" size="sm" disabled={!!busy || !r.phone} onClick={() => { const n = whatsappNumber(r.phone); if (!/^\d{8,15}$/.test(n)) { setMessage('Numéro WhatsApp non valide.'); return; } const popup = window.open('about:blank', '_blank'); if (popup) popup.opener = null; void run(r.id, async () => { try { const { url } = await link({ data: { id: r.id } }); const wa = whatsappDocumentUrl(n, r.kind === 'invoice' ? 'facture' : 'reçu', r.number, url); if (popup) popup.location.href = wa; else window.location.href = wa; return 'WhatsApp est ouvert avec le message et le lien du document : appuyez sur « Envoyer ».'; } catch (e) { popup?.close(); throw e; } }); }}><MessageCircle />WhatsApp</Button>
         <Button variant="ghost" size="sm" asChild><Link to="/anamnese/$bookingId" params={{ bookingId: r.bookingId }}>Dossier</Link></Button>

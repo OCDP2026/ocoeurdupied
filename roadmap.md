@@ -113,3 +113,8 @@
 - [x] Mettre Prestations avant Documents et clarifier les prestations sur GSM ; essais connectés.
 
 - Vérification : vues Lucie/Peggy/Sophie sur GSM, onglets colorés, formulaires et prestations sans débordement, recherche réelle Health PRO ; 40 tests réussis. Aucun planning ni dossier patient réel modifié pendant les essais ; enregistrement d’une indisponibilité réelle non essayé.
+
+# Publication et impression du 19 novembre
+- [x] Impression du PDF privé depuis la facturation et l’encaissement ; PDF réel ouvert sans modifier ses montants.
+- [x] Suivi des encaissements séparé par information sur GSM ; Health PRO réel déjà connecté, 41 tests ciblés réussis.
+- [ ] Publier puis vérifier Peggy et Lucie sur le domaine officiel.

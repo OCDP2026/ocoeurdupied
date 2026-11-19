@@ -7,3 +7,4 @@
 - Merge dated legacy visit sub-folders once each, copying their photos into private clinical storage by path.
 - Query public Health PRO only for doctor names through an authenticated team function; never invent missing contact fields.
 - Dated off windows subtract time without replacing recurring hours; zone-scoped off windows affect matching home zones only, mirrored in locked SQL guards.
+- Print archived financial PDFs through authenticated private storage downloads; never expose storage paths as public document links.
