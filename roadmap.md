@@ -102,3 +102,5 @@
 - [x] Facture fictive envoyée à l’adresse privée (réception à confirmer)
 - [x] 18.11 : référence (Doctoranytime par défaut côté équipe) + mutuelle dans l'anamnèse, « Annuler et reporter », recherche patient connu avec créneaux selon son adresse, prises en charge passées admin depuis 01.2025 (sans agenda Google ni e-mail). Pas encore essayé à l'écran.
 - [x] Anamnèse: identité CP/commune/info, Dossier médical, Bilan podologique, Consultation historique, rappel enregistrement
+- [x] Fiche du 19.11 : âge, étapes Facturation/Avis, historique encaissements, allergies avant médecin, bilan anatomie/dermatologie/pathologie, motifs multiples et visites datées ; vérification connectée sans sauvegarde de données patient.
+- [ ] Suggestions automatiques de médecins INAMI : accès de recherche intégrable non confirmé ; accès officiel Health PRO et saisie adresse/téléphone ajoutés en attendant.

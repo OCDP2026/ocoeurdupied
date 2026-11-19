@@ -19,6 +19,7 @@ export type Visit = {
   date: string;
   lieu: "Cabinet" | "Domicile" | "Résidence";
   motif: string;
+  motifs?: string[];
   anamnese: string;
   actes: string[];
   actesPieds?: { gauche: string[]; droit: string[] };
@@ -68,6 +69,8 @@ export type Patient = {
   referral?: string;
   referralOther?: string;
   medecin: string;
+  medecinAdresse?: string;
+  medecinTel?: string;
   chirurgie: string;
   pathologies: string;
   chirurgies: Chirurgie[];

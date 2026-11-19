@@ -546,8 +546,8 @@
 .patient-calendar .fc-timegrid-slot-lane:hover { background:var(--accent); }
 
 /* Anamnèse : parcours simple sur téléphone */
-.anamnesis-steps { display: flex; gap: 0.5rem; overflow-x: auto; padding-bottom: 0.25rem; scrollbar-width: thin; }
-.anamnesis-steps > button { flex: 0 0 auto; gap: 0.5rem; }
+.anamnesis-steps { display: flex; flex-wrap: wrap; gap: 0.5rem; padding-bottom: 0.25rem; }
+.anamnesis-steps > button { flex: 1 1 10rem; min-height: 48px; gap: 0.5rem; }
 .anamnesis-step-number { display: inline-grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 999px; border: 1px solid currentColor; font-size: 0.75rem; }
 .anamnesis-fold { border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
 .anamnesis-fold > summary { cursor: pointer; padding: 0.9rem 1rem; font-weight: 600; font-size: 1.05rem; color: var(--primary); }

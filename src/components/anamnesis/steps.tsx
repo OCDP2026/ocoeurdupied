@@ -2,7 +2,9 @@ import { AlertTriangle, History, User, Stethoscope, ClipboardCheck, Plus, Trash2
 import { Button } from "@/components/ui/button";
 import { Card, Field, Choice, PhotoPicker } from "./form";
 import { ACTES, uid, type Patient, type Visit } from "@/lib/anamnesis/model";
-import { PRACTITIONERS } from "@/lib/anamnesis/podology";
+import { ChevronDown } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { VISIT_REASONS } from "@/lib/anamnesis/visit-details";
 import { referralOptions } from "@/lib/booking-rules";
 type SetP = <K extends keyof Patient>(k: K, v: Patient[K]) => void;
 type SetV = <K extends keyof Visit>(k: K, v: Visit[K]) => void;
@@ -36,9 +38,6 @@ export function IdentityStep({ p, set }: { p: Patient; set: SetP }) {
 export function HistoryStep({ p, set }: { p: Patient; set: SetP }) {
   return (
     <>
-      <Card title="Médecin référant" icon={<User size={18} />}>
-        <Field label="Médecin référant"><input className="input" value={p.medecin} onChange={(e) => set("medecin", e.target.value)} /></Field>
-      </Card>
       <Card title="Alerte allergies" icon={<AlertTriangle size={18} />}>
         <div className="flex gap-2">
           <Button variant="medicalOutline" className={p.allergie === false ? "chip chip-on" : "chip"} onClick={() => set("allergie", false)}>Non</Button>
@@ -50,6 +49,11 @@ export function HistoryStep({ p, set }: { p: Patient; set: SetP }) {
             {!p.allergieDetail && <span className="text-xs text-destructive">Champ obligatoire</span>}
           </Field>
         )}
+      </Card>
+      <Card title="Médecin référant" icon={<User size={18} />}>
+        <Field label="Médecin référant"><input className="input" value={p.medecin} onChange={(e) => set("medecin", e.target.value)} /></Field>
+        <Button variant="medicalOutline" asChild><a href="https://apps.health.belgium.be/healthpro/home" target="_blank" rel="noopener noreferrer">Rechercher dans l’annuaire INAMI · Health PRO</a></Button>
+        <div className="grid gap-3 sm:grid-cols-2"><Field label="Adresse du médecin"><input className="input" value={p.medecinAdresse ?? ''} onChange={e => set('medecinAdresse', e.target.value)} /></Field><Field label="Téléphone du médecin"><input type="tel" className="input" value={p.medecinTel ?? ''} onChange={e => set('medecinTel', e.target.value)} /></Field></div>
       </Card>
       <Card title="Pathologies antérieures et actuelles">
         {p.pathologiesList.map((pa, i) => {
@@ -103,16 +107,14 @@ export function HistoryStep({ p, set }: { p: Patient; set: SetP }) {
 }
 
 export function ConsultStep({ v, setV }: { v: Visit; setV: SetV }) {
-  return (
-    <Card title="Bilan podologique" icon={<Stethoscope size={18} />}>
-      <Field label="Date de la visite"><input type="date" className="input" value={v.date} onChange={(e) => setV("date", e.target.value)} /></Field>
-      <div className="space-y-2"><span className="text-sm font-semibold">Praticienne</span><div className="flex flex-wrap gap-2">{PRACTITIONERS.map((pr) => <Button key={pr.name} variant={v.praticienne === pr.name ? "secondary" : "outline"} onClick={() => setV("praticienne", v.praticienne === pr.name ? "" : pr.name)} aria-pressed={v.praticienne === pr.name}><span className={`size-3 rounded-full ${pr.className}`} aria-hidden="true" />{pr.name}</Button>)}</div></div>
-      <Field label="Lieu de la visite"><Choice value={v.lieu} options={["Cabinet", "Domicile", "Résidence"] as const} onChange={(x) => setV("lieu", x)} /></Field>
-      <Field label="Raison de la visite / plainte du patient" hint="Ce que le patient exprime">
-        <textarea className="input min-h-28" value={v.motif} onChange={(e) => setV("motif", e.target.value)} />
-      </Field>
-    </Card>
-  );
+  const reasons = v.motifs ?? [];
+  return <Card title="Bilan podologique" icon={<Stethoscope size={18} />}>
+    <Field label="Date de la visite"><input type="date" className="input" value={v.date} onChange={(e) => setV("date", e.target.value)} /></Field>
+    <div className="grid gap-2"><span className="text-sm font-semibold">Raison de la visite / plainte du patient</span>
+      <Popover><PopoverTrigger asChild><Button variant="medicalOutline" className="h-auto min-h-12 w-full justify-between whitespace-normal text-left"><span>{reasons.length ? reasons.join(', ') : 'Choisir les raisons'}</span><ChevronDown className="shrink-0" /></Button></PopoverTrigger><PopoverContent className="max-h-80 overflow-auto max-w-[calc(100vw-2rem)]">{VISIT_REASONS.map(reason => <label key={reason} className="flex min-h-12 items-center gap-2"><input type="checkbox" checked={reasons.includes(reason)} onChange={() => setV('motifs', reasons.includes(reason) ? reasons.filter(r => r !== reason) : [...reasons, reason])} />{reason}</label>)}</PopoverContent></Popover>
+    </div>
+    <Field label="Ce que le patient exprime"><textarea className="input min-h-28" value={v.motif} onChange={e => setV('motif', e.target.value)} /></Field>
+  </Card>;
 }
 
 export function ActsStep({ v, setV }: { v: Visit; setV: SetV }) {

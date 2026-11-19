@@ -57,14 +57,6 @@ function FootColumn({ v, onChange, side }: { v: Visit; onChange: (pieds: Visit["
   return <>
     <h3 className="flex items-center gap-2 font-semibold"><Footprints />Pied {side==='gauche'?'Gauche':'Droit'}</h3>
     <div role="tabpanel" aria-label={`Pied ${side}`} className="space-y-4">
-      <Card title={`Dermatologie — Pied ${side}`}>
-        <h4 className="text-sm font-semibold text-primary">Peau & ongles</h4>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <SingleChoice label="Type de peau" value={foot.peau} options={["Normale", "Sèche", "Très sèche", "Fine / fragile", "Épaissie", "Macérée", "Autre"]} onChange={(peau) => update({ peau })} />
-          <SingleChoice label="Coloration" value={foot.coloration} options={["Habituelle", "Pâle", "Rouge", "Bleutée / violacée", "Pigmentée", "Autre"]} onChange={(coloration) => update({ coloration })} />
-        </div>
-        {GROUPS.filter((g) => g.section.startsWith("Dermatologie")).map(findingView)}
-      </Card>
       <Card title={`Anatomie — Pied ${side}`}>
         <div className="grid gap-4 sm:grid-cols-2">
           <SingleChoice label="Forme du pied" value={foot.forme} options={["Normal", "Grec", "Égyptien", "Carré / romain", "Autre"]} onChange={(forme) => update({ forme })} />
@@ -72,6 +64,14 @@ function FootColumn({ v, onChange, side }: { v: Visit; onChange: (pieds: Visit["
           <SingleChoice label="Type d’appui" value={foot.appuis} options={["Taligrade", "Plantigrade", "Digigrade", "Non défini"]} onChange={(appuis) => update({ appuis })} definitions />
         </div>
         {GROUPS.filter((g) => g.section === "Anatomie").map(findingView)}
+      </Card>
+      <Card title={`Dermatologie — Pied ${side}`}>
+        <h4 className="text-sm font-semibold text-primary">Peau & ongles</h4>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <SingleChoice label="Type de peau" value={foot.peau} options={["Normale", "Sèche", "Très sèche", "Fine / fragile", "Épaissie", "Macérée", "Autre"]} onChange={(peau) => update({ peau })} />
+          <SingleChoice label="Coloration" value={foot.coloration} options={["Habituelle", "Pâle", "Rouge", "Bleutée / violacée", "Pigmentée", "Autre"]} onChange={(coloration) => update({ coloration })} />
+        </div>
+        {GROUPS.filter((g) => g.section.startsWith("Dermatologie")).map(findingView)}
       </Card>
       <Card title={`Pathologies morphologiques — Pied ${side}`}>{GROUPS.filter((g) => g.section === "Pathologies morphologiques").map(findingView)}</Card>
     </div>

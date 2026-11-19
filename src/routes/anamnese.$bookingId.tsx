@@ -8,15 +8,19 @@ import { ClinicalSharing } from "@/components/clinical-sharing";
 import { storeClinicalPhotos, loadClinicalPhotos } from "@/lib/clinical-photos";
 import { TeamLogin } from "@/components/team-login";
 import { supabase } from "@/integrations/supabase/client";
-import { getAnamnesis, saveAnamnesis, getClinicalRevisions, exportClinicalPdf } from "@/lib/anamnesis.functions";
+import { getAnamnesis, saveAnamnesis, exportClinicalPdf } from "@/lib/anamnesis.functions";
 import { newPatient, newVisit, migratePatient, type Patient, type Visit } from "@/lib/anamnesis/model";
 import { IdentityStep, HistoryStep, ConsultStep, ActsStep, DressingStep } from "@/components/anamnesis/steps";
 import { PodologyEvaluation } from "@/components/anamnesis/podology-evaluation";
 import { pageMeta } from "@/lib/site-content";
 import { PatientCheckout } from '@/components/patient-checkout';
+import { PatientPaymentHistory } from "@/components/patient-payment-history";
+import { TeamReview } from "@/components/team-review";
+import { patientAge, visitToday } from "@/lib/anamnesis/visit-details";
+import { CalendarPlus } from "lucide-react";
 import { TeamAppointmentEditor } from "@/components/team-appointment-editor";
 
-const steps = ["Identité", "Dossier médical", "Bilan podologique", "Consultation"] as const;
+const steps = ["Identité", "Dossier médical", "Bilan podologique", "Consultation", "Facturation", "Avis"] as const;
 
 export const Route = createFileRoute("/anamnese/$bookingId")({ staticData: { sitemap: false }, head: ({ params }) => pageMeta("Anamnèse privée — Ô Cœur du Pied", "Fiche clinique privée, réservée aux praticiennes autorisées.", undefined, `/anamnese/${params.bookingId}`, true), component: Page });
 function Page() {
@@ -32,10 +36,11 @@ function Page() {
 function Dossier({ bookingId }: { bookingId: string }) {
   const load = useServerFn(getAnamnesis);
   const save = useServerFn(saveAnamnesis);
-  const revisions = useServerFn(getClinicalRevisions);
   const exportPdf = useServerFn(exportClinicalPdf);
-  const [history, setHistory] = useState<Awaited<ReturnType<typeof getClinicalRevisions>>>([]);
-  const [historical, setHistorical] = useState<Patient | null>(null);
+  const [visitIndex, setVisitIndex] = useState(0);
+  const [pastDate, setPastDate] = useState(visitToday());
+  const [chooseVisit, setChooseVisit] = useState(false);
+  const [paymentVersion, setPaymentVersion] = useState(0);
   const [sendAfterSave, setSendAfterSave] = useState(false);
   const [patient, setPatient] = useState<Patient | null>(null);
   const [version, setVersion] = useState(0);
@@ -50,14 +55,13 @@ function Dossier({ bookingId }: { bookingId: string }) {
     let active = true;
     load({ data: { bookingId } }).then(async ({ booking: b, record }) => {
       if (!active) return;
-      const p = record ? migratePatient(record.dossier as unknown as Patient) : { ...newPatient(), id: b.id, nom: b.last_name, prenom: b.first_name, naissance: b.birth_date, adresse: b.address, tel: b.phone, email: b.email ?? "", visits: [{ ...newVisit(), date: new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Brussels", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(b.starts_at)), praticienne: b.practitioner === "Peggy" || b.practitioner === "Lucie" || b.practitioner === "Sophie" ? b.practitioner : "", lieu: b.location === "domicile" ? "Domicile" : "Cabinet", motif: b.care } as Visit] };
+      const p = record ? migratePatient(record.dossier as unknown as Patient) : { ...newPatient(), id: b.id, nom: b.last_name, prenom: b.first_name, naissance: b.birth_date, adresse: b.address, tel: b.phone, email: b.email ?? "", visits: [{ ...newVisit(), date: visitToday(), praticienne: b.practitioner === "Peggy" || b.practitioner === "Lucie" || b.practitioner === "Sophie" ? b.practitioner : "", lieu: b.location === "domicile" ? "Domicile" : "Cabinet", motif: b.care } as Visit] };
       if (!p.referral) { const ref = await supabase.from("bookings").select("referral,referral_other").eq("id", bookingId).maybeSingle(); const choice = referralChoice(ref.data?.referral); if (choice) { p.referral = choice; p.referralOther = ref.data?.referral_other ?? ""; } }
       const hydrated = await loadClinicalPhotos(p);
       if (active) { setPatient(hydrated); setVersion(record?.version ?? 0); }
     }).catch(e => { if (active) setError(e instanceof Error ? e.message : "Chargement impossible."); });
     return () => { active = false; };
   }, [bookingId, load]);
-  useEffect(()=>{void revisions({data:{bookingId}}).then(setHistory).catch(()=>setError('Historique indisponible.'));},[bookingId,revisions,version]);
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => { if (dirty) e.preventDefault(); };
     window.addEventListener("beforeunload", warn); return () => window.removeEventListener("beforeunload", warn);
@@ -72,32 +76,32 @@ function Dossier({ bookingId }: { bookingId: string }) {
     finally { setBusy(false); }
   };
   const goStep = (n: number) => { if (n === step) return; if (dirty) { setPendingStep(n); return; } setStep(n); window.scrollTo({ top: 0 }); };
-  const visit = patient.visits[0];
+  const visit = patient.visits[visitIndex];
   if (!visit) return <p role="alert">Cette fiche ne contient pas de consultation.</p>;
   const set = <K extends keyof Patient>(key: K, value: Patient[K]) => update({ ...patient, [key]: value });
-  const setV = <K extends keyof Visit>(key: K, value: Visit[K]) => update({ ...patient, visits: patient.visits.map((v, i) => i === 0 ? { ...v, [key]: value } : v) });
+  const setV = <K extends keyof Visit>(key: K, value: Visit[K]) => update({ ...patient, visits: patient.visits.map((v, i) => i === visitIndex ? { ...v, [key]: value } : v) });
   return <div className="anamnesis-shell grid gap-5 mt-6">
-    <div className="anamnesis-patient-name flex flex-wrap items-center gap-3"><h2 className="mr-auto">{patient.nom.toUpperCase()} {patient.prenom}<small>Né(e) le {new Date(`${patient.naissance}T12:00:00`).toLocaleDateString("fr-BE")}</small></h2><Button variant="medical" onClick={() => setNewRdv(v => !v)}>{newRdv ? "Fermer" : "Nouveau RDV"}</Button><Button asChild variant="medicalOutline"><Link to="/outils">Retour aux rendez-vous</Link></Button></div>
+    <div className="anamnesis-patient-name flex flex-wrap items-center gap-3"><h2 className="mr-auto">{patient.nom.toUpperCase()} {patient.prenom}<small>Né(e) le {new Date(`${patient.naissance}T12:00:00`).toLocaleDateString("fr-BE")} {patientAge(patient.naissance) !== null && ` · ${patientAge(patient.naissance)} ans`}</small></h2><Button variant="medical" onClick={() => setNewRdv(v => !v)}>{newRdv ? "Fermer" : "Nouveau RDV"}</Button><Button asChild variant="medicalOutline"><Link to="/outils">Retour aux rendez-vous</Link></Button></div>
     {newRdv && <section className="grid gap-3 rounded-lg border p-3"><h3 className="text-xl font-semibold">Proposer un prochain rendez-vous</h3><FutureAppointments render={(key, onSaved) => <TeamAppointmentEditor key={key} patient={{ firstName: patient.prenom, lastName: patient.nom, birthDate: patient.naissance, phone: patient.tel, email: patient.email, address: patient.adresse, location: visit.lieu === "Domicile" ? "domicile" : "cabinet" }} initialPractitioner={visit.praticienne === "Peggy" || visit.praticienne === "Lucie" || visit.praticienne === "Sophie" ? visit.praticienne : undefined} onSaved={onSaved} />} /></section>}
     {patient.allergie && <p className="text-destructive font-semibold">ALLERGIE : {patient.allergieDetail || "à préciser"}</p>}
     {patient.visits.some(v=>v.id.startsWith('drive-visit-'))&&<details className="anamnesis-fold" open><summary>Visites antérieures ({patient.visits.filter(v=>v.id.startsWith('drive-visit-')).length})</summary><div className="grid gap-4 py-3">{patient.visits.filter(v=>v.id.startsWith('drive-visit-')).map(v=><div key={v.id} className="grid gap-2 border-b border-border pb-3"><strong>{new Date(`${v.date}T12:00:00`).toLocaleDateString('fr-BE')}</strong>{v.notes&&<p className="whitespace-pre-wrap text-sm">{v.notes}</p>}{v.photosAvant.length>0?<div className="grid grid-cols-3 sm:grid-cols-4 gap-2">{v.photosAvant.map(ph=>ph.data?<a key={ph.id} href={ph.data} target="_blank" rel="noopener noreferrer"><img src={ph.data} alt={`Photo du ${new Date(`${v.date}T12:00:00`).toLocaleDateString('fr-BE')}`} className="aspect-square w-full rounded-md object-cover" loading="lazy"/></a>:null)}</div>:<p className="text-sm text-muted-foreground">Aucune photo pour cette visite.</p>}</div>)}</div></details>}
     {patient.visits.some(v=>v.id.startsWith('drive-')&&!v.id.startsWith('drive-visit-'))&&<details className="anamnesis-fold"><summary>Anamnèse antérieure · informations conservées</summary>{patient.visits.filter(v=>v.id.startsWith('drive-')&&!v.id.startsWith('drive-visit-')).map(v=><div key={v.id} className="whitespace-pre-wrap text-sm py-3">{v.anamnese}</div>)}{patient.docs?.map(d=><p key={d.id}><a className="text-primary underline" href={d.link} target="_blank" rel="noopener noreferrer">{d.name} · document original et photos</a></p>)}</details>}
     <nav className="anamnesis-steps" aria-label="Étapes de l’anamnèse">{steps.map((label, i) => <Button key={label} variant={step === i ? "medical" : "medicalOutline"} aria-current={step === i ? "step" : undefined} onClick={() => goStep(i)}><span className="anamnesis-step-number">{i + 1}</span>{label}</Button>)}</nav>
-    <div className="grid gap-5">{step === 0 && <IdentityStep p={patient} set={set} />}{step === 1 && <HistoryStep p={patient} set={set} />}{step === 2 && <div className="grid gap-4"><ConsultStep v={visit} setV={setV} />
-      <details className="anamnesis-fold" open><summary>Évaluation des pieds</summary><PodologyEvaluation v={visit} onChange={feet => setV("pieds", feet)} /></details>
+    <div className="grid gap-5">{step === 0 && <IdentityStep p={patient} set={set} />}{step === 1 && <HistoryStep p={patient} set={set} />}{step === 2 && <div className="grid gap-4"><div className="flex flex-wrap items-center gap-3"><h3 className="text-xl font-semibold">{new Date(`${visit.date}T12:00:00`).toLocaleDateString('fr-BE')}</h3><Button variant="medicalOutline" onClick={() => setChooseVisit(v => !v)}><CalendarPlus />Visite antérieure</Button></div>
+      {chooseVisit && <section className="grid gap-3 border-b border-border pb-4"><label className="grid gap-2">Choisir une visite<select className="input" value={visitIndex} onChange={e => setVisitIndex(Number(e.target.value))}>{patient.visits.map((v, i) => <option key={v.id} value={i}>{v.date}</option>)}</select></label><label className="grid gap-2">Date de la visite antérieure<input type="date" className="input" max={visitToday()} value={pastDate} onChange={e => setPastDate(e.target.value)} /></label><Button variant="medical" disabled={!pastDate || pastDate > visitToday()} onClick={() => { const existing = patient.visits.findIndex(v => v.date === pastDate); if (existing >= 0) setVisitIndex(existing); else { update({ ...patient, visits: [...patient.visits, { ...newVisit(), date: pastDate, praticienne: visit.praticienne, lieu: visit.lieu }] }); setVisitIndex(patient.visits.length); } setChooseVisit(false); }}>Compléter cette visite</Button></section>}
+      <ConsultStep v={visit} setV={setV} />
+      <details className="anamnesis-fold" open><summary>Évaluation podologique</summary><PodologyEvaluation v={visit} onChange={feet => setV("pieds", feet)} /></details>
       <details className="anamnesis-fold anamnesis-fold-small"><summary>Partage du dossier <span className="text-sm font-normal">· en cas d’absence ou de transfert</span></summary><ClinicalSharing bookingId={bookingId} /></details>
       <details className="anamnesis-fold" open><summary>Actes réalisés</summary><ActsStep v={visit} setV={setV} /></details>
       <details className="anamnesis-fold"><summary>Pansements</summary><DressingStep v={visit} setV={setV} /></details>
-    </div>}{step === 3 && <AppointmentHistory p={patient} />}</div>
-    {step < 3 && <div className="flex justify-between gap-3"><Button variant="medicalOutline" disabled={step === 0} onClick={() => goStep(step - 1)}>← Précédent</Button><Button variant="medicalOutline" onClick={() => goStep(step + 1)}>Suivant : {steps[step + 1]} →</Button></div>}
+    </div>}{step === 3 && <AppointmentHistory p={patient} />}{step === 4 && <><PatientCheckout bookingId={bookingId} practitioner={visit.praticienne} location={visit.lieu === 'Domicile' ? 'domicile' : 'cabinet'} onSaved={() => setPaymentVersion(v => v + 1)} /><PatientPaymentHistory patient={patient} refreshKey={paymentVersion} /></>}{step === 5 && <TeamReview onClose={() => goStep(0)} />}</div>
+    {step < steps.length - 1 && <div className="flex justify-between gap-3"><Button variant="medicalOutline" disabled={step === 0} onClick={() => goStep(step - 1)}>← Précédent</Button><Button variant="medicalOutline" onClick={() => goStep(step + 1)}>Suivant : {steps[step + 1]} →</Button></div>}
     {error && <p role="alert" className="text-destructive">{error}</p>}{notice && <p role="status">{notice}</p>}
     <div className="anamnesis-savebar"><Button variant="medical" size="lg" className="anamnesis-save-button" disabled={busy || !dirty} onClick={() => void saveNow()}>{busy ? "Enregistrement…" : "Enregistrer la fiche"}</Button><p className="self-center text-sm">{dirty ? "Modifications non enregistrées." : "Fiche à jour."}</p></div>
     {pendingStep !== null && <div className="anamnesis-reminder" role="dialog" aria-modal="true" aria-label="Rappel d’enregistrement"><div><p className="font-semibold">Vous n’avez pas encore enregistré la fiche.</p><p className="text-sm">Voulez-vous enregistrer avant de continuer ?</p><div className="flex flex-wrap gap-2 mt-3"><Button variant="medical" onClick={async () => { const n = pendingStep; if (await saveNow()) { setPendingStep(null); setStep(n); window.scrollTo({ top: 0 }); } }}>Enregistrer et continuer</Button><Button variant="medicalOutline" onClick={() => { const n = pendingStep; setPendingStep(null); setStep(n); window.scrollTo({ top: 0 }); }}>Continuer sans enregistrer</Button></div></div></div>}
     <label className="flex items-center gap-3"><input type="checkbox" checked={sendAfterSave} onChange={e=>setSendAfterSave(e.target.checked)}/>Envoyer le PDF au patient après l’enregistrement · {patient.email || 'E-mail manquant'}</label>
     <div className="flex flex-wrap gap-3"><Button variant="medicalOutline" disabled={busy||dirty} onClick={async()=>{setBusy(true);try{const r=await exportPdf({data:{bookingId,email:false}});window.open(r.url,'_blank','noopener,noreferrer');}catch(e){setError(e instanceof Error?e.message:'Export impossible.');}finally{setBusy(false);}}}>Télécharger l’anamnèse PDF</Button><Button variant="medicalOutline" disabled={busy||dirty||!patient.email} onClick={async()=>{setBusy(true);try{await exportPdf({data:{bookingId,email:true}});setNotice('PDF envoyé au patient.');}catch(e){setError(e instanceof Error?e.message:'Envoi impossible.');}finally{setBusy(false);}}}>Envoyer l’anamnèse par e-mail</Button></div>
-    <section className="border-t border-border py-5"><h3 className="text-xl font-semibold">Historique du suivi</h3><div className="grid gap-3 mt-3">{Array.from(new Set(history.map(r=>new Intl.DateTimeFormat('fr-CA',{timeZone:'Europe/Brussels',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(r.recorded_at))))).map(day=><details key={day}><summary>{new Date(`${day}T12:00:00`).toLocaleDateString('fr-BE')}</summary><ol className="grid gap-2 py-3">{history.filter(r=>new Intl.DateTimeFormat('fr-CA',{timeZone:'Europe/Brussels',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(r.recorded_at))===day).map(r=><li key={r.version} className="flex flex-wrap items-center justify-between gap-2"><span>{new Date(r.recorded_at).toLocaleTimeString('fr-BE',{timeZone:'Europe/Brussels'})} · {r.actor_name} · version {r.version}</span><Button variant="medicalOutline" onClick={async()=>{try{setHistorical(await loadClinicalPhotos(migratePatient(r.dossier)));}catch{setError('Photos de cette version indisponibles.');}}}>Consulter cette version</Button></li>)}</ol></details>)}</div></section>
-    {historical&&<section className="border-t border-border py-5 grid gap-4"><h3 className="text-xl font-semibold">Version antérieure · lecture seule</h3><Button variant="medicalOutline" onClick={()=>setHistorical(null)}>Fermer la version</Button><IdentityStep p={historical} set={()=>{}}/><HistoryStep p={historical} set={()=>{}}/>{historical.visits.map(v=><div key={v.id} className="grid gap-4"><h4>{v.date} · {v.praticienne}</h4><ConsultStep v={v} setV={()=>{}}/><PodologyEvaluation v={v} onChange={()=>{}}/><ActsStep v={v} setV={()=>{}}/><DressingStep v={v} setV={()=>{}}/></div>)}</section>}
-    <PatientCheckout bookingId={bookingId} practitioner={visit.praticienne} location={visit.lieu==='Domicile'?'domicile':'cabinet'} />
+
   </div>;
 }
 function FutureAppointments({ render }: { render: (key: number, onSaved: (info?: { starts: string; practitioner: string }) => void) => ReactNode }) {
