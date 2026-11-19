@@ -9,6 +9,8 @@
 - [ ] En attente cliente : Facebook plus tard ; www.ocoeurdupied.be (DNS) ; Search Console (la cliente le fera elle-même)
 
 # Améliorations de l’application
+- [x] Réorganiser les clicables autour du patient selon le dessin, réglages conservés ; recherche réelle et encaissement ouverts en vue Lucie sur téléphone, création sans forçage visible et ordinateur vérifiés.
+- [x] Préparer le filtre Gmail « Agenda ÔCDP » et le guide iPhone/Android téléchargeable ; installation dans la boîte de Lucie en attente de son adresse et de son autorisation.
 - [x] Identification patient et tiers payant, dates des pathologies, évaluation gauche/droite côte à côte et partage à l’équipe autorisée ; ouverture vérifiée avec Sophie sur ordinateur et téléphone.
 - [x] Encaissement : tarif libre, parking, moyen de paiement, facture/reçu numéroté, archivage privé et présence dans la facturation ; génération sans imposer de détails fiscaux supplémentaires, uniquement avec les données fournies.
 - [x] Drive relié : dossier à accès limité, accès complets Sophie (quatre adresses demandées et son ancienne adresse), Peggy et Lucie confirmés ; copie JSON automatique à l’ouverture autorisée et à chaque enregistrement, archive et permissions privées vérifiées.
