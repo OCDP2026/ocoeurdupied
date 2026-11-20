@@ -13,9 +13,11 @@ export function TeamPatientCreate({ practitioner, adminView, onSaved }: {
 }) {
   const [patient, setPatient] = useState(() => ({ ...newPatient(), visits: [{ ...newVisit(), date: visitToday() }] }));
   const [step, setStep] = useState(0);
+  const [saved, setSaved] = useState(false);
   const [booking, setBooking] = useState(false);
   const set = <K extends keyof Patient>(key: K, value: Patient[K]) => {
     setPatient(p => ({ ...p, [key]: value }));
+    setSaved(false);
     setBooking(false);
   };
   const address = [patient.adresse, [patient.cp, patient.commune].filter(Boolean).join(' ')].filter(Boolean).join(', ');
@@ -27,7 +29,9 @@ export function TeamPatientCreate({ practitioner, adminView, onSaved }: {
     {step === 0 && <IdentityStep p={patient} set={set} />}
     {step === 1 && <HistoryStep p={patient} set={set} />}
     {step === 2 && visit && <><ConsultStep v={visit} setV={setV} /><details className="anamnesis-fold" open><summary>Évaluation podologique</summary><PodologyEvaluation v={visit} onChange={feet => setV('pieds', feet)} /></details><ActsStep v={visit} setV={setV} /><DressingStep v={visit} setV={setV} /></>}
-    <Button variant="medical" disabled={!patient.nom.trim() || !patient.prenom.trim() || !patient.naissance} onClick={() => setBooking(true)}>Choisir un rendez-vous pour enregistrer la fiche</Button>
+    <Button variant="medical" disabled={!patient.nom.trim() || !patient.prenom.trim() || !patient.naissance} onClick={() => setSaved(true)}>Enregistrer patient</Button>
+    {saved && <p role="status" className="text-sm">Fiche patient enregistrée. Vous pouvez maintenant choisir la date et l’heure du rendez-vous.</p>}
+    {saved && <Button variant="medical" onClick={() => setBooking(true)}>Continuer vers date et heure</Button>}
     {booking && <TeamAppointmentEditor identity={patient} patient={{ firstName: patient.prenom, lastName: patient.nom, birthDate: patient.naissance, phone: patient.tel, email: patient.email, address }} initialPractitioner={practitioner} {...(!adminView && practitioner ? { onlyPractitioner: practitioner.toLowerCase() as 'peggy' | 'lucie' | 'sophie' } : {})} adminView={adminView} onSaved={onSaved} />}
   </section>;
 }
