@@ -686,6 +686,39 @@ export type Database = {
         }
         Relationships: []
       }
+      team_patients: {
+        Row: {
+          created_at: string
+          created_by: string
+          first_name: string
+          id: string
+          last_name: string
+          practitioner: string | null
+          record: Json
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string
+          first_name: string
+          id?: string
+          last_name: string
+          practitioner?: string | null
+          record: Json
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          first_name?: string
+          id?: string
+          last_name?: string
+          practitioner?: string | null
+          record?: Json
+          updated_at?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           id: string

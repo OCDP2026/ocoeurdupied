@@ -1,0 +1,9 @@
+CREATE TABLE public.team_patients(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), practitioner text, record jsonb NOT NULL, last_name text NOT NULL, first_name text NOT NULL, created_by uuid NOT NULL DEFAULT auth.uid(), created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
+GRANT SELECT, INSERT, UPDATE ON public.team_patients TO authenticated;
+GRANT ALL ON public.team_patients TO service_role;
+ALTER TABLE public.team_patients ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "team reads own patients" ON public.team_patients FOR SELECT TO authenticated USING (public.is_team_member(auth.uid()) AND (created_by=auth.uid() OR public.has_role(auth.uid(),'admin')));
+CREATE POLICY "team creates patients" ON public.team_patients FOR INSERT TO authenticated WITH CHECK (public.is_team_member(auth.uid()) AND created_by=auth.uid());
+CREATE POLICY "team updates own patients" ON public.team_patients FOR UPDATE TO authenticated USING (public.is_team_member(auth.uid()) AND (created_by=auth.uid() OR public.has_role(auth.uid(),'admin'))) WITH CHECK (public.is_team_member(auth.uid()));
+CREATE OR REPLACE FUNCTION public.audit_team_patient() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ DECLARE actor text; BEGIN SELECT display_name INTO actor FROM public.team_members WHERE user_id=auth.uid() AND active LIMIT 1; NEW.updated_at=now(); INSERT INTO public.dossier_audit(actor_id,actor_name,action) VALUES(coalesce(auth.uid(),NEW.created_by),coalesce(actor,'Équipe'),'fiche patient sans rendez-vous enregistrée'); RETURN NEW; END $$;
+CREATE TRIGGER team_patient_audit BEFORE INSERT OR UPDATE ON public.team_patients FOR EACH ROW EXECUTE FUNCTION public.audit_team_patient();

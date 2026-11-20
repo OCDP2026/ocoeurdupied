@@ -253,6 +253,13 @@
       "when": 1795127020318,
       "tag": "0035_zone_specific_unavailability",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795164983481,
+      "tag": "0036_standalone_team_patients",
+      "breakpoints": true
     }
   ]
 }
