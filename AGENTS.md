@@ -50,3 +50,5 @@
 - Use batched, verified annual slots for team planning; see src/lib/AGENTS.md.
 - Keep photo-stage limits and finding-localisation prompts in the browser-safe podology module; share the same regional controls across standalone and booking-linked dossiers to keep both forms consistent.
 - Persist photo view labels and dated consent per visit, with authenticated database attribution, so historical PDFs preserve photo authorization.
+- Download team clinical photos through authenticated storage reads, never signed bearer URLs, so each read checks current dossier access.
+- Verify patient email ownership with a hashed single-use expiring proof before booking lookup; bind test checkout retrieval to a hashed expiring HttpOnly browser proof, so public inputs cannot select private operations.

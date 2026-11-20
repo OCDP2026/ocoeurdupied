@@ -309,6 +309,20 @@
       "when": 1795174738708,
       "tag": "0043_patient_insert_read_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1795176295788,
+      "tag": "0044_patient_email_verification_and_test_payment_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1795176413471,
+      "tag": "0045_restrict_private_proof_grants",
+      "breakpoints": true
     }
   ]
 }

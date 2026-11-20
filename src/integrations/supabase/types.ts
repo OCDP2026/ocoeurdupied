@@ -596,6 +596,27 @@ export type Database = {
           },
         ]
       }
+      patient_email_verifications: {
+        Row: {
+          consumed_at: string | null
+          email: string
+          expires_at: string
+          token_hash: string
+        }
+        Insert: {
+          consumed_at?: string | null
+          email: string
+          expires_at: string
+          token_hash: string
+        }
+        Update: {
+          consumed_at?: string | null
+          email?: string
+          expires_at?: string
+          token_hash?: string
+        }
+        Relationships: []
+      }
       patient_identities: {
         Row: {
           created_at: string
@@ -740,6 +761,24 @@ export type Database = {
           practitioner?: string | null
           record?: Json
           updated_at?: string
+        }
+        Relationships: []
+      }
+      test_payment_access: {
+        Row: {
+          checkout_session_id: string
+          expires_at: string
+          token_hash: string
+        }
+        Insert: {
+          checkout_session_id: string
+          expires_at: string
+          token_hash: string
+        }
+        Update: {
+          checkout_session_id?: string
+          expires_at?: string
+          token_hash?: string
         }
         Relationships: []
       }

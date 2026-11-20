@@ -1,5 +1,4 @@
 import { supabase } from '@/integrations/supabase/client';
-import { PHOTO_LINK_SECONDS } from './team-security';
 import type { Patient } from './anamnesis/model';
 import { photoConsentError } from './anamnesis/photo-policy';
 
@@ -27,8 +26,16 @@ export async function storeClinicalPhotos(patient: Patient, bookingId: string): 
 export async function loadClinicalPhotos(patient: Patient): Promise<Patient> {
   return await transform(patient, async p => {
     if (typeof p['storagePath'] !== 'string') return p;
-    const { data, error } = await supabase.storage.from('clinical-photos').createSignedUrl(p['storagePath'], PHOTO_LINK_SECONDS);
+    // Authenticated download re-evaluates current storage policies on every read.
+    // Never issue a bearer URL that survives withdrawal of dossier access.
+    const { data, error } = await supabase.storage.from('clinical-photos').download(p['storagePath']);
     if (error || !data) throw new Error('Une photo ne peut pas être chargée.');
-    return { ...p, data: data.signedUrl };
+    const image = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Photo illisible.'));
+      reader.onerror = () => reject(new Error('Photo illisible.'));
+      reader.readAsDataURL(data);
+    });
+    return { ...p, data: image };
   }) as Patient;
 }

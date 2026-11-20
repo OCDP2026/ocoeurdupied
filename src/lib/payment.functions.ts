@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequest } from "@tanstack/react-start/server";
+import { getRequest, getCookie, setCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
 export const startDepositTest = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ email: z.string().email().max(255) }).parse(d))
@@ -28,6 +28,12 @@ export const startDepositTest = createServerFn({ method: "POST" })
         payment_intent_data: { description: product.name },
         metadata: { purpose: "deposit_test", managed_payments: "false" },
       });
+      const { newPrivateProof, privateProofHash } = await import('./private-capabilities.server');
+      const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+      const token = newPrivateProof();
+      const saved = await supabaseAdmin.from('test_payment_access').insert({ checkout_session_id: session.id, token_hash: await privateProofHash(token), expires_at: new Date(Date.now() + 86400000).toISOString() });
+      if (saved.error) return { error: 'L’essai ne peut pas être sécurisé. Réessayez.' };
+      setCookie(`ocdp-test-${session.id}`, token, { httpOnly: true, secure: new URL(getRequest().url).protocol === 'https:', sameSite: 'lax', path: '/', maxAge: 86400 });
       return { clientSecret: session.client_secret || "", sessionId: session.id };
     } catch (e) {
       return { error: getStripeErrorMessage(e) };
@@ -35,9 +41,15 @@ export const startDepositTest = createServerFn({ method: "POST" })
   });
 export const checkDepositTest = createServerFn({ method: "POST" })
   .inputValidator((d) =>
-    z.object({ sessionId: z.string().regex(/^cs_test_[a-zA-Z0-9_]+$/) }).parse(d),
+    z.object({ sessionId: z.string().max(255).regex(/^cs_test_[a-zA-Z0-9_]+$/) }).parse(d),
   )
   .handler(async ({ data }) => {
+    const token = getCookie(`ocdp-test-${data.sessionId}`);
+    if (!token || !/^[a-f0-9]{64}$/.test(token)) return { error: 'Vérifiez cet essai depuis le navigateur qui l’a démarré.' };
+    const { privateProofHash, proofIsCurrent } = await import('./private-capabilities.server');
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const access = await supabaseAdmin.from('test_payment_access').select('expires_at').eq('checkout_session_id', data.sessionId).eq('token_hash', await privateProofHash(token)).maybeSingle();
+    if (access.error || !access.data || !proofIsCurrent(access.data.expires_at)) return { error: 'Cet essai n’est pas accessible ou a expiré.' };
     const { createStripeClient, getStripeErrorMessage } = await import("./stripe.server");
     try {
       const s = await createStripeClient("sandbox").checkout.sessions.retrieve(data.sessionId);
