@@ -1,5 +1,6 @@
 # Analyse photo et schéma podologique — 20 novembre 2026
-- [ ] 11 h 33 : titres des photos avant, autorisation datée, bilan IA dans Patients, droits Admin/praticienne stricts, publication et essai Peggy GSM.
+- [x] 11 h 33 : six titres et deux vues libres avant, autorisation datée et attribuée, résultats IA dans Patients, droits Admin/praticienne stricts ; 21 tests réussis. Publié et vérifié sur ocoeurdupied.be avec le compte Peggy sur GSM : huit photos, analyse réelle, sauvegarde sans RDV, réouverture, schéma, PDF relu. Lecture/modification/photos d’une fiche Lucie fictive refusées à Peggy ; trois fiches fictives supprimées par Admin, aucun patient réel modifié.
+- Contrôle approfondi terminé : avertissements sur la validité résiduelle de cinq minutes des liens photo, la demande publique d’envoi de ses rendez-vous par e-mail et la consultation des paiements test ; non corrigés dans cette demande. Le contrôle a porté sur l’état précédant les restrictions inter-praticiennes de cette session.
 - [x] Analyse privée des photos avant et comparaison avant/après, propositions à valider sans écraser les saisies.
 - [x] Schéma des quatre vues, marqueurs automatiques et ajustables, légende.
 - [x] Conservation dans les visites et inclusion dans les PDF ; tests et vérification GSM.
