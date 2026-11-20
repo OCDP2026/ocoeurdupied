@@ -1,0 +1,2 @@
+GRANT DELETE ON public.team_patients TO authenticated;
+CREATE POLICY "team deletes own patients" ON public.team_patients FOR DELETE TO authenticated USING (public.is_team_member(auth.uid()) AND (created_by=auth.uid() OR public.has_role(auth.uid(),'admin')));

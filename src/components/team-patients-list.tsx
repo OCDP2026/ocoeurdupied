@@ -1,12 +1,69 @@
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { migratePatient, newPatient, type Patient } from '@/lib/anamnesis/model';
+import { Button } from './ui/button';
+import { TeamPatientCreate } from './team-patient-create';
 
-export function TeamPatientsWithoutBooking({ search }: { search: string }) {
+const fr = (d?: string) => d ? new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString('fr-BE') : '';
+const join = (xs: (string | undefined | null | false)[]) => xs.filter(Boolean).join(' · ');
+
+/** Collect every filled text/choice of a foot evaluation, whatever its shape. */
+function flatten(value: unknown, out: string[] = []): string[] {
+  if (typeof value === 'string' && value.trim()) out.push(value.trim());
+  else if (Array.isArray(value)) value.forEach(v => flatten(v, out));
+  else if (value && typeof value === 'object') Object.values(value).forEach(v => flatten(v, out));
+  return out;
+}
+
+function Row({ label, value }: { label: string; value?: string | undefined }) {
+  if (!value) return null;
+  return <p className="text-sm"><strong>{label} :</strong> {value}</p>;
+}
+
+export function PatientSummary({ p }: { p: Patient }) {
+  const v = p.visits?.[p.visits.length - 1];
+  const bilan = v ? Object.values(v.bilan ?? {}).flatMap(z => [...(z.items ?? []), z.details].filter(Boolean)) : [];
+  return <div className="grid gap-3">
+    <section className="grid gap-1"><h4 className="font-semibold">Identité</h4>
+      <Row label="Naissance" value={fr(p.naissance)} /><Row label="Téléphone" value={p.tel} /><Row label="E-mail" value={p.email} />
+      <Row label="Adresse" value={join([p.adresse, join([p.cp, p.commune])])} /><Row label="Précisions" value={p.adresseInfo} />
+      <Row label="Mutuelle" value={p.mutuelle} /><Row label="Référence" value={p.referral === 'Autre' ? p.referralOther : p.referral} />
+      <Row label="Responsable" value={p.responsable?.nom ? join([`${p.responsable.prenom} ${p.responsable.nom}`, p.responsable.lien, p.responsable.tel]) : ''} />
+    </section>
+    <section className="grid gap-1"><h4 className="font-semibold">Dossier médical</h4>
+      <Row label="Médecin référant" value={join([p.medecin, p.medecinTel])} />
+      <Row label="Allergies" value={p.allergie ? (p.allergieDetail || 'Oui') : p.allergie === false ? 'Aucune' : ''} />
+      <Row label="Pathologies" value={join((p.pathologiesList ?? []).map(x => `${x.label} (${x.periode})`))} />
+      <Row label="Médication" value={join((p.medications ?? []).map(m => join([m.name, m.reason])))} />
+      <Row label="Antécédents chirurgicaux" value={join((p.chirurgies ?? []).map(c => join([c.label, c.annee])))} />
+    </section>
+    {v && <section className="grid gap-1"><h4 className="font-semibold">Bilan podologique du {fr(v.date)}</h4>
+      <Row label="Motif" value={join([...(v.motifs ?? []), v.motif])} /><Row label="Propos du patient" value={v.anamnese} />
+      <Row label="Évaluation" value={join([...bilan, ...flatten(v.pieds)])} /><Row label="Soins" value={join([...(v.actes ?? []), v.acteAutre])} />
+      <Row label="Plan de soin" value={v.planSoin} /><Row label="Consignes" value={v.consignes} /><Row label="Notes" value={v.notes} />
+    </section>}
+  </div>;
+}
+
+export function TeamPatientsWithoutBooking({ search, adminView }: { search: string; adminView: boolean }) {
+  const qc = useQueryClient();
+  const [openId, setOpenId] = useState('');
   const { data = [] } = useQuery({ queryKey: ['team-patients'], queryFn: async () => {
-    const { data, error } = await supabase.from('team_patients').select('id,last_name,first_name,practitioner,updated_at').order('updated_at', { ascending: false });
-    if (error) throw error; return data;
+    const { data, error } = await supabase.from('team_patients').select('id,last_name,first_name,practitioner,updated_at,record').order('updated_at', { ascending: false });
+    if (error) throw error;
+    return data.map(r => ({ ...r, patient: migratePatient({ ...newPatient(), ...(r.record as unknown as Patient) }) }));
   } });
+  const refresh = () => void qc.invalidateQueries({ queryKey: ['team-patients'] });
   const rows = data.filter(p => `${p.last_name} ${p.first_name}`.toLowerCase().includes(search.toLowerCase()));
-  if (!rows.length) return null;
-  return <section className="grid gap-2" aria-label="Fiches patients sans rendez-vous"><h3 className="font-semibold">Fiches patients enregistrées</h3><ul className="grid gap-2">{rows.map(p => <li key={p.id} className="border-b border-border py-2">{p.last_name} {p.first_name}{p.practitioner ? ` · ${p.practitioner}` : ''} · {new Date(p.updated_at).toLocaleDateString('fr-BE')}</li>)}</ul></section>;
+  return <section className="grid gap-3" aria-label="Fiches patients enregistrées"><h3 className="text-lg font-semibold">Fiches patients enregistrées</h3>
+    {!rows.length && <p className="text-sm">Aucune fiche enregistrée pour le moment.</p>}
+    <ul className="grid gap-3">{rows.map(r => <li key={r.id} className="grid gap-3 rounded-lg border border-border bg-card p-3">
+      {openId === r.id
+        ? <TeamPatientCreate initial={{ id: r.id, record: r.patient }} practitioner={(r.practitioner ?? undefined) as 'Peggy' | 'Lucie' | 'Sophie' | undefined} adminView={adminView} onSaved={refresh} onClose={() => setOpenId('')} />
+        : <><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">{r.last_name.toUpperCase()} {r.first_name}{r.practitioner ? ` · ${r.practitioner}` : ''}</p><Button variant="medical" onClick={() => setOpenId(r.id)}>Ouvrir fiche</Button></div>
+          <p className="text-xs">Mise à jour le {new Date(r.updated_at).toLocaleDateString('fr-BE')}</p>
+          <PatientSummary p={r.patient} /></>}
+    </li>)}</ul>
+  </section>;
 }
