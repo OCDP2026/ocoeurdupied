@@ -45,3 +45,5 @@
 - Agenda shows Google/iCal events read-only, never imported.
 - Patient payment history uses RLS reads; absent accounts mean no payment.
 - Admin-only booking override skips zone/hour/day-off, travel margins and (temporarily, client request) practitioner care overlap, never cabinet capacity; locked triggers validate the caller before any early return.
+
+- Use batched, verified annual slots for team planning; see src/lib/AGENTS.md.

@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { migratePatient, newPatient, type Patient } from '@/lib/anamnesis/model';
 import { Button } from './ui/button';
+import { navigationLinks } from '@/lib/navigation-links';
 import { TeamPatientCreate } from './team-patient-create';
 
 const fr = (d?: string) => d ? new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString('fr-BE') : '';
@@ -46,24 +47,24 @@ export function PatientSummary({ p }: { p: Patient }) {
   </div>;
 }
 
-export function TeamPatientsWithoutBooking({ search, adminView }: { search: string; adminView: boolean }) {
+export function TeamPatientsWithoutBooking({ search, adminView, practitioner }: { search: string; adminView: boolean; practitioner?: string | undefined }) {
   const qc = useQueryClient();
   const [openId, setOpenId] = useState('');
-  const { data = [] } = useQuery({ queryKey: ['team-patients'], queryFn: async () => {
+  const { data = [], isLoading, error } = useQuery({ queryKey: ['team-patients'], queryFn: async () => {
     const { data, error } = await supabase.from('team_patients').select('id,last_name,first_name,practitioner,updated_at,record').order('updated_at', { ascending: false });
     if (error) throw error;
     return data.map(r => ({ ...r, patient: migratePatient({ ...newPatient(), ...(r.record as unknown as Patient) }) }));
   } });
   const refresh = () => void qc.invalidateQueries({ queryKey: ['team-patients'] });
-  const rows = data.filter(p => `${p.last_name} ${p.first_name}`.toLowerCase().includes(search.toLowerCase()));
+  const rows = data.filter(p => (!practitioner || p.practitioner?.toLowerCase() === practitioner.toLowerCase()) && `${p.last_name} ${p.first_name} ${p.patient.naissance} ${fr(p.patient.naissance)}`.toLowerCase().includes(search.toLowerCase()));
   return <section className="grid gap-3" aria-label="Fiches patients enregistrées"><h3 className="text-lg font-semibold">Fiches patients enregistrées</h3>
-    {!rows.length && <p className="text-sm">Aucune fiche enregistrée pour le moment.</p>}
+    {isLoading && <p role="status">Chargement des fiches…</p>}{error && <p role="alert">Les fiches ne peuvent pas être chargées. Réessayez.</p>}{!isLoading && !error && !rows.length && <p className="text-sm">Aucune fiche enregistrée pour le moment.</p>}
     <ul className="grid gap-3">{rows.map(r => <li key={r.id} className="grid gap-3 rounded-lg border border-border bg-card p-3">
       {openId === r.id
         ? <TeamPatientCreate initial={{ id: r.id, record: r.patient }} practitioner={(r.practitioner ?? undefined) as 'Peggy' | 'Lucie' | 'Sophie' | undefined} adminView={adminView} onSaved={refresh} onClose={() => setOpenId('')} />
         : <><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">{r.last_name.toUpperCase()} {r.first_name}{r.practitioner ? ` · ${r.practitioner}` : ''}</p><Button variant="medical" onClick={() => setOpenId(r.id)}>Ouvrir fiche</Button></div>
           <p className="text-xs">Mise à jour le {new Date(r.updated_at).toLocaleDateString('fr-BE')}</p>
-          <PatientSummary p={r.patient} /></>}
+          <PatientSummary p={r.patient} />{r.patient.adresse && <Button variant="medicalOutline" asChild><a href={navigationLinks([r.patient.adresse, r.patient.cp, r.patient.commune].filter(Boolean).join(', ')).googleMaps} target="_blank" rel="noopener noreferrer">Google Maps</a></Button>}</>}
     </li>)}</ul>
   </section>;
 }

@@ -123,3 +123,7 @@
 - [x] Impression du PDF privé depuis la facturation et l’encaissement ; PDF réel ouvert sans modifier ses montants.
 - [x] Suivi des encaissements séparé par information sur GSM ; Health PRO réel déjà connecté, 41 tests ciblés réussis.
 - [x] Publication confirmée à l’écran sur ocoeurdupied.be : vues Peggy/Lucie depuis le compte administrateur, quatre onglets dans l’ordre et colorés, seule la bonne praticienne dans ses disponibilités, choix 13:00–18:00, prestations sans débordement et impression présente. Aucun horaire réel enregistré pendant l’essai.
+
+# Corrections demandées à 10 h 07
+- [x] Patients et recherche Peggy, alerte du numéro, suppression Admin uniquement, Google Maps et dates glissables sur une année : 31 tests réussis ; fiche TEST sans rendez-vous enregistrée, recherchée, rouverte puis supprimée depuis Admin. Aucun rendez-vous ni e-mail.
+- [ ] Publier puis vérifier ces corrections sur ocoeurdupied.be.

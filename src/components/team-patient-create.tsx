@@ -1,3 +1,4 @@
+import { PatientAddressAlert } from './patient-address-alert';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { IdentityStep, HistoryStep, ConsultStep, ActsStep, DressingStep } from './anamnesis/steps';
@@ -24,9 +25,10 @@ export function TeamPatientCreate({ practitioner, adminView, onSaved, initial, o
   const [busy, setBusy] = useState(false);
   const qc = useQueryClient();
   const [error, setError] = useState('');
+  const [addressAlert, setAddressAlert] = useState('');
   const save = async () => {
     const addressError = patientAddressError(patient);
-    if (addressError) { setError(addressError); window.alert(addressError); setStep(0); return; }
+    if (addressError) { setError(addressError); setAddressAlert(addressError); setStep(0); return; }
     setError(''); setBusy(true);
     try { const id = await saveTeamPatient(patient, practitioner, recordId || undefined); setRecordId(id); setSaved(true); onSaved(); void qc.invalidateQueries({ queryKey: ['team-patients'] }); }
     catch (e) { setError(e instanceof Error ? e.message : 'La fiche n’a pas pu être enregistrée. Réessayez.'); }
@@ -45,7 +47,7 @@ export function TeamPatientCreate({ practitioner, adminView, onSaved, initial, o
   const visit = patient.visits[0];
   const setV = <K extends keyof Visit>(key: K, value: Visit[K]) => set('visits', patient.visits.map((v, i) => i === 0 ? { ...v, [key]: value } : v));
   return <section className="anamnesis-shell grid gap-4" aria-label="Créer un patient">
-    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-xl font-semibold">{initial ? `Fiche de ${patient.prenom} ${patient.nom}` : 'Créer un patient'}</h3>{onClose && <Button variant="medicalOutline" onClick={onClose}>Fermer</Button>}</div>
+    <PatientAddressAlert message={addressAlert} onClose={() => { setAddressAlert(''); setStep(0); }} /><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-xl font-semibold">{initial ? `Fiche de ${patient.prenom} ${patient.nom}` : 'Créer un patient'}</h3>{onClose && <Button variant="medicalOutline" onClick={onClose}>Fermer</Button>}</div>
     <nav className="anamnesis-steps" aria-label="Création de la fiche patient">{['Identité', 'Dossier médical', 'Bilan podologique'].map((label, i) => <Button key={label} variant={step === i ? 'medical' : 'medicalOutline'} aria-pressed={step === i} onClick={() => setStep(i)}>{i + 1} · {label}</Button>)}</nav>
     {step === 0 && <IdentityStep p={patient} set={set} />}
     {step === 1 && <HistoryStep p={patient} set={set} />}
