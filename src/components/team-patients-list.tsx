@@ -43,6 +43,10 @@ export function PatientSummary({ p }: { p: Patient }) {
     {v && <section className="grid gap-1"><h4 className="font-semibold">Bilan podologique du {fr(v.date)}</h4>
       <Row label="Motif" value={join([...(v.motifs ?? []), v.motif])} /><Row label="Propos du patient" value={v.anamnese} />
       <Row label="Évaluation" value={join([...bilan, ...flatten(v.pieds)])} /><Row label="Soins" value={join([...(v.actes ?? []), v.acteAutre])} />
+      {!!v.aiFields?.length && <div className="grid gap-1"><h5 className="font-semibold">Analyse photo IA</h5>{v.aiFields.map(f=><p key={f.key} className="text-sm"><strong>{f.validatedAt ? 'Validé par la praticienne' : 'À valider'} :</strong> {f.text}</p>)}</div>}
+      <Row label="Compte-rendu IA avant / après" value={v.aiReport?.text} />
+      <Row label="Compte-rendu du soin" value={v.compteRendu} />
+      {v.photoConsent && <Row label="Autorisation photos" value={join([v.photoConsent.granted ? 'Accord patient' : 'Non autorisé',v.photoConsent.method,new Date(v.photoConsent.at).toLocaleString('fr-BE'),v.photoConsent.practitioner])} />}
       <Row label="Plan de soin" value={v.planSoin} /><Row label="Consignes" value={v.consignes} /><Row label="Notes" value={v.notes} />
     </section>}
   </div>;

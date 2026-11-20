@@ -13,7 +13,7 @@ export const analyzePodologyPhotos = createServerFn({method:'POST'}).middleware(
       const r = await context.supabase.rpc('is_team_member',{_user_id:context.userId});
       if (r.error || !r.data) throw new Error('Accès réservé à une praticienne active.');
       const roles=await context.supabase.from('user_roles').select('role').eq('user_id',context.userId);
-      if(roles.error||!roles.data?.some(r=>['responsable','praticienne','renfort'].includes(r.role)))throw new Error('Analyse réservée aux praticiennes autorisées.');
+      if(roles.error||!roles.data?.some(r=>['admin','praticienne','renfort'].includes(r.role)))throw new Error('Analyse réservée aux praticiennes autorisées.');
     }
     const { analyzePhotos } = await import('./podology-photo.server');
     return analyzePhotos(data.before,data.after,getRequest().signal);

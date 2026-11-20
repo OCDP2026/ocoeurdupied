@@ -1,4 +1,5 @@
 # Analyse photo et schéma podologique — 20 novembre 2026
+- [ ] 11 h 33 : titres des photos avant, autorisation datée, bilan IA dans Patients, droits Admin/praticienne stricts, publication et essai Peggy GSM.
 - [x] Analyse privée des photos avant et comparaison avant/après, propositions à valider sans écraser les saisies.
 - [x] Schéma des quatre vues, marqueurs automatiques et ajustables, légende.
 - [x] Conservation dans les visites et inclusion dans les PDF ; tests et vérification GSM.

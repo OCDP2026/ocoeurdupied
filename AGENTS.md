@@ -28,7 +28,7 @@
 - Keep address validation and locality lookup browser-safe, storing the assembled address and logistics notes in the existing booking fields.
 - Use location-specific fixed reservation blocks shared by page and server; never describe a fixed home allowance as route-based travel calculation.
 - Keep individual scheduling logic in the browser-safe availability module and mirror its checks in transaction-locked booking triggers, so displayed slots and committed reservations obey the same constraints.
-- Read and write clinical dossiers only through audited consent-aware SQL functions; logistical queries project explicitly granted columns so administration cannot read clinical data.
+- Scope clinical access to active admins or the assigned practitioner in database functions and policies; keep logistical projections separate to avoid clinical disclosure.
 - Gate private team screens with TeamSecurity and database-enforced validated identity and active membership; invite accounts through an authorized server function, never expose public signup, so revoked accounts remain excluded.
 - Upload clinical photos to the private clinical-photos bucket and persist storage paths, not embedded images or signed URLs, so photo access can expire and follow dossier permissions.
 - The team install manifest never enables offline patient caching, so closing or revoking a session does not leave an offline dossier copy.
@@ -49,3 +49,4 @@
 
 - Use batched, verified annual slots for team planning; see src/lib/AGENTS.md.
 - Keep photo-stage limits and finding-localisation prompts in the browser-safe podology module; share the same regional controls across standalone and booking-linked dossiers to keep both forms consistent.
+- Persist photo view labels and dated consent per visit, with authenticated database attribution, so historical PDFs preserve photo authorization.

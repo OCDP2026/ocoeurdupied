@@ -1,6 +1,6 @@
 // Original Care Compass field model; persistence is handled by authenticated server functions.
 import { emptyFoot, type FootEvaluation } from "./podology";
-export type Photo = { id: string; data: string; storagePath?: string; takenAt?: string; recordedAt?: string };
+export type Photo = { id: string; data: string; storagePath?: string; takenAt?: string; recordedAt?: string; title?: string };
 export type Medication = { name: string; start: string; reason: string };
 export type Chirurgie = { id: string; label: string; annee: string };
 export type Pathologie = { id: string; label: string; periode: "Antérieure" | "Actuelle"; date?: string; annee?: string };
@@ -8,6 +8,7 @@ export type ResponsiblePerson = { nom: string; prenom: string; lien: string; tel
 export type BilanZone = { items: string[]; details: string };
 export type Bilan = Record<string, BilanZone>;
 export type Visit = {
+  photoConsent?: { granted: boolean; method: string; at: string; practitioner: string; recordedBy?: string; recordedAt?: string };
   schemaPodologique?: { markers: import('./photo-analysis').FootMarker[]; hidden: string[] };
   aiFields?: import('./photo-analysis').AiField[];
   aiWarnings?: string[];

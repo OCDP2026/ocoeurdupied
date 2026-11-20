@@ -1,6 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import { PHOTO_LINK_SECONDS } from './team-security';
 import type { Patient } from './anamnesis/model';
+import { photoConsentError } from './anamnesis/photo-policy';
 
 // Walk the original model without losing fields from Care Compass.
 async function transform(value: unknown, photo: (p: Record<string, unknown>) => Promise<Record<string, unknown>>): Promise<unknown> {
@@ -11,6 +12,8 @@ async function transform(value: unknown, photo: (p: Record<string, unknown>) => 
   return Object.fromEntries(await Promise.all(Object.entries(object).map(async ([key, v]) => [key, await transform(v, photo)])));
 }
 export async function storeClinicalPhotos(patient: Patient, bookingId: string): Promise<Patient> {
+  const consentError = photoConsentError(patient.visits);
+  if (consentError) throw new Error(consentError);
   return await transform(patient, async p => {
     if (typeof p['storagePath'] === 'string') return { ...p, data: '' };
     if (typeof p['data'] !== 'string' || !p['data'].startsWith('data:image/')) throw new Error('Photo non valide.');

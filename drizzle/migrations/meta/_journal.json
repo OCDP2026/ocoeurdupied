@@ -295,6 +295,20 @@
       "when": 1795173202425,
       "tag": "0041_standalone_podology_history",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1795174530379,
+      "tag": "0042_strict_patient_access_and_photo_consent",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1795174738708,
+      "tag": "0043_patient_insert_read_visibility",
+      "breakpoints": true
     }
   ]
 }

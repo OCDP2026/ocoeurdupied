@@ -16,6 +16,7 @@ import { exportStandaloneClinicalPdf } from '@/lib/team-patient-clinical.functio
 import { supabase } from '@/integrations/supabase/client';
 import { PodologyPrint } from './anamnesis/podology-evaluation';
 import { visitMarkers } from '@/lib/anamnesis/photo-analysis';
+import { photoConsentError } from '@/lib/anamnesis/photo-policy';
 
 export function TeamPatientCreate({ practitioner, adminView, onSaved, initial, onClose }: {
   practitioner?: 'Peggy' | 'Lucie' | 'Sophie' | undefined;
@@ -42,6 +43,8 @@ export function TeamPatientCreate({ practitioner, adminView, onSaved, initial, o
       if (!recordId) { const existing = await findExistingPatient(patient); if (existing.length) throw new PatientExistsError(existing); }
       const addressError = patientAddressError(patient);
       if (addressError) { setError(addressError); setAddressAlert(addressError); setStep(0); return; }
+      const consentError = photoConsentError(patient.visits);
+      if (consentError) { setError(consentError); setStep(2); return; }
       // Create identity first so private photo uploads have an authorized patient folder.
       const withoutPhotos = JSON.parse(JSON.stringify(patient, (key,value) => ['photosAvant','photosApres','photosPansement','photos'].includes(key) ? [] : value)) as Patient;
       const id = recordId || await saveTeamPatient(withoutPhotos, practitioner); setRecordId(id);
