@@ -1,6 +1,6 @@
 import { isPhoneOnlyPostalCode } from "./postal-zones";
 import { z } from "zod";
-import { addressComplete } from './booking-flow';
+import { canSearchAvailability } from './booking-flow';
 import {
   consultationReasons,
   patientPractitioners,
@@ -46,7 +46,7 @@ export const bookingSchema = z
   })
   .refine(
     (d) =>
-      addressComplete(d),
+      canSearchAvailability(d.location,d),
     { message: "Adresse complète nécessaire", path: ["street"] },
   )
   .refine((d) => d.location !== "domicile" || !isPhoneOnlyPostalCode(d.postalCode), {

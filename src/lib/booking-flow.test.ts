@@ -1,6 +1,12 @@
 import { expect,it } from 'vitest';
-import { addressComplete,calendarDays } from './booking-flow';
+import { addressComplete,calendarDays,canSearchAvailability,availabilityPractitioner } from './booking-flow';
 import { sectorForCode } from './home-sectors';
+it('cabinet : propose les disponibilités sans adresse',()=>expect(canSearchAvailability('cabinet',{street:'',postalCode:'',city:''})).toBe(true));
+it('domicile : bloque les disponibilités sans adresse',()=>expect(canSearchAvailability('domicile',{street:'',postalCode:'',city:''})).toBe(false));
+it('vue Peggy : limite les créneaux à Peggy même avec le compte Admin',()=>expect(availabilityPractitioner(false,null,'peggy')).toBe('peggy'));
+it('vue Lucie : limite les créneaux à Lucie',()=>expect(availabilityPractitioner(false,'lucie')).toBe('lucie'));
+it('seule la vue Admin propose toute l’équipe',()=>expect(availabilityPractitioner(true,null,'peggy')).toBe(null));
+it('sans praticienne identifiée hors Admin, ne choisit pas toute l’équipe',()=>expect(availabilityPractitioner(false,null)).toBe(undefined));
 it('exige rue, numéro, code postal et commune avant les créneaux',()=>{
  expect(addressComplete({street:'Rue sans numéro',postalCode:'1860',city:'Meise'})).toBe(false);
  expect(addressComplete({street:'Rue 12',postalCode:'1860',city:'Meise'})).toBe(true);

@@ -18,7 +18,7 @@ import {
   type PractitionerId,
 } from "@/lib/booking-rules";
 import { bookingSchema } from "@/lib/booking-schema";
-import { addressComplete } from "@/lib/booking-flow";
+import { canSearchAvailability } from "@/lib/booking-flow";
 import { firstAvailable, nextAlternatives } from "@/lib/next-availability";
 import { sectorForCode } from "@/lib/home-sectors";
 import { requiresDeposit } from "@/lib/cabinet-policy";
@@ -155,7 +155,7 @@ function Booking() {
   useEffect(() => {
     ++searchGeneration.current;
     setSearchingFirst(false);
-    if (step !== 2 || !addressComplete(form) || (location === 'domicile' && !detectedSector) || !dates.length) return;
+    if (step !== 2 || !canSearchAvailability(location,form) || (location === 'domicile' && !detectedSector) || !dates.length) return;
     const timer = setTimeout(() => void findFirstAvailable(), 500);
     return () => { clearTimeout(timer); ++searchGeneration.current; };
   }, [location, form.postalCode, form.street, form.city, practitioner, dates, step]);
@@ -293,7 +293,7 @@ function Booking() {
       </section>
       <form onSubmit={submit} className="site-width section-space booking-form">
         {step === 1 && <fieldset className="booking-step">
-          <legend>1. Adresse du patient</legend>
+          <legend>{location === 'domicile' ? '1. Adresse du patient' : '1. Lieu du rendez-vous'}</legend>
           <div className="booking-choices">
             {(["cabinet", "domicile"] as const).map((l) => (
               <Button
@@ -308,7 +308,7 @@ function Booking() {
               </Button>
             ))}
           </div>
-<div className="booking-fields">            {(
+<div className="booking-fields">            {location === 'domicile' && (
               <>
                 {location === "domicile" && <p className="booking-hint wide">
                   <strong>Soin à domicile : 60 €. Les frais de parking éventuels sont à votre charge.</strong>{" "}
@@ -345,7 +345,7 @@ function Booking() {
                 </label>
               </>
             )}
-</div><Button type="button" variant="medical" disabled={!addressComplete(form)} onClick={()=>setStep(2)}>Voir les disponibilités</Button></fieldset>}
+</div><Button type="button" variant="medical" disabled={!canSearchAvailability(location,form)} onClick={()=>setStep(2)}>Voir les disponibilités</Button></fieldset>}
 {step === 3 && <fieldset className="booking-step"><legend>Motifs du soin</legend>
           <p className="booking-hint">
             {BASE_CARE.label} —{" "}
@@ -452,7 +452,7 @@ function Booking() {
               ) : slots.length === 0 ? (
                 <p className="booking-hint">
                   Ce créneau n’est plus disponible. Aucune praticienne n’est libre ce jour-là.
-                  <Button variant="medicalOutline" type="button" onClick={() => setLocation(location === 'cabinet' ? 'domicile' : 'cabinet')}>{location === 'cabinet' ? 'Essayer à domicile' : 'Essayer au cabinet'}</Button>
+                  <Button variant="medicalOutline" type="button" onClick={() => {setLocation(location === 'cabinet' ? 'domicile' : 'cabinet');setStep(1);setDate(null);}}>{location === 'cabinet' ? 'Essayer à domicile' : 'Essayer au cabinet'}</Button>
                 </p>
               ) : (
                 <div className="booking-slots">
@@ -496,7 +496,7 @@ function Booking() {
             </p>
             </>
           )}
-          <div className="flex gap-3"><Button variant="medicalOutline" type="button" onClick={()=>setStep(1)}>Adresse</Button><Button variant="medical" type="button" disabled={start===null || !assigned} onClick={()=>setStep(3)}>Continuer avec ce créneau</Button></div>
+          <div className="flex gap-3"><Button variant="medicalOutline" type="button" onClick={()=>setStep(1)}>{location==='domicile'?'Adresse':'Lieu'}</Button><Button variant="medical" type="button" disabled={start===null || !assigned} onClick={()=>setStep(3)}>Continuer avec ce créneau</Button></div>
         </fieldset>}
 
         {step === 3 && <fieldset className="booking-step">

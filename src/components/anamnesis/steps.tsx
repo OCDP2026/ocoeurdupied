@@ -10,7 +10,7 @@ import { referralOptions } from "@/lib/booking-rules";
 type SetP = <K extends keyof Patient>(k: K, v: Patient[K]) => void;
 type SetV = <K extends keyof Visit>(k: K, v: Visit[K]) => void;
 
-export function IdentityStep({ p, set }: { p: Patient; set: SetP }) {
+export function IdentityStep({ p, set, showAddress = true }: { p: Patient; set: SetP; showAddress?: boolean }) {
   return (
     <>
       <Card title="Identité & coordonnées" icon={<User size={18} />}>
@@ -20,9 +20,9 @@ export function IdentityStep({ p, set }: { p: Patient; set: SetP }) {
           <Field label="Date de naissance"><input type="date" className="input" value={p.naissance} onChange={(e) => set("naissance", e.target.value)} /></Field>
           <Field label="Téléphone / GSM"><input type="tel" className="input" value={p.tel} onChange={(e) => set("tel", e.target.value)} /></Field>
           <Field label="Adresse e-mail"><input type="email" className="input" value={p.email} onChange={(e) => set("email", e.target.value)} /></Field>
-          <Field label="Adresse (rue et numéro)"><input className="input" value={p.adresse} onChange={(e) => set("adresse", e.target.value)} /></Field>
+          {showAddress && <><Field label="Adresse (rue et numéro)"><input className="input" value={p.adresse} onChange={(e) => set("adresse", e.target.value)} /></Field>
           <div className="grid grid-cols-[7rem_1fr] gap-3"><Field label="Code postal"><input className="input" inputMode="numeric" maxLength={4} value={p.cp ?? ""} onChange={(e) => set("cp", e.target.value)} /></Field><Field label="Commune"><input className="input" value={p.commune ?? ""} onChange={(e) => set("commune", e.target.value)} /></Field></div>
-          <Field label="Info complémentaire (parking, étage, code…)"><textarea className="input min-h-20" maxLength={500} value={p.adresseInfo ?? ""} onChange={(e) => set("adresseInfo", e.target.value)} /></Field>
+          <Field label="Info complémentaire (parking, étage, code…)"><textarea className="input min-h-20" maxLength={500} value={p.adresseInfo ?? ""} onChange={(e) => set("adresseInfo", e.target.value)} /></Field></>}
           <Field label="Mutuelle (facultatif)"><input className="input" value={p.mutuelle ?? ""} onChange={(e) => set("mutuelle", e.target.value)} /></Field>
           <Field label="Référence : comment nous a-t-il connus ? (facultatif)"><select className="input" value={p.referral ?? ""} onChange={(e) => set("referral", e.target.value)}><option value="">Non précisé</option>{referralOptions.map((o) => <option key={o} value={o}>{o === "Autre" ? "Autre (précisez)" : o}</option>)}</select></Field>
           {p.referral === "Autre" && <Field label="Précisez"><input className="input" maxLength={200} value={p.referralOther ?? ""} onChange={(e) => set("referralOther", e.target.value)} /></Field>}

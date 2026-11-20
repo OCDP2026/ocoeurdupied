@@ -62,7 +62,7 @@ export default function PatientCalendar({ date, view, bookings, history, onSaved
       <DialogContent className="patient-calendar-dialog">
         <DialogTitle>Ajouter un rendez-vous</DialogTitle>
         <DialogDescription></DialogDescription>
-        {creating && <TeamAppointmentEditor key={creating} initialStart={creating} initialPractitioner={defaultPractitioner} onSaved={onSaved} adminView={adminView} />}
+        {creating && <TeamAppointmentEditor key={creating} initialStart={creating} initialPractitioner={defaultPractitioner} {...(!adminView && defaultPractitioner ? {onlyPractitioner:defaultPractitioner.toLowerCase() as 'peggy'|'lucie'|'sophie'} : {})} onSaved={onSaved} adminView={adminView} />}
         <Button variant="medicalOutline" onClick={() => setCreating(null)}>Fermer</Button>
       </DialogContent>
     </Dialog>
