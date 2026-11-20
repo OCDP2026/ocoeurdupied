@@ -267,6 +267,13 @@
       "when": 1795166161668,
       "tag": "0037_team_patients_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1795167696710,
+      "tag": "0038_patient_address_and_admin_delete",
+      "breakpoints": true
     }
   ]
 }

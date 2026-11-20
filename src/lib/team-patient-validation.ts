@@ -1,0 +1,13 @@
+import type { Patient } from '@/lib/anamnesis/model';
+
+export function hasStreetNumber(street: string) {
+  return /[\p{L}]/u.test(street) && /(?:^|\s)\d+[a-z]?(?:\s*[-/]\s*\d+[a-z]?)?(?:\s+(?:boîte|boite|bus|bte)\s*[a-z0-9]+)?\s*$/i.test(street);
+}
+
+export function patientAddressError(patient: Pick<Patient, 'adresse' | 'cp' | 'commune'>): string | null {
+  if (!hasStreetNumber(patient.adresse)) return 'Veuillez entrer le numéro de la rue.';
+  if (!/^[1-9]\d{3}$/.test(patient.cp ?? '') || (patient.commune ?? '').trim().length < 2) return 'L’adresse est incomplète : renseignez le code postal et la commune.';
+  return null;
+}
+
+export function canDeletePatient(adminView: boolean) { return adminView; }

@@ -7,6 +7,7 @@ import { visitToday } from '@/lib/anamnesis/visit-details';
 import { Button } from './ui/button';
 import { TeamAppointmentEditor } from './team-appointment-editor';
 import { saveTeamPatient, deleteTeamPatient } from '@/lib/team-patients';
+import { patientAddressError, canDeletePatient } from '@/lib/team-patient-validation';
 
 export function TeamPatientCreate({ practitioner, adminView, onSaved, initial, onClose }: {
   practitioner?: 'Peggy' | 'Lucie' | 'Sophie' | undefined;
@@ -24,13 +25,15 @@ export function TeamPatientCreate({ practitioner, adminView, onSaved, initial, o
   const qc = useQueryClient();
   const [error, setError] = useState('');
   const save = async () => {
+    const addressError = patientAddressError(patient);
+    if (addressError) { setError(addressError); window.alert(addressError); setStep(0); return; }
     setError(''); setBusy(true);
     try { const id = await saveTeamPatient(patient, practitioner, recordId || undefined); setRecordId(id); setSaved(true); onSaved(); void qc.invalidateQueries({ queryKey: ['team-patients'] }); }
-    catch { setError('La fiche n’a pas pu être enregistrée. Réessayez.'); }
+    catch (e) { setError(e instanceof Error ? e.message : 'La fiche n’a pas pu être enregistrée. Réessayez.'); }
     finally { setBusy(false); }
   };
   const remove = async () => {
-    if (!recordId || !window.confirm(`Supprimer définitivement la fiche de ${patient.prenom} ${patient.nom} ?`)) return;
+    if (!canDeletePatient(adminView) || !recordId || !window.confirm(`Supprimer définitivement la fiche de ${patient.prenom} ${patient.nom} ?`)) return;
     try { await deleteTeamPatient(recordId); onSaved(); onClose?.(); } catch { setError('La fiche n’a pas pu être supprimée.'); }
   };
   const set = <K extends keyof Patient>(key: K, value: Patient[K]) => {
@@ -49,7 +52,7 @@ export function TeamPatientCreate({ practitioner, adminView, onSaved, initial, o
     {step === 2 && visit && <><ConsultStep v={visit} setV={setV} /><details className="anamnesis-fold" open><summary>Évaluation podologique</summary><PodologyEvaluation v={visit} onChange={feet => setV('pieds', feet)} /></details><ActsStep v={visit} setV={setV} /><DressingStep v={visit} setV={setV} /></>}
     <Button variant="medical" disabled={busy || !patient.nom.trim() || !patient.prenom.trim() || !patient.naissance} onClick={() => void save()}>{busy ? 'Enregistrement…' : saved ? 'Patient enregistré ✓' : 'Enregistrer patient'}</Button>
     {(!patient.nom.trim() || !patient.prenom.trim() || !patient.naissance) && <p className="text-sm">Nom, prénom et date de naissance sont nécessaires pour enregistrer.</p>}
-    {recordId && <Button variant="medicalOutline" onClick={() => void remove()}>Supprimer ce patient</Button>}
+    {recordId && canDeletePatient(adminView) && <Button variant="medicalOutline" onClick={() => void remove()}>Supprimer ce patient</Button>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {saved && <p role="status" className="text-sm">Fiche patient enregistrée dans Patients, même sans rendez-vous.</p>}
     {saved && <Button variant="medical" onClick={() => setBooking(true)}>Continuer vers date et heure</Button>}

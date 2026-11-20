@@ -18,6 +18,7 @@ import {
   type PractitionerId,
 } from "@/lib/booking-rules";
 import { bookingSchema } from "@/lib/booking-schema";
+import { bookingDatePage } from "@/lib/booking-date-pages";
 import { canSearchAvailability } from "@/lib/booking-flow";
 import { firstAvailable, nextAlternatives } from "@/lib/next-availability";
 import { sectorForCode } from "@/lib/home-sectors";
@@ -54,6 +55,8 @@ function Booking() {
   const [assigned, setAssigned] = useState<PractitionerId | null>(null);
   const [choices, setChoices] = useState<{start: number; practitioner: PractitionerId}[]>([]);
   const [openDays, setOpenDays] = useState<number[] | null>(null);
+  const [datePage, setDatePage] = useState(0);
+  const [dayChoices, setDayChoices] = useState<Record<string, {choices: {start:number; practitioner:PractitionerId}[]; error:string|null}>>({});
   const [date, setDate] = useState<string | null>(null);
   const [slots, setSlots] = useState<number[] | null>(null);
   const [slotError, setSlotError] = useState<string | null>(null);
@@ -115,9 +118,24 @@ function Booking() {
       .catch(() => setOpenDays([1, 2, 3, 4, 5]));
   }, [fetchWeekdays]);
   const dates = useMemo(
-    () => (openDays ? upcomingDates(Date.now()).filter((d) => openDays.includes(d.weekday)) : []),
+    () => (openDays ? upcomingDates(Date.now()).filter((d) => d.weekday !== 0 && openDays.includes(d.weekday)) : []),
     [openDays],
   );
+
+  const today = new Intl.DateTimeFormat('sv-SE', {timeZone:'Europe/Brussels',year:'numeric',month:'2-digit',day:'2-digit'}).format(Date.now());
+  const visibleDates = useMemo(() => bookingDatePage(dates, today, datePage), [dates, today, datePage]);
+  useEffect(() => {
+    if (step !== 2) return;
+    let live = true;
+    setDayChoices({});
+    void Promise.all(visibleDates.map(async d => {
+      try {
+        const result = await fetchSlots({data:{date:d.date,practitioner,location,postalCode:form.postalCode}});
+        if (live) setDayChoices(previous => ({...previous,[d.date]:{choices:result.choices,error:result.error}}));
+      } catch { if (live) setDayChoices(previous => ({...previous,[d.date]:{choices:[],error:'Disponibilités indisponibles. Réessayez.'}})); }
+    }));
+    return () => {live=false;};
+  }, [visibleDates, step, practitioner, location, form.postalCode, fetchSlots]);
 
   useEffect(() => {
     setStart(null);
@@ -424,52 +442,25 @@ function Booking() {
             </div>
             {detectedSector && <p className="booking-hint">{detectedSector.name}</p>}
             {firstMessage && <p className="booking-hint">{firstMessage}</p>}
-            <div className="booking-dates">
-              {dates.map((d) => {
-                const [y, m, dd] = parseYmd(d.date);
-                return (
-                  <Button
-                    variant="medicalOutline"
-                    type="button"
-                    key={d.date}
-                    className="booking-chip"
-                    aria-pressed={date === d.date}
-                    onClick={() => { setUnavailableAfter(null); setError(null); setDate(d.date); }}
-                  >
-                    {dayFmt.format(new Date(Date.UTC(y, m - 1, dd)))}
-                  </Button>
-                );
+            <div className="grid gap-4" aria-label="Dates et heures disponibles">
+              <h3 className="font-semibold">{datePage === 0 ? 'Disponibilités des 7 prochains jours' : 'Autres disponibilités'}</h3>
+              {visibleDates.map(d => {
+                const [y,m,dd] = parseYmd(d.date);
+                const result = dayChoices[d.date];
+                return <section key={d.date} className="grid gap-2 border-b border-border pb-4">
+                  <h4 className="font-semibold">{dayFmt.format(new Date(Date.UTC(y,m-1,dd)))}</h4>
+                  {!result ? <p role="status" className="booking-hint">Recherche des heures disponibles…</p> : result.error ? <p role="alert" className="booking-error">{result.error}</p> : !result.choices.length ? <p className="booking-hint">Aucun créneau disponible.</p> : <div className="flex flex-wrap gap-2">{result.choices.map(choice => <Button key={`${choice.start}-${choice.practitioner}`} type="button" variant="medicalOutline" className="booking-chip" aria-pressed={start===choice.start && assigned===choice.practitioner} onClick={() => {
+                    pendingStart.current = date===d.date ? null : choice;
+                    setDate(d.date);setStart(choice.start);setAssigned(choice.practitioner);setUnavailableAfter(null);setError(null);
+                  }}>{formatTime(choice.start)} · {patientPractitioners.find(p=>p.id===choice.practitioner)?.name}</Button>)}</div>}
+                </section>;
               })}
+              {!visibleDates.length && <p className="booking-hint">Aucune date ouverte sur cette période.</p>}
+              <div className="flex flex-wrap gap-2">
+                {datePage > 0 && <Button type="button" variant="medicalOutline" onClick={()=>setDatePage(p=>p-1)}>Dates précédentes</Button>}
+                {bookingDatePage(dates,today,datePage+1).length > 0 && <Button type="button" variant="medical" onClick={()=>setDatePage(p=>p+1)}>Autres dates</Button>}
+              </div>
             </div>
-            {date &&
-              (slots === null ? (
-                <p className="booking-hint">
-                  <Loader2 className="inline animate-spin" size={16} /> Recherche des créneaux
-                  libres…
-                </p>
-              ) : slotError ? (
-                <p className="booking-error">{slotError}</p>
-              ) : slots.length === 0 ? (
-                <p className="booking-hint">
-                  Ce créneau n’est plus disponible. Aucune praticienne n’est libre ce jour-là.
-                  <Button variant="medicalOutline" type="button" onClick={() => {setLocation(location === 'cabinet' ? 'domicile' : 'cabinet');setStep(1);setDate(null);}}>{location === 'cabinet' ? 'Essayer à domicile' : 'Essayer au cabinet'}</Button>
-                </p>
-              ) : (
-                <div className="booking-slots">
-                  {choices.map((choice) => (
-                    <Button
-                      variant="medicalOutline"
-                      type="button"
-                      key={`${choice.start}-${choice.practitioner}`}
-                      className="booking-chip"
-                      aria-pressed={start === choice.start && assigned === choice.practitioner}
-                      onClick={() => { setUnavailableAfter(null); setError(null); setStart(choice.start); setAssigned(choice.practitioner); }}
-                    >
-                      {formatTime(choice.start)} · {patientPractitioners.find(p => p.id === choice.practitioner)?.name}
-                    </Button>
-                  ))}
-                </div>
-              ))}
             {(unavailableAfter !== null || (date && slots !== null && !slotError && choices.length === 0)) && <div aria-live="polite" className="grid gap-3">
               {unavailableAfter !== null && <p role="alert" className="booking-error">Ce créneau n’est plus disponible.</p>}
               {searchingAlternatives && <p role="status"><Loader2 className="inline animate-spin" size={16} /> Recherche des prochaines disponibilités…</p>}

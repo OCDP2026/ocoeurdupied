@@ -1,0 +1,18 @@
+import { expect, it } from 'vitest';
+import { hasStreetNumber, patientAddressError, canDeletePatient } from './team-patient-validation';
+it('refuse une rue sans numéro même avec un nom numérique', () => {
+  expect(hasStreetNumber('Rue du 11 Novembre')).toBe(false);
+  expect(patientAddressError({adresse:'Rue de Bruxelles',cp:'1860',commune:'Meise'})).not.toBeNull();
+});
+it('accepte une adresse avec numéro et suffixe', () => {
+  expect(patientAddressError({adresse:'Rue de Bruxelles 12A',cp:'1860',commune:'Meise'})).toBeNull();
+  expect(hasStreetNumber('Rue de Bruxelles 12 boîte 3')).toBe(true);
+});
+it('exige code postal et commune pour une fiche', () => {
+  expect(patientAddressError({adresse:'Rue de Bruxelles 12',cp:'',commune:'Meise'})).not.toBeNull();
+  expect(patientAddressError({adresse:'Rue de Bruxelles 12',cp:'1860',commune:''})).not.toBeNull();
+});
+it('réserve la suppression à la vue Admin', () => {
+  expect(canDeletePatient(false)).toBe(false);
+  expect(canDeletePatient(true)).toBe(true);
+});

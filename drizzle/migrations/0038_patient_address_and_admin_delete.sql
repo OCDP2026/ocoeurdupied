@@ -1,0 +1,6 @@
+ALTER POLICY "team deletes own patients" ON public.team_patients USING (public.is_team_member(auth.uid()) AND public.has_role(auth.uid(),'admin'));
+CREATE OR REPLACE FUNCTION public.validate_team_patient_address() RETURNS trigger LANGUAGE plpgsql SET search_path=public AS $$ BEGIN
+IF coalesce(NEW.record->>'adresse','') !~* '(^|[[:space:]])[0-9]+[a-z]?([[:space:]]*[-/][[:space:]]*[0-9]+[a-z]?)?([[:space:]]+(boîte|boite|bus|bte)[[:space:]]*[a-z0-9]+)?[[:space:]]*$' THEN RAISE EXCEPTION 'Veuillez entrer le numéro de la rue.'; END IF;
+IF coalesce(NEW.record->>'adresse','') !~ '[[:alpha:]]' OR coalesce(NEW.record->>'cp','') !~ '^[1-9][0-9]{3}$' OR length(trim(coalesce(NEW.record->>'commune',''))) < 2 THEN RAISE EXCEPTION 'L’adresse est incomplète : renseignez la rue, le numéro, le code postal et la commune.'; END IF;
+RETURN NEW; END $$;
+CREATE TRIGGER team_patient_complete_address BEFORE INSERT OR UPDATE OF record ON public.team_patients FOR EACH ROW EXECUTE FUNCTION public.validate_team_patient_address();

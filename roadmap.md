@@ -9,6 +9,7 @@
 - [ ] En attente cliente : Facebook plus tard ; www.ocoeurdupied.be (DNS) ; Search Console (la cliente le fera elle-même)
 
 # Améliorations de l’application
+- [x] 20 novembre : numéro de rue obligatoire avec avertissement, suppression réservée à Admin (écran et droits), adresse dans la création depuis l’agenda et poursuite fonctionnelle, disponibilités publiques sur sept jours avec heures et autres dates sans dimanche. 25 tests réussis ; GSM Peggy vérifié connecté depuis Patients et l’agenda, fiches d’essai sans rendez-vous enregistrées, rouvertes puis supprimées depuis Admin. Aucun rendez-vous créé ni e-mail envoyé ; non publié.
 - [x] 20 novembre matin : adresse uniquement à domicile, identité avant choix date/heure dans l’agenda, créneaux limités à la praticienne hors Admin ; public et GSM Peggy/Lucie/Admin vérifiés, créneau réel Peggy sélectionné sans réservation ni e-mail, 35 tests réussis. Modifications non publiées.
 - [x] 20 novembre : création patient avec Identité, Dossier médical et Bilan podologique ; liste Admin par praticienne avec dernier bilan via lectures cliniques autorisées et tracées ; publication confirmée à l’écran sur ocoeurdupied.be, vues Peggy/Lucie vérifiées depuis le compte Admin sur GSM.
 - [x] Essai autorisé : fiches TEST enregistrées et relues (identité, allergies, bilan), bloc Peggy du 21 décembre à 17h visible dans sa grille ; essais annulés sans e-mail patient, dossiers TEST conservés conformément à la règle de conservation. Aucun patient réel modifié. Tests ciblés réussis.
