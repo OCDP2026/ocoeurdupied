@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { newVisit } from './model';
-import { clawLocalisationError, emptyFinding, needsClawLocalisation } from './podology';
+import { CARE_PHOTO_LIMIT, clawLocalisationError, emptyFinding, needsClawLocalisation, needsFindingLocalisation } from './podology';
 it.each(['Griffe totale', 'Griffe proximale', 'Griffe distale'])('exige un orteil pour %s', item => {
   expect(needsClawLocalisation([item])).toBe(true);
   const visit = newVisit();
@@ -14,4 +14,17 @@ it.each(['Griffe totale', 'Griffe proximale', 'Griffe distale'])('exige un ortei
 });
 it('ne rend pas la localisation obligatoire pour un bilan vide', () => {
   expect(clawLocalisationError([newVisit()])).toBeNull();
+});
+it('autorise huit photos avant et huit après', () => {
+  expect(CARE_PHOTO_LIMIT).toBe(8);
+});
+it('invite à localiser chaque plaie ou traumatisme sélectionné', () => {
+  expect(needsFindingLocalisation('lesions', ['Plaie'])).toBe(true);
+  expect(needsFindingLocalisation('lesions', ['Traumatisme'])).toBe(true);
+  expect(needsFindingLocalisation('lesions', [])).toBe(false);
+});
+it('invite à localiser une anomalie unguéale mais pas un ongle sans particularité', () => {
+  expect(needsFindingLocalisation('ongles', ['Ongle incarné'])).toBe(true);
+  expect(needsFindingLocalisation('ongles', ['Mycose / Onychomycose'])).toBe(true);
+  expect(needsFindingLocalisation('ongles', ['Sans particularité'])).toBe(false);
 });

@@ -14,6 +14,10 @@ export const PRACTITIONERS = [
 ] as const;
 export const LOCATIONS = ["01 — Hallux", "02 — Deuxième orteil", "03 — Troisième orteil", "04 — Quatrième orteil", "05 — Cinquième orteil", "Avant-pied plantaire", "Plante / médio-pied", "Talon", "Face dorsale", "Bord médial", "Bord latéral", "Cheville", "Interdigital"];
 export const TOE_LOCATIONS = LOCATIONS.slice(0, 5);
+export const CARE_PHOTO_LIMIT = 8;
+export function needsFindingLocalisation(id: string, items: readonly string[]) {
+  return (id === 'lesions' || id === 'ongles') && items.some(item => item !== 'Sans particularité');
+}
 export function needsClawLocalisation(items: string[]) { return items.some(item => item.startsWith('Griffe')); }
 export function clawLocalisationError(visits: { pieds: { gauche: FootEvaluation; droit: FootEvaluation } }[]) {
   for (const visit of visits) for (const side of ['gauche', 'droit'] as const) {
@@ -24,7 +28,7 @@ export function clawLocalisationError(visits: { pieds: { gauche: FootEvaluation;
 }
 export const GROUPS = [
   { id: "lesions", section: "Dermatologie — Peau & ongles", label: "Plaies & traumatismes", region: "peau", options: ["Plaie", "Ulcération", "Traumatisme", "Fissure", "Hyperkératose / Cor", "Autre"] },
-  { id: "ongles", section: "Dermatologie — Peau & ongles", label: "Bilan unguéal", region: "ongles", options: ["Sans particularité", "Autre"] },
+  { id: "ongles", section: "Dermatologie — Peau & ongles", label: "Bilan unguéal", region: "ongles", options: ["Sans particularité", "Ongle incarné", "Mycose / Onychomycose", "Ongle épaissi / Onychogryphose", "Décollement / Onycholyse", "Hématome sous-unguéal", "Ongle cassé / Fissuré", "Inflammation du pourtour / Paronychie", "Autre"] },
   { id: "orteils", section: "Anatomie", label: "Type d’orteil", region: "orteils", options: ["Griffe totale", "Griffe proximale", "Griffe distale", "Orteil en marteau", "Autre"] },
   { id: "avantPied", section: "Pathologies morphologiques", label: "Avant-pied", region: "avant-pied", options: ["Hallux valgus", "Hallux rigidus", "Métatarsalgies", "Névrome de Morton", "Quintus varus / Bunionette", "Lésions des sésamoïdes", "Autre"] },
   { id: "medioPied", section: "Pathologies morphologiques", label: "Médio-pied", region: "médio-pied", options: ["Pied plat", "Lésions de Lisfranc", "Autre"] },

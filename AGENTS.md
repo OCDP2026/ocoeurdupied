@@ -47,3 +47,4 @@
 - Admin-only booking override skips zone/hour/day-off, travel margins and (temporarily, client request) practitioner care overlap, never cabinet capacity; locked triggers validate the caller before any early return.
 
 - Use batched, verified annual slots for team planning; see src/lib/AGENTS.md.
+- Keep photo-stage limits and finding-localisation prompts in the browser-safe podology module; share the same regional controls across standalone and booking-linked dossiers to keep both forms consistent.

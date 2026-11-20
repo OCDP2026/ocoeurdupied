@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Card, Field, PhotoPicker } from "@/components/anamnesis/form";
-import { DEFINITIONS, emptyFinding, GROUPS, LOCATIONS, TOE_LOCATIONS, needsClawLocalisation, type Finding, type FootEvaluation } from "@/lib/anamnesis/podology";
+import { DEFINITIONS, emptyFinding, GROUPS, LOCATIONS, TOE_LOCATIONS, needsClawLocalisation, needsFindingLocalisation, type Finding, type FootEvaluation } from "@/lib/anamnesis/podology";
 import type { Visit } from "@/lib/anamnesis/model";
 
 function Definition({ term, region }: { term: string; region: string }) {
@@ -45,17 +45,30 @@ function SingleChoice({ label, value, options, onChange, definitions = false }: 
 function FootColumn({ v, onChange, side, section }: { v: Visit; onChange: (pieds: Visit["pieds"]) => void; side: "droit" | "gauche"; section: string }) {
   const [toeOpen, setToeOpen] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
+  const [findingLocation, setFindingLocation] = useState<string | null>(null);
+  const [openRegions, setOpenRegions] = useState<string[]>([]);
   const foot = v.pieds[side];
   const update = (changes: Partial<FootEvaluation>) => onChange({ ...v.pieds, [side]: { ...foot, ...changes } });
   const setFinding = (id: string, finding: Finding) => update({ constats: { ...foot.constats, [id]: finding } });
   const findingView = (group: typeof GROUPS[number]) => {
     const f = foot.constats[group.id] ?? emptyFinding();
-    return <div key={group.id} className="space-y-3 border-t pt-4">
-      <MultiChoice label={group.label} options={group.options} value={f.items} onChange={(items) => { setFinding(group.id, { ...f, items }); if (group.id === 'orteils' && needsClawLocalisation(items)) { setToeOpen(false); setLocationOpen(true); } }} region={group.region} definitions {...(group.id === 'orteils' ? { open: toeOpen, onOpenChange: setToeOpen } : {})} />
-      <MultiChoice label={`Localisation — ${group.label}${group.id === 'orteils' && needsClawLocalisation(f.items) ? ' · obligatoire' : ''}`} options={group.id === 'orteils' ? TOE_LOCATIONS : LOCATIONS} value={f.localisation} onChange={(localisation) => setFinding(group.id, { ...f, localisation })} region={group.region} {...(group.id === 'orteils' ? { open: locationOpen, onOpenChange: setLocationOpen } : {})} />
+    const regional = group.section === 'Pathologies morphologiques';
+    const expanded = openRegions.includes(group.id);
+    const setItems = (items: string[]) => {
+      setFinding(group.id, { ...f, items });
+      if (group.id === 'orteils' && needsClawLocalisation(items)) { setToeOpen(false); setLocationOpen(true); }
+      if (needsFindingLocalisation(group.id, items)) setFindingLocation(group.id);
+    };
+    return <div key={group.id} className={regional ? 'podology-region' : 'space-y-3 border-t pt-4'}>
+      {regional && <Button type="button" variant="medicalOutline" className="podology-region-toggle" aria-expanded={expanded} aria-controls={`${side}-${group.id}`} onClick={() => setOpenRegions(expanded ? openRegions.filter(id => id !== group.id) : [...openRegions, group.id])}><Footprints /><span className="flex-1 text-left">{group.label}</span>{f.items.length > 0 && <span className="text-sm">{f.items.length}</span>}<ChevronDown className={expanded ? 'rotate-180' : ''} /></Button>}
+      {(!regional || expanded) && <div id={`${side}-${group.id}`} className="space-y-3">
+      {group.id === 'ongles' ? <div className="space-y-2"><h4 className="font-semibold">Bilan unguéal</h4><div className="grid gap-2">{group.options.map(item => <Button key={item} type="button" variant="medicalOutline" aria-pressed={f.items.includes(item)} className={`check h-auto min-h-11 whitespace-normal text-left ${f.items.includes(item) ? 'check-on' : ''}`} onClick={() => setItems(f.items.includes(item) ? f.items.filter(x => x !== item) : item === 'Sans particularité' ? [item] : [...f.items.filter(x => x !== 'Sans particularité'), item])}>{item}</Button>)}</div></div> : <MultiChoice label={regional ? 'Constats' : group.label} options={group.options} value={f.items} onChange={setItems} region={group.region} definitions {...(group.id === 'orteils' ? { open: toeOpen, onOpenChange: setToeOpen } : {})} />}
+      {needsFindingLocalisation(group.id, f.items) && f.localisation.length === 0 && <p role="alert" className="podology-location-prompt">{group.id === 'ongles' ? 'Veuillez préciser l’orteil concerné.' : 'Veuillez compléter la localisation de la plaie ou du traumatisme.'}</p>}
+      {group.id === 'ongles' ? <fieldset className="space-y-2"><legend className="text-sm font-semibold">Localisation — Bilan unguéal</legend>{TOE_LOCATIONS.map(item => <label key={item} className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={f.localisation.includes(item)} onChange={() => setFinding(group.id, { ...f, localisation: f.localisation.includes(item) ? f.localisation.filter(x => x !== item) : [...f.localisation, item] })} />{item}</label>)}</fieldset> : <MultiChoice label={`Localisation — ${group.label}${group.id === 'orteils' && needsClawLocalisation(f.items) ? ' · obligatoire' : ''}`} options={group.id === 'orteils' ? TOE_LOCATIONS : LOCATIONS} value={f.localisation} onChange={(localisation) => setFinding(group.id, { ...f, localisation })} region={group.region} {...(group.id === 'orteils' ? { open: locationOpen, onOpenChange: setLocationOpen } : group.id === 'lesions' ? { open: findingLocation === group.id, onOpenChange: (open: boolean) => setFindingLocation(open ? group.id : null) } : {})} />}
       {group.id === 'orteils' && needsClawLocalisation(f.items) && !f.localisation.some(x => TOE_LOCATIONS.includes(x)) && <p role="alert" className="text-sm text-destructive">Choisissez l’orteil concerné pour enregistrer la griffe.</p>}
       <Field label={`Constat — ${group.label}`}><textarea className="input" rows={2} value={f.details} onChange={(e) => setFinding(group.id, { ...f, details: e.target.value })} /></Field>
       <PhotoPicker label={`Photos — ${group.label} · pied ${side}`} photos={f.photos} onChange={(photos) => setFinding(group.id, { ...f, photos })} />
+      </div>}
     </div>;
   };
   return <>

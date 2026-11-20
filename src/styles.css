@@ -629,4 +629,8 @@
 .podology-section-toggle > svg { flex-shrink:0; }
 .podology-section-content { border-left:5px solid var(--section-tone); padding:20px 12px; }
 .podology-section-content .card-soft { border:0; background:transparent; box-shadow:none; padding:0; }
+.podology-region { border-top:1px solid var(--border); padding-top:12px; }
+.podology-region-toggle { display:flex; width:100%; min-height:56px; height:auto; gap:10px; margin-bottom:12px; padding:12px; background:var(--section-tone,var(--secondary)); color:var(--foreground); font-size:17px; font-weight:700; white-space:normal; }
+.podology-region-toggle svg { flex-shrink:0; }
+.podology-location-prompt { border-left:4px solid var(--primary); background:var(--secondary); color:var(--foreground); padding:12px; font-weight:600; font-size:14px; }
 .patient-payment-facts > :last-child { grid-column:1 / -1; border-top:1px solid var(--border); padding-top:10px; font-size:18px; }
