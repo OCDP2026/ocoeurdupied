@@ -1,0 +1,21 @@
+import { useEffect, useState } from 'react';
+import { useServerFn } from '@tanstack/react-start';
+import { Link } from '@tanstack/react-router';
+import { getAdminPatientDossiers } from '@/lib/admin-patient-dossiers.functions';
+import { Button } from './ui/button';
+import { Input } from './ui/input';
+
+export function AdminPatientDossiers() {
+  const load = useServerFn(getAdminPatientDossiers);
+  const [practitioner, setPractitioner] = useState<'Peggy' | 'Lucie' | 'Sophie'>('Peggy');
+  const [rows, setRows] = useState<Awaited<ReturnType<typeof getAdminPatientDossiers>> | null>(null);
+  const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  useEffect(() => {
+    let active = true; setRows(null); setError('');
+    void load({ data: { practitioner } }).then(result => { if (active) setRows(result); }).catch(e => { if (active) setError(e instanceof Error ? e.message : 'Chargement impossible.'); });
+    return () => { active = false; };
+  }, [load, practitioner]);
+  const visible = rows?.filter(r => `${r.lastName} ${r.firstName} ${r.birthDate} ${new Date(`${r.birthDate}T12:00:00`).toLocaleDateString('fr-BE')}`.toLowerCase().includes(search.toLowerCase()));
+  return <section className="grid gap-4" aria-label="Dossiers par praticienne"><h3 className="text-xl font-semibold">Patients & dernier bilan podologique</h3><div className="flex flex-wrap gap-2" aria-label="Choisir la praticienne des dossiers">{(['Peggy', 'Lucie', 'Sophie'] as const).map(name => <Button key={name} variant={practitioner === name ? 'medical' : 'medicalOutline'} aria-pressed={practitioner === name} onClick={() => setPractitioner(name)}>{name}</Button>)}</div><Input aria-label="Rechercher dans les dossiers" placeholder="Nom, prénom ou date de naissance" value={search} onChange={e => setSearch(e.target.value)} />{error ? <p role="alert">{error}</p> : !rows ? <p role="status">Chargement des dossiers de {practitioner}…</p> : <><p className="text-sm text-muted-foreground">{visible?.length} patient(s) · {practitioner}</p><ul className="grid gap-4">{visible?.map(row => <li key={row.bookingId} className="grid min-w-0 gap-2 border-b border-border pb-4"><strong>{row.lastName.toUpperCase()} {row.firstName}</strong><p className="text-sm text-muted-foreground">Né(e) le {new Date(`${row.birthDate}T12:00:00`).toLocaleDateString('fr-BE')}</p>{row.accessible ? <><p className="font-semibold">{row.lastBilan ? `Dernier bilan · ${new Date(`${row.lastBilan.date}T12:00:00`).toLocaleDateString('fr-BE')}` : 'Aucun bilan renseigné'}</p>{row.lastBilan && <p className="whitespace-pre-wrap break-words text-sm">{row.lastBilan.summary}</p>}<Button variant="medicalOutline" className="w-fit max-w-full whitespace-normal" asChild><Link to="/anamnese/$bookingId" params={{ bookingId: row.lastBilan?.bookingId ?? row.bookingId }}>Consulter le dossier et le bilan</Link></Button></> : <p className="text-sm text-muted-foreground">Accès clinique non autorisé pour ce compte.</p>}</li>)}</ul>{!visible?.length && <p>Aucun patient trouvé.</p>}</>}</section>;
+}

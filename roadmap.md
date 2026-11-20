@@ -9,6 +9,8 @@
 - [ ] En attente cliente : Facebook plus tard ; www.ocoeurdupied.be (DNS) ; Search Console (la cliente le fera elle-même)
 
 # Améliorations de l’application
+- [ ] 20 novembre : création patient avec Identité, Dossier médical et Bilan podologique ; liste Admin par praticienne avec dernier bilan ; publication et vérification GSM Peggy/Lucie.
+- [ ] Essai d’enregistrement d’un premier rendez-vous jusque dans l’agenda : patient TEST autorisé, sans e-mail patient, puis annulation après vérification.
 - [x] Simplifier l’agenda praticienne sur GSM et ouvrir tous les champs Identité depuis Créer patient ; réglages conservés, parcours Peggy/Lucie vérifié sans sauvegarder de patient réel. La fiche reste enregistrée avec son premier rendez-vous.
 - [x] Réorganiser les clicables autour du patient selon le dessin, réglages conservés ; recherche réelle et encaissement ouverts en vue Lucie sur téléphone, création sans forçage visible et ordinateur vérifiés.
 - [x] Préparer le filtre Gmail « Agenda ÔCDP » et le guide iPhone/Android téléchargeable ; installation dans la boîte de Lucie en attente de son adresse et de son autorisation.

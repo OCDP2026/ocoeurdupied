@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { IdentityStep } from './anamnesis/steps';
-import { newPatient, type Patient } from '@/lib/anamnesis/model';
+import { IdentityStep, HistoryStep, ConsultStep, ActsStep, DressingStep } from './anamnesis/steps';
+import { PodologyEvaluation } from './anamnesis/podology-evaluation';
+import { newPatient, newVisit, type Patient, type Visit } from '@/lib/anamnesis/model';
+import { visitToday } from '@/lib/anamnesis/visit-details';
 import { Button } from './ui/button';
 import { TeamAppointmentEditor } from './team-appointment-editor';
 
@@ -9,16 +11,22 @@ export function TeamPatientCreate({ practitioner, adminView, onSaved }: {
   adminView: boolean;
   onSaved: () => void;
 }) {
-  const [patient, setPatient] = useState(newPatient);
+  const [patient, setPatient] = useState(() => ({ ...newPatient(), visits: [{ ...newVisit(), date: visitToday() }] }));
+  const [step, setStep] = useState(0);
   const [booking, setBooking] = useState(false);
   const set = <K extends keyof Patient>(key: K, value: Patient[K]) => {
     setPatient(p => ({ ...p, [key]: value }));
     setBooking(false);
   };
   const address = [patient.adresse, [patient.cp, patient.commune].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  const visit = patient.visits[0];
+  const setV = <K extends keyof Visit>(key: K, value: Visit[K]) => set('visits', patient.visits.map((v, i) => i === 0 ? { ...v, [key]: value } : v));
   return <section className="anamnesis-shell grid gap-4" aria-label="Créer un patient">
     <h3 className="text-xl font-semibold">Créer un patient</h3>
-    <IdentityStep p={patient} set={set} />
+    <nav className="anamnesis-steps" aria-label="Création de la fiche patient">{['Identité', 'Dossier médical', 'Bilan podologique'].map((label, i) => <Button key={label} variant={step === i ? 'medical' : 'medicalOutline'} aria-pressed={step === i} onClick={() => setStep(i)}>{i + 1} · {label}</Button>)}</nav>
+    {step === 0 && <IdentityStep p={patient} set={set} />}
+    {step === 1 && <HistoryStep p={patient} set={set} />}
+    {step === 2 && visit && <><ConsultStep v={visit} setV={setV} /><details className="anamnesis-fold" open><summary>Évaluation podologique</summary><PodologyEvaluation v={visit} onChange={feet => setV('pieds', feet)} /></details><ActsStep v={visit} setV={setV} /><DressingStep v={visit} setV={setV} /></>}
     <Button variant="medical" disabled={!patient.nom.trim() || !patient.prenom.trim() || !patient.naissance} onClick={() => setBooking(true)}>Choisir un rendez-vous pour enregistrer la fiche</Button>
     {booking && <TeamAppointmentEditor identity={patient} patient={{ firstName: patient.prenom, lastName: patient.nom, birthDate: patient.naissance, phone: patient.tel, email: patient.email, address }} initialPractitioner={practitioner} {...(!adminView && practitioner ? { onlyPractitioner: practitioner.toLowerCase() as 'peggy' | 'lucie' | 'sophie' } : {})} adminView={adminView} onSaved={onSaved} />}
   </section>;
