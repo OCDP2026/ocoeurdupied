@@ -1,6 +1,6 @@
 import type { Visit } from './model';
 
-export const BEFORE_PHOTO_TITLES = ['Avant', 'Arrière (talons)', 'Dessus', 'Dessous', 'Gauche', 'Droite', '', ''] as const;
+export const BEFORE_PHOTO_TITLES = ['Avant', 'Arrière', 'Voûte plantaire (dessus)', 'Dessous', 'Gauche', 'Droit', '', ''] as const;
 export function photoConsentError(visits: Visit[]): string | null {
   for (const v of visits) {
     if (![...v.photosAvant, ...v.photosApres, ...v.photosPansement].length) continue;

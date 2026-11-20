@@ -1,6 +1,6 @@
 // Original Care Compass field model; persistence is handled by authenticated server functions.
 import { emptyFoot, type FootEvaluation } from "./podology";
-export type Photo = { id: string; data: string; storagePath?: string; takenAt?: string; recordedAt?: string; title?: string };
+export type Photo = { id: string; data: string; storagePath?: string; takenAt?: string; recordedAt?: string; title?: string; slot?: number };
 export type Medication = { name: string; start: string; reason: string };
 export type Chirurgie = { id: string; label: string; annee: string };
 export type Pathologie = { id: string; label: string; periode: "Antérieure" | "Actuelle"; date?: string; annee?: string };

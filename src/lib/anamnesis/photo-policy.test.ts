@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { newVisit } from './model';
 import { BEFORE_PHOTO_TITLES, photoConsentError } from './photo-policy';
 describe('photos de soins',()=>{
-  it('prévoit six vues et deux titres libres',()=>expect([...BEFORE_PHOTO_TITLES]).toEqual(['Avant','Arrière (talons)','Dessus','Dessous','Gauche','Droite','','']));
+  it('prévoit six vues et deux titres libres',()=>expect([...BEFORE_PHOTO_TITLES]).toEqual(['Avant','Arrière','Voûte plantaire (dessus)','Dessous','Gauche','Droit','','']));
   it('exige un accord daté attribué et une méthode pour les photos',()=>{
     const v=newVisit();v.photosAvant=[{id:'test',data:'test'}];
     expect(photoConsentError([v])).not.toBeNull();

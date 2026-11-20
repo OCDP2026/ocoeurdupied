@@ -10,6 +10,7 @@ import { referralOptions } from "@/lib/booking-rules";
 import { AddressSuggest } from "@/components/address-suggest";
 import { citiesForPostalCode } from "@/lib/postal-codes";
 import { CARE_PHOTO_LIMIT } from "@/lib/anamnesis/podology";
+import { BEFORE_PHOTO_TITLES } from "@/lib/anamnesis/photo-policy";
 type SetP = <K extends keyof Patient>(k: K, v: Patient[K]) => void;
 type SetV = <K extends keyof Visit>(k: K, v: Visit[K]) => void;
 
@@ -139,8 +140,8 @@ export function ActsStep({ v, setV, part = 'all' }: { v: Visit; setV: SetV; part
       </Card>}
       {(part === 'all' || part === 'photos') && <Card title="Photos soins — Avant-Après">
         <div className="grid gap-4 md:grid-cols-2">
-          <div className="rounded-xl bg-secondary/40 p-3"><PhotoPicker label="AVANT le soin" max={CARE_PHOTO_LIMIT} photos={v.photosAvant} onChange={(x) => setV("photosAvant", x)} /></div>
-          <div className="rounded-xl bg-accent/40 p-3"><PhotoPicker label="APRÈS le soin" max={CARE_PHOTO_LIMIT} photos={v.photosApres} onChange={(x) => setV("photosApres", x)} /></div>
+          <div className="rounded-xl bg-secondary/40 p-3"><PhotoPicker label="AVANT le soin" titles={BEFORE_PHOTO_TITLES} max={CARE_PHOTO_LIMIT} photos={v.photosAvant} onChange={(x) => setV("photosAvant", x)} /></div>
+          <div className="rounded-xl bg-accent/40 p-3"><PhotoPicker label="APRÈS le soin" titles={BEFORE_PHOTO_TITLES} max={CARE_PHOTO_LIMIT} photos={v.photosApres} onChange={(x) => setV("photosApres", x)} /></div>
         </div>
         {v.photosAvant.length > 0 && v.photosApres.length > 0 && <Compare v={v} />}
       </Card>}
