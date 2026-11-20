@@ -4,7 +4,8 @@ import type { Patient } from './anamnesis/model';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { FOOT_OUTLINE, visitMarkers } from './anamnesis/photo-analysis';
 const labels: Record<string,string> = {nom:'Nom',prenom:'Prénom',naissance:'Date de naissance',adresse:'Adresse',tel:'Téléphone',email:'E-mail',responsable:'Responsable / tiers payant',allergie:'Allergie',allergieDetail:'Détail allergie',mutuelle:'Mutuelle',referral:'Référence',referralOther:'Précision référence',medecin:'Médecin',chirurgies:'Chirurgies',pathologiesList:'Pathologies',medications:'Traitements',visits:'Consultations',date:'Date',lieu:'Lieu',praticienne:'Praticienne',motif:'Motif',anamnese:'Anamnèse',actes:'Actes',planSoin:'Plan de soin',consignes:'Consignes',suivi:'Suivi',prochainRdv:'Prochain rendez-vous',transmissions:'Transmissions',photosAvant:'Photos avant',photosApres:'Photos après',photosPansement:'Photos pansement',pieds:'Évaluation des pieds',takenAt:'Prise de vue',recordedAt:'Ajout de la photo'};
-export function renderClinicalPdf(patient: Patient, recordedAt: string, photos: Record<string,Uint8Array> = {}): Uint8Array {
+export type BillingRow={date:string;amountCents:number;method:string;performed:boolean;documents:string[]};
+export function renderClinicalPdf(patient: Patient, recordedAt: string, photos: Record<string,Uint8Array> = {}, billing: BillingRow[] = []): Uint8Array {
   const pdf = new jsPDF(); let y = 22;
   const line = (text: string, size = 10) => { pdf.setFontSize(size); const lines = pdf.splitTextToSize(text.replaceAll('œ','oe'), 176); for (const l of lines) { if (y > 272) { pdf.addPage(); y = 20; } pdf.text(l,17,y); y += 5; } y += 2; };
   const logo=Uint8Array.from(atob(DOCUMENT_LOGO_PNG),c=>c.charCodeAt(0));
@@ -43,13 +44,14 @@ export function renderClinicalPdf(patient: Patient, recordedAt: string, photos: 
     markers.forEach((m,i)=>line(`${i+1}. Pied ${m.side}, vue ${m.view} : ${m.label}`));
   }
   const n=pdf.getNumberOfPages(); for(let i=1;i<=n;i++){pdf.setPage(i);pdf.setDrawColor(120,165,130);pdf.setLineWidth(0.3);pdf.line(17,279,193,279);pdf.setTextColor(90,110,95);pdf.setFontSize(8);pdf.text('Confidentiel — Ô Coeur du Pied · Eeuwfeestlaan 6, 1860 Meise · 0476 79 43 09 · ocoeurdupied.be',17,285);pdf.text(`${i}/${n}`,186,285);}
+  if(billing.length){pdf.addPage();y=22;heading('Facturation',0);for(const b of billing)line(`${new Date(b.date).toLocaleDateString('fr-BE',{timeZone:'Europe/Brussels'})} · ${(b.amountCents/100).toFixed(2).replace('.',',')} € · ${b.method||'paiement non renseigné'} · ${b.performed?'prestation réalisée':'non réalisée'}${b.documents.length?` · ${b.documents.join(', ')}`:''}`);}
   return new Uint8Array(pdf.output('arraybuffer'));
 }
-export async function clinicalPdfWithPhotos(patient: Patient, recordedAt: string, client?: SupabaseClient) {
+export async function clinicalPdfWithPhotos(patient: Patient, recordedAt: string, client?: SupabaseClient, billing: BillingRow[] = []) {
   const paths=new Set<string>();
   function collect(v:unknown){if(Array.isArray(v)){v.forEach(collect);return;}if(v&&typeof v==='object'){const o=v as Record<string,unknown>;if(typeof o['storagePath']==='string')paths.add(o['storagePath']);Object.values(o).forEach(collect);}}
   collect(patient);
   const photos:Record<string,Uint8Array>={};
   if(paths.size){if(!client)throw new Error('Accès photo à vérifier.');for(const path of paths){const r=await client.storage.from('clinical-photos').download(path);if(r.error||!r.data)throw new Error('Photo indisponible pour le PDF.');photos[path]=new Uint8Array(await r.data.arrayBuffer());}}
-  return renderClinicalPdf(patient,recordedAt,photos);
+  return renderClinicalPdf(patient,recordedAt,photos,billing);
 }
