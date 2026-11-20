@@ -121,11 +121,11 @@ export function ConsultStep({ v, setV }: { v: Visit; setV: SetV }) {
   </Card>;
 }
 
-export function ActsStep({ v, setV }: { v: Visit; setV: SetV }) {
+export function ActsStep({ v, setV, part = 'all' }: { v: Visit; setV: SetV; part?: 'all' | 'acts' | 'photos' | 'plan' }) {
   const toggle = (a: string) => setV("actes", v.actes.includes(a) ? v.actes.filter((x) => x !== a) : [...v.actes, a]);
   return (
     <>
-      <Card title="Actes techniques pratiqués" icon={<ClipboardCheck size={18} />}>
+      {part !== 'photos' && part !== 'plan' && <Card title="Actes techniques pratiqués" icon={<ClipboardCheck size={18} />}>
         <div className="grid grid-cols-2 gap-3">{(['gauche','droit'] as const).map(side=><div key={side} className="min-w-0 space-y-2"><h4 className="font-semibold">Pied {side==='gauche'?'Gauche':'Droit'}</h4>{ACTES.map(a=><label key={a} className="flex items-start gap-2 text-sm"><input type="checkbox" checked={v.actesPieds?.[side]?.includes(a) ?? false} onChange={e=>{const current=v.actesPieds ?? {gauche:[],droit:[]};setV('actesPieds',{...current,[side]:e.target.checked?[...current[side],a]:current[side].filter(x=>x!==a)});}} />{a}</label>)}</div>)}</div>
         <div className="grid grid-cols-2 gap-2">
           {ACTES.map((a) => (
@@ -135,21 +135,21 @@ export function ActsStep({ v, setV }: { v: Visit; setV: SetV }) {
           ))}
         </div>
         {v.actes.includes("Autre") && <input className="input" placeholder="Précisez…" value={v.acteAutre} onChange={(e) => setV("acteAutre", e.target.value)} />}
-      </Card>
-      <Card title="Photos de soin — Avant / Après">
+      </Card>}
+      {(part === 'all' || part === 'photos') && <Card title="Photos soins — Avant-Après">
         <div className="grid gap-4 md:grid-cols-2">
           <div className="rounded-xl bg-secondary/40 p-3"><PhotoPicker label="AVANT le soin" photos={v.photosAvant} onChange={(x) => setV("photosAvant", x)} /></div>
           <div className="rounded-xl bg-accent/40 p-3"><PhotoPicker label="APRÈS le soin" photos={v.photosApres} onChange={(x) => setV("photosApres", x)} /></div>
         </div>
         {v.photosAvant.length > 0 && v.photosApres.length > 0 && <Compare v={v} />}
-      </Card>
-      <Card title="Plan & suivi">
+      </Card>}
+      {(part === 'all' || part === 'plan') && <Card title="Plan & suivi">
         <Field label="Plan de soin proposé"><textarea className="input" value={v.planSoin} onChange={(e) => setV("planSoin", e.target.value)} /></Field>
         <Field label="Protocole / consignes entre les séances"><textarea className="input" value={v.consignes} onChange={(e) => setV("consignes", e.target.value)} /></Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Suivi proposé"><input className="input" placeholder="ex. toutes les 6 semaines" value={v.suivi} onChange={(e) => setV("suivi", e.target.value)} /></Field>
           </div>
-      </Card>
+      </Card>}
     </>
   );
 }

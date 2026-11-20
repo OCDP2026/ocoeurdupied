@@ -1,8 +1,9 @@
 import { ChevronDown, Info, Footprints } from "lucide-react";
+import { useState } from 'react';
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Card, Field, PhotoPicker } from "@/components/anamnesis/form";
-import { DEFINITIONS, emptyFinding, GROUPS, LOCATIONS, type Finding, type FootEvaluation } from "@/lib/anamnesis/podology";
+import { DEFINITIONS, emptyFinding, GROUPS, LOCATIONS, TOE_LOCATIONS, needsClawLocalisation, type Finding, type FootEvaluation } from "@/lib/anamnesis/podology";
 import type { Visit } from "@/lib/anamnesis/model";
 
 function Definition({ term, region }: { term: string; region: string }) {
@@ -22,10 +23,10 @@ function Definition({ term, region }: { term: string; region: string }) {
     </PopoverContent></Popover>;
 }
 
-function MultiChoice({ label, options, value, onChange, region, definitions = false }: { label: string; options: readonly string[]; value: string[]; onChange: (value: string[]) => void; region: string; definitions?: boolean }) {
+function MultiChoice({ label, options, value, onChange, region, definitions = false, open, onOpenChange }: { label: string; options: readonly string[]; value: string[]; onChange: (value: string[]) => void; region: string; definitions?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void }) {
   return <div className="space-y-1.5">
     <span className="text-sm font-semibold">{label}</span>
-    <Popover><PopoverTrigger asChild><Button type="button" variant="outline" className="h-auto min-h-12 w-full justify-between whitespace-normal text-left">
+    <Popover {...(open === undefined ? {} : { open })} {...(onOpenChange ? { onOpenChange } : {})}><PopoverTrigger asChild><Button type="button" variant="outline" className="h-auto min-h-12 w-full justify-between whitespace-normal text-left">
       <span className="min-w-0 break-words">{value.length ? value.join(", ") : "Non renseigné"}</span><ChevronDown className="shrink-0" />
     </Button></PopoverTrigger><PopoverContent align="start" className="max-h-80 w-80 max-w-[calc(100vw-2rem)] overflow-y-auto p-2">
       {options.map((item) => <div key={item} className="flex items-center gap-1">
@@ -41,15 +42,18 @@ function SingleChoice({ label, value, options, onChange, definitions = false }: 
   return <div className="space-y-1.5"><Field label={label}><select className="input" value={value} onChange={(e) => onChange(e.target.value)}><option value="">Non renseigné</option>{options.map((x) => <option key={x}>{x}</option>)}</select></Field>{definitions && value && <Definition term={value} region="plante" />}</div>;
 }
 
-function FootColumn({ v, onChange, side }: { v: Visit; onChange: (pieds: Visit["pieds"]) => void; side: "droit" | "gauche" }) {
+function FootColumn({ v, onChange, side, section }: { v: Visit; onChange: (pieds: Visit["pieds"]) => void; side: "droit" | "gauche"; section: string }) {
+  const [toeOpen, setToeOpen] = useState(false);
+  const [locationOpen, setLocationOpen] = useState(false);
   const foot = v.pieds[side];
   const update = (changes: Partial<FootEvaluation>) => onChange({ ...v.pieds, [side]: { ...foot, ...changes } });
   const setFinding = (id: string, finding: Finding) => update({ constats: { ...foot.constats, [id]: finding } });
   const findingView = (group: typeof GROUPS[number]) => {
     const f = foot.constats[group.id] ?? emptyFinding();
     return <div key={group.id} className="space-y-3 border-t pt-4">
-      <MultiChoice label={group.label} options={group.options} value={f.items} onChange={(items) => setFinding(group.id, { ...f, items })} region={group.region} definitions />
-      <MultiChoice label={`Localisation — ${group.label}`} options={LOCATIONS} value={f.localisation} onChange={(localisation) => setFinding(group.id, { ...f, localisation })} region={group.region} />
+      <MultiChoice label={group.label} options={group.options} value={f.items} onChange={(items) => { setFinding(group.id, { ...f, items }); if (group.id === 'orteils' && needsClawLocalisation(items)) { setToeOpen(false); setLocationOpen(true); } }} region={group.region} definitions {...(group.id === 'orteils' ? { open: toeOpen, onOpenChange: setToeOpen } : {})} />
+      <MultiChoice label={`Localisation — ${group.label}${group.id === 'orteils' && needsClawLocalisation(f.items) ? ' · obligatoire' : ''}`} options={group.id === 'orteils' ? TOE_LOCATIONS : LOCATIONS} value={f.localisation} onChange={(localisation) => setFinding(group.id, { ...f, localisation })} region={group.region} {...(group.id === 'orteils' ? { open: locationOpen, onOpenChange: setLocationOpen } : {})} />
+      {group.id === 'orteils' && needsClawLocalisation(f.items) && !f.localisation.some(x => TOE_LOCATIONS.includes(x)) && <p role="alert" className="text-sm text-destructive">Choisissez l’orteil concerné pour enregistrer la griffe.</p>}
       <Field label={`Constat — ${group.label}`}><textarea className="input" rows={2} value={f.details} onChange={(e) => setFinding(group.id, { ...f, details: e.target.value })} /></Field>
       <PhotoPicker label={`Photos — ${group.label} · pied ${side}`} photos={f.photos} onChange={(photos) => setFinding(group.id, { ...f, photos })} />
     </div>;
@@ -57,30 +61,30 @@ function FootColumn({ v, onChange, side }: { v: Visit; onChange: (pieds: Visit["
   return <>
     <h3 className="flex items-center gap-2 font-semibold"><Footprints />Pied {side==='gauche'?'Gauche':'Droit'}</h3>
     <div role="tabpanel" aria-label={`Pied ${side}`} className="space-y-4">
-      <Card title={`Anatomie — Pied ${side}`}>
+      {section === 'Anatomie' && <div className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <SingleChoice label="Forme du pied" value={foot.forme} options={["Normal", "Grec", "Égyptien", "Carré / romain", "Autre"]} onChange={(forme) => update({ forme })} />
           <SingleChoice label="Empreinte du pied" value={foot.empreinte} options={["Plat", "Creux", "Normal / physiologique"]} onChange={(empreinte) => update({ empreinte })} />
           <SingleChoice label="Type d’appui" value={foot.appuis} options={["Taligrade", "Plantigrade", "Digigrade", "Non défini"]} onChange={(appuis) => update({ appuis })} definitions />
         </div>
         {GROUPS.filter((g) => g.section === "Anatomie").map(findingView)}
-      </Card>
-      <Card title={`Dermatologie — Pied ${side}`}>
+      </div>}
+      {section === 'Dermatologie' && <div className="space-y-4">
         <h4 className="text-sm font-semibold text-primary">Peau & ongles</h4>
         <div className="grid gap-4 sm:grid-cols-2">
           <SingleChoice label="Type de peau" value={foot.peau} options={["Normale", "Sèche", "Très sèche", "Fine / fragile", "Épaissie", "Macérée", "Autre"]} onChange={(peau) => update({ peau })} />
           <SingleChoice label="Coloration" value={foot.coloration} options={["Habituelle", "Pâle", "Rouge", "Bleutée / violacée", "Pigmentée", "Autre"]} onChange={(coloration) => update({ coloration })} />
         </div>
         {GROUPS.filter((g) => g.section.startsWith("Dermatologie")).map(findingView)}
-      </Card>
-      <Card title={`Pathologies morphologiques — Pied ${side}`}>{GROUPS.filter((g) => g.section === "Pathologies morphologiques").map(findingView)}</Card>
+      </div>}
+      {section === 'Pathologies morphologiques' && <div className="space-y-4">{GROUPS.filter((g) => g.section === "Pathologies morphologiques").map(findingView)}</div>}
     </div>
     {(v.typePied || v.pointsAppui || Object.keys(v.bilan).length > 0) && <details className="rounded-lg border p-4"><summary className="cursor-pointer font-semibold">Ancien bilan — côté non précisé</summary><div className="mt-3 space-y-2 text-sm"><p>{v.typePied} {v.pointsAppui}</p>{Object.entries(v.bilan).map(([id, z]) => <p key={id}>{[z.items.join(", "), z.details].filter(Boolean).join(" — ")}</p>)}</div></details>}
   </>;
 }
 
-export function PodologyEvaluation(props: { v: Visit; onChange: (pieds: Visit["pieds"]) => void }) {
-  return <div className="grid grid-cols-2 gap-3">{(['gauche','droit'] as const).map(side=><div key={side} className="min-w-0"><FootColumn {...props} side={side} /></div>)}</div>;
+export function PodologyEvaluation(props: { v: Visit; onChange: (pieds: Visit["pieds"]) => void; section?: string }) {
+  return <div className="grid gap-5 sm:grid-cols-2">{(['gauche','droit'] as const).map(side=><div key={side} className="min-w-0"><FootColumn {...props} section={props.section ?? 'Anatomie'} side={side} /></div>)}</div>;
 }
 
 export function PodologyPrint({ v }: { v: Visit }) {

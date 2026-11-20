@@ -752,6 +752,10 @@ export type Database = {
         Args: { _booking_id: string }
         Returns: boolean
       }
+      find_existing_patient: {
+        Args: { _birth: string; _first: string; _last: string }
+        Returns: Json
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -764,6 +768,10 @@ export type Database = {
         Returns: Json
       }
       is_team_member: { Args: { _user_id: string }; Returns: boolean }
+      patient_identity_key: {
+        Args: { _birth: string; _first: string; _last: string }
+        Returns: string
+      }
       prepare_patient_document: {
         Args: {
           _amount: number

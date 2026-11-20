@@ -13,6 +13,15 @@ export const PRACTITIONERS = [
   { name: "Sophie", color: "bleu", className: "bg-practitioner-sophie" },
 ] as const;
 export const LOCATIONS = ["01 — Hallux", "02 — Deuxième orteil", "03 — Troisième orteil", "04 — Quatrième orteil", "05 — Cinquième orteil", "Avant-pied plantaire", "Plante / médio-pied", "Talon", "Face dorsale", "Bord médial", "Bord latéral", "Cheville", "Interdigital"];
+export const TOE_LOCATIONS = LOCATIONS.slice(0, 5);
+export function needsClawLocalisation(items: string[]) { return items.some(item => item.startsWith('Griffe')); }
+export function clawLocalisationError(visits: { pieds: { gauche: FootEvaluation; droit: FootEvaluation } }[]) {
+  for (const visit of visits) for (const side of ['gauche', 'droit'] as const) {
+    const finding = visit.pieds?.[side]?.constats?.['orteils'];
+    if (finding && needsClawLocalisation(finding.items) && !finding.localisation.some(x => TOE_LOCATIONS.includes(x))) return `Veuillez localiser la griffe du pied ${side} : choisissez l’orteil concerné.`;
+  }
+  return null;
+}
 export const GROUPS = [
   { id: "lesions", section: "Dermatologie — Peau & ongles", label: "Plaies & traumatismes", region: "peau", options: ["Plaie", "Ulcération", "Traumatisme", "Fissure", "Hyperkératose / Cor", "Autre"] },
   { id: "ongles", section: "Dermatologie — Peau & ongles", label: "Bilan unguéal", region: "ongles", options: ["Sans particularité", "Autre"] },

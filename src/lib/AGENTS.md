@@ -10,3 +10,5 @@
 - Print archived financial PDFs through authenticated private storage downloads; never expose storage paths as public document links.
 
 - Share the annual team date range with the mobile slot browser; fetch small date batches to preserve real availability without slow full-year calendar reads.
+- Match patient identity through an authenticated exact name/birth-date lookup and a transaction-locked insert guard; return only authorized dossier references to prevent duplicates without exposing clinical records.
+- Enforce claw toe-localisation in the shared podology validator and database triggers; reuse the same collapsible sections for standalone and booking-linked dossiers.

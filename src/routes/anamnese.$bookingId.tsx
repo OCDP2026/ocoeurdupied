@@ -10,8 +10,9 @@ import { TeamLogin } from "@/components/team-login";
 import { supabase } from "@/integrations/supabase/client";
 import { getAnamnesis, saveAnamnesis, exportClinicalPdf } from "@/lib/anamnesis.functions";
 import { newPatient, newVisit, migratePatient, type Patient, type Visit } from "@/lib/anamnesis/model";
-import { IdentityStep, HistoryStep, ConsultStep, ActsStep, DressingStep } from "@/components/anamnesis/steps";
-import { PodologyEvaluation } from "@/components/anamnesis/podology-evaluation";
+import { IdentityStep, HistoryStep, ConsultStep } from "@/components/anamnesis/steps";
+import { PodologySections } from "@/components/anamnesis/podology-sections";
+import { clawLocalisationError } from '@/lib/anamnesis/podology';
 import { pageMeta } from "@/lib/site-content";
 import { PatientCheckout } from '@/components/patient-checkout';
 import { PatientPaymentHistory } from "@/components/patient-payment-history";
@@ -71,6 +72,8 @@ function Dossier({ bookingId }: { bookingId: string }) {
   if (!patient) return <div className="grid gap-4"><p role={error ? "alert" : undefined}>{error || "Chargement de la fiche…"}</p><Link to="/outils">Retour aux outils</Link></div>;
   const saveNow = async () => {
     if (!patient) return false;
+    const clawError = clawLocalisationError(patient.visits);
+    if (clawError) { setError(clawError); setStep(2); return false; }
     setBusy(true); setError("");
     try { const stored = await storeClinicalPhotos(patient, bookingId); const result = await save({ data: { bookingId, version, dossier: stored } }); setPatient(await loadClinicalPhotos(stored)); setVersion(result.version); setDirty(false); setNotice(result.driveArchived ? "Fiche enregistrée et archivée dans Google Drive." : "Fiche enregistrée. La copie Google Drive sera réessayée à la prochaine ouverture ou sauvegarde."); if(sendAfterSave){await exportPdf({data:{bookingId,email:true}});setNotice('Fiche enregistrée et PDF envoyé au patient.');} return true; }
     catch (e) { setError(e instanceof Error ? e.message : "Enregistrement impossible."); return false; }
@@ -91,9 +94,7 @@ function Dossier({ bookingId }: { bookingId: string }) {
     <div className="grid gap-5">{step === 0 && <IdentityStep p={patient} set={set} />}{step === 1 && <>{sharing && <ClinicalSharing bookingId={bookingId} />}<HistoryStep p={patient} set={set} /></>}{step === 2 && <div className="grid gap-4"><div className="flex flex-wrap items-center gap-3"><h3 className="text-xl font-semibold">{new Date(`${visit.date}T12:00:00`).toLocaleDateString('fr-BE')}</h3><Button variant="medicalOutline" onClick={() => setChooseVisit(v => !v)}><CalendarPlus />Visite antérieure</Button></div>
       {chooseVisit && <section className="grid gap-3 border-b border-border pb-4"><label className="grid gap-2">Choisir une visite<select className="input" value={visitIndex} onChange={e => setVisitIndex(Number(e.target.value))}>{patient.visits.map((v, i) => <option key={v.id} value={i}>{v.date}</option>)}</select></label><label className="grid gap-2">Date de la visite antérieure<input type="date" className="input" max={visitToday()} value={pastDate} onChange={e => setPastDate(e.target.value)} /></label><Button variant="medical" disabled={!pastDate || pastDate > visitToday()} onClick={() => { const existing = patient.visits.findIndex(v => v.date === pastDate); if (existing >= 0) setVisitIndex(existing); else { update({ ...patient, visits: [...patient.visits, { ...newVisit(), date: pastDate, praticienne: visit.praticienne, lieu: visit.lieu }] }); setVisitIndex(patient.visits.length); } setChooseVisit(false); }}>Compléter cette visite</Button></section>}
       <ConsultStep v={visit} setV={setV} />
-      <details className="anamnesis-fold" open><summary>Évaluation podologique</summary><PodologyEvaluation v={visit} onChange={feet => setV("pieds", feet)} /></details>
-      <details className="anamnesis-fold" open><summary>Actes réalisés</summary><ActsStep v={visit} setV={setV} /></details>
-      <details className="anamnesis-fold"><summary>Pansements</summary><DressingStep v={visit} setV={setV} /></details>
+      <PodologySections v={visit} setV={setV} />
     </div>}{step === 3 && <AppointmentHistory p={patient} />}{step === 4 && <><PatientCheckout bookingId={bookingId} practitioner={visit.praticienne} location={visit.lieu === 'Domicile' ? 'domicile' : 'cabinet'} onSaved={() => setPaymentVersion(v => v + 1)} /><PatientPaymentHistory patient={patient} refreshKey={paymentVersion} /></>}{step === 5 && <TeamReview onClose={() => goStep(0)} />}</div>
     {step < steps.length - 1 && <div className="flex justify-between gap-3"><Button variant="medicalOutline" disabled={step === 0} onClick={() => goStep(step - 1)}>← Précédent</Button><Button variant="medicalOutline" onClick={() => goStep(step + 1)}>Suivant : {steps[step + 1]} →</Button></div>}
     {error && <p role="alert" className="text-destructive">{error}</p>}{notice && <p role="status">{notice}</p>}
