@@ -1,5 +1,9 @@
 import { Button } from "@/components/ui/button";
-import type { ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { useServerFn } from '@tanstack/react-start';
+import { validatePodologyPhoto } from '@/lib/podology-photo.functions';
+import { BEFORE_PHOTO_TITLES } from '@/lib/anamnesis/photo-policy';
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogAction } from '@/components/ui/alert-dialog';
 import { Camera, X } from "lucide-react";
 import { compressImage, uid, type Photo } from "@/lib/anamnesis/model";
 
@@ -30,32 +34,58 @@ export function Choice<T extends string>({ value, options, onChange }: { value: 
   );
 }
 export function PhotoPicker({ label, photos, onChange, max = 4, titles }: { label: string; photos: Photo[]; onChange: (p: Photo[]) => void; max?: number; titles?: readonly string[] }) {
+  const validate=useServerFn(validatePodologyPhoto);
+  const [checking,setChecking]=useState(false);
+  const [error,setError]=useState('');
+  const pending=useRef(false);
+  const latest=useRef({photos,onChange});latest.current={photos,onChange};
+  const checkedImage=async(file:File,title:string)=>{
+    const data=await compressImage(file);
+    const expected=BEFORE_PHOTO_TITLES.find(t=>t===title) ?? '';
+    const result=await validate({data:{image:data,title:expected}});
+    if(!result.accepted)throw new Error(result.message || 'Veuillez reprendre la photo du pied.');
+    return data;
+  };
   // Titled pickers keep every view in a fixed slot so removing one photo never shifts the others.
   const normalize = (list: Photo[]) => list.map((p, i) => ({ ...p, slot: p.slot ?? i }));
   const add = async (files: FileList | null, slot?: number) => {
-    if (!files || photos.length >= max) return;
+    if (!files || photos.length >= max || pending.current) return;
+    pending.current=true;setChecking(true);setError('');
+    try {
     const list = Array.from(files).slice(0, max - photos.length);
-    const out = await Promise.all(list.map(async (f, i) => ({
+    const out:Photo[]=[];
+    for(const [i,f] of list.entries())out.push({
       id: uid(),
-      data: await compressImage(f),
+      data: await checkedImage(f,titles?.[(slot ?? photos.length)+i] ?? ''),
       recordedAt: new Date().toISOString(),
       ...(titles ? { title: titles[(slot ?? photos.length) + i] ?? '', slot: (slot ?? photos.length) + i } : {}),
-    })));
-    onChange(titles ? normalize([...photos, ...out]) : [...photos, ...out]);
+    });
+    const current=latest.current;
+    current.onChange(titles ? normalize([...current.photos, ...out]) : [...current.photos, ...out]);
+    }catch(e){setError(e instanceof Error?e.message:'Le contrôle photo a échoué.');}
+    finally{pending.current=false;setChecking(false);}
   };
   const patch = (id: string, value: Partial<Photo>) => onChange(photos.map((x) => (x.id === id ? { ...x, ...value } : x)));
   const remove = (id: string) => onChange(photos.filter((x) => x.id !== id));
   const replace = async (id: string, files: FileList | null) => {
     const file = files?.[0];
-    if (!file) return;
-    const data = await compressImage(file);
+    if (!file || pending.current) return;
+    pending.current=true;setChecking(true);setError('');
+    try {
+    const photo=photos.find(p=>p.id===id);
+    const index=photo?.slot ?? photos.findIndex(p=>p.id===id);
+    const data = await checkedImage(file,titles?.[index] ?? '');
     // Dropping the old storage path makes the new picture upload as a fresh private file.
-    onChange(photos.map((x) => {
+    latest.current.onChange(latest.current.photos.map((x) => {
       if (x.id !== id) return x;
       const { storagePath: _dropped, ...rest } = x;
       return { ...rest, data, recordedAt: new Date().toISOString() };
     }));
+    }catch(e){setError(e instanceof Error?e.message:'Le contrôle photo a échoué.');}
+    finally{pending.current=false;setChecking(false);}
   };
+
+  const feedback=<>{checking&&<p role="status" className="text-sm font-semibold text-primary">Vérification IA de la photo…</p>}<AlertDialog open={!!error} onOpenChange={open=>{if(!open)setError('');}}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Photo non ajoutée</AlertDialogTitle><AlertDialogDescription>{error}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogAction>Reprendre la photo</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog></>;
 
   const photoCard = (p: Photo, i: number, view: string) => (
     <div key={p.id} className="relative space-y-2 rounded-md border p-1">
@@ -68,9 +98,9 @@ export function PhotoPicker({ label, photos, onChange, max = 4, titles }: { labe
       {p.recordedAt && <p className="text-xs">Ajout : {new Date(p.recordedAt).toLocaleString('fr-BE')}</p>}
       <label className="no-print flex min-h-9 cursor-pointer items-center justify-center rounded-md border border-primary/40 px-2 text-xs font-semibold text-primary">
         Remplacer cette photo
-        <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { void replace(p.id, e.target.files); e.target.value = ''; }} />
+        <input type="file" accept="image/*" capture="environment" disabled={checking} className="hidden" onChange={(e) => { void replace(p.id, e.target.files); e.target.value = ''; }} />
       </label>
-      <Button variant="medicalOutline" type="button" aria-label="Supprimer" onClick={() => remove(p.id)}
+      <Button variant="medicalOutline" type="button" disabled={checking} aria-label="Supprimer" onClick={() => remove(p.id)}
         className="no-print absolute right-1 top-1 rounded-full bg-background/90 p-1 text-destructive"><X size={16} /></Button>
     </div>
   );
@@ -92,11 +122,12 @@ export function PhotoPicker({ label, photos, onChange, max = 4, titles }: { labe
                 <Camera size={18} />
                 <span className="text-xs font-semibold">{t || 'Photo libre'}</span>
                 <span className="text-[11px] text-muted-foreground">{t ? 'Cliquer pour ajouter' : 'Titre au choix'}</span>
-                <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { void add(e.target.files, i); e.target.value = ''; }} />
+                <input type="file" accept="image/*" capture="environment" disabled={checking} className="hidden" onChange={(e) => { void add(e.target.files, i); e.target.value = ''; }} />
               </label>
             );
           })}
         </div>
+        {feedback}
       </div>
     );
   }
@@ -113,10 +144,11 @@ export function PhotoPicker({ label, photos, onChange, max = 4, titles }: { labe
           <label className="no-print flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-primary/30 bg-secondary/50 text-primary">
             <Camera />
             <span className="text-xs font-medium">Ajouter</span>
-            <input type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={(e) => { void add(e.target.files); e.target.value = ""; }} />
+            <input type="file" accept="image/*" capture="environment" disabled={checking} multiple className="hidden" onChange={(e) => { void add(e.target.files); e.target.value = ""; }} />
           </label>
         )}
       </div>
+      {feedback}
     </div>
   );
 }

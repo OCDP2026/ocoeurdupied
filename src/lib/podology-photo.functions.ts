@@ -2,6 +2,18 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
+import { BEFORE_PHOTO_TITLES, photoAcceptanceError } from './anamnesis/photo-policy';
+
+export const validatePodologyPhoto = createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
+  .inputValidator(d => z.object({image:z.string().max(2500000),title:z.enum(BEFORE_PHOTO_TITLES)}).parse(d))
+  .handler(async ({data,context}) => {
+    const member=await context.supabase.rpc('is_team_member',{_user_id:context.userId});
+    const roles=await context.supabase.from('user_roles').select('role').eq('user_id',context.userId);
+    if(member.error||!member.data||roles.error||!roles.data?.some(r=>['admin','praticienne','renfort'].includes(r.role)))throw new Error('Contrôle réservé aux praticiennes actives.');
+    const { validatePhoto } = await import('./podology-photo.server');
+    const result = await validatePhoto(data.image,data.title,getRequest().signal);
+    return {accepted:photoAcceptanceError(result)===null,message:photoAcceptanceError(result)};
+  });
 
 export const analyzePodologyPhotos = createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
   .inputValidator(d => z.object({ bookingId:z.string().uuid().optional(), before:z.array(z.string().max(2500000)).min(1).max(8), after:z.array(z.string().max(2500000)).max(8) }).parse(d))
