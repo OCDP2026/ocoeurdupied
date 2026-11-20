@@ -473,6 +473,8 @@
 @media(max-width:640px) { .team-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); } .team-private .page-intro { padding-block:16px; } .team-private .section-space { padding-block:20px; } .anamnesis-shell .input { padding:8px; } }
 
 .patient-calendar-toolbar { display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; }
+.practitioner-calendar-toolbar { flex-direction:column; }
+.practitioner-calendar-toolbar > [aria-label="Vue du calendrier"] { order:-1; }
 .patient-calendar { min-width:0; --fc-border-color:var(--border); --fc-page-bg-color:var(--background); --fc-neutral-bg-color:var(--muted); --fc-today-bg-color:var(--accent); --fc-event-bg-color:var(--planning-sophie); --fc-event-border-color:var(--border); --fc-event-text-color:var(--planning-ink); --fc-now-indicator-color:var(--destructive); --fc-neutral-text-color:var(--muted-foreground); --fc-more-link-bg-color:var(--muted); --fc-more-link-text-color:var(--foreground); }
 .patient-calendar .fc { font-family:inherit; font-size:13px; }
 .patient-calendar .fc-col-header-cell { padding:10px 0; font-weight:600; }
