@@ -1,0 +1,5 @@
+CREATE OR REPLACE FUNCTION public.can_access_standalone_photos(_patient_id uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$ SELECT public.is_team_member(auth.uid()) AND EXISTS(SELECT 1 FROM public.team_patients p WHERE p.id=_patient_id AND (public.has_role(auth.uid(),'responsable') OR (p.created_by=auth.uid() AND (public.has_role(auth.uid(),'praticienne') OR public.has_role(auth.uid(),'renfort'))))) $$;
+REVOKE ALL ON FUNCTION public.can_access_standalone_photos(uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.can_access_standalone_photos(uuid) TO authenticated;
+CREATE POLICY "standalone clinical photo reads" ON storage.objects FOR SELECT TO authenticated USING (bucket_id='clinical-photos' AND public.can_access_standalone_photos(((storage.foldername(name))[1])::uuid));
+CREATE POLICY "standalone clinical photo uploads" ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id='clinical-photos' AND public.can_access_standalone_photos(((storage.foldername(name))[1])::uuid));

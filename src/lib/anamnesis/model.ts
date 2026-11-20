@@ -8,6 +8,10 @@ export type ResponsiblePerson = { nom: string; prenom: string; lien: string; tel
 export type BilanZone = { items: string[]; details: string };
 export type Bilan = Record<string, BilanZone>;
 export type Visit = {
+  schemaPodologique?: { markers: import('./photo-analysis').FootMarker[]; hidden: string[] };
+  aiFields?: import('./photo-analysis').AiField[];
+  aiWarnings?: string[];
+  aiReport?: { text: string; validatedAt: string | null; photoKey: string };
   rdvDuration?: number;
   agendaEvent?: { practitioner: "Peggy" | "Lucie" | "Sophie"; id: string; link: string; syncedAt: string } | null | undefined;
   agendaFingerprint?: string | undefined;

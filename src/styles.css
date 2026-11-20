@@ -634,3 +634,14 @@
 .podology-region-toggle svg { flex-shrink:0; }
 .podology-location-prompt { border-left:4px solid var(--primary); background:var(--secondary); color:var(--foreground); padding:12px; font-weight:600; font-size:14px; }
 .patient-payment-facts > :last-child { grid-column:1 / -1; border-top:1px solid var(--border); padding-top:10px; font-size:18px; }
+.foot-schema-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; }
+.foot-schema { width:100%; max-height:360px; margin:auto; touch-action:none; }
+.foot-outline { fill:var(--secondary); stroke:var(--primary); stroke-width:1.5; }
+.foot-detail { fill:none; stroke:var(--muted-foreground); stroke-width:.8; }
+.foot-marker { cursor:grab; }
+.foot-marker circle { fill:var(--primary); stroke:var(--background); stroke-width:2; }
+.foot-marker text { fill:var(--primary-foreground); font-size:11px; font-weight:700; pointer-events:none; }
+.foot-marker.is-selected circle { stroke:var(--destructive); stroke-width:3; }
+.foot-legend { display:flex; align-items:center; gap:12px; border-bottom:1px solid var(--border); padding-bottom:12px; }
+.ai-review-badge { display:inline-flex; width:fit-content; background:var(--podology-morphology); color:var(--foreground); padding:6px 10px; border-radius:var(--radius); font-size:13px; font-weight:600; }
+@media(max-width:640px) { .foot-schema-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }

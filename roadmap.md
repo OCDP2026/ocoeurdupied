@@ -1,3 +1,8 @@
+# Analyse photo et schéma podologique — 20 novembre 2026
+- [x] Analyse privée des photos avant et comparaison avant/après, propositions à valider sans écraser les saisies.
+- [x] Schéma des quatre vues, marqueurs automatiques et ajustables, légende.
+- [x] Conservation dans les visites et inclusion dans les PDF ; tests et vérification GSM.
+
 # Référencement (SEO)
 - [x] Reprise sécurisée des anciennes anamnèses Google : identité et naissance vérifiées, texte et originaux conservés, classement sans création en cas d’ambiguïté ; tests automatisés réalisés.
 - [ ] Répartition complète des anciens tableaux dans chaque champ du nouveau formulaire : non réalisée ; texte original et photos restent consultables.

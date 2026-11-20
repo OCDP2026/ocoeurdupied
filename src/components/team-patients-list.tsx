@@ -5,6 +5,7 @@ import { migratePatient, newPatient, type Patient } from '@/lib/anamnesis/model'
 import { Button } from './ui/button';
 import { navigationLinks } from '@/lib/navigation-links';
 import { TeamPatientCreate } from './team-patient-create';
+import { loadClinicalPhotos } from '@/lib/clinical-photos';
 
 const fr = (d?: string) => d ? new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString('fr-BE') : '';
 const join = (xs: (string | undefined | null | false)[]) => xs.filter(Boolean).join(' · ');
@@ -53,7 +54,7 @@ export function TeamPatientsWithoutBooking({ search, adminView, practitioner }: 
   const { data = [], isLoading, error } = useQuery({ queryKey: ['team-patients'], queryFn: async () => {
     const { data, error } = await supabase.from('team_patients').select('id,last_name,first_name,practitioner,updated_at,record').order('updated_at', { ascending: false });
     if (error) throw error;
-    return data.map(r => ({ ...r, patient: migratePatient({ ...newPatient(), ...(r.record as unknown as Patient) }) }));
+    return Promise.all(data.map(async r => ({ ...r, patient: await loadClinicalPhotos(migratePatient({ ...newPatient(), ...(r.record as unknown as Patient) })) })));
   } });
   const refresh = () => void qc.invalidateQueries({ queryKey: ['team-patients'] });
   const rows = data.filter(p => (!practitioner || p.practitioner?.toLowerCase() === practitioner.toLowerCase()) && `${p.last_name} ${p.first_name} ${p.patient.naissance} ${fr(p.patient.naissance)}`.toLowerCase().includes(search.toLowerCase()));

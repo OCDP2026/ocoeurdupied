@@ -686,6 +686,30 @@ export type Database = {
         }
         Relationships: []
       }
+      team_patient_revisions: {
+        Row: {
+          actor_id: string | null
+          id: string
+          patient_id: string
+          record: Json
+          recorded_at: string
+        }
+        Insert: {
+          actor_id?: string | null
+          id?: string
+          patient_id: string
+          record: Json
+          recorded_at?: string
+        }
+        Update: {
+          actor_id?: string | null
+          id?: string
+          patient_id?: string
+          record?: Json
+          recorded_at?: string
+        }
+        Relationships: []
+      }
       team_patients: {
         Row: {
           created_at: string
@@ -748,6 +772,10 @@ export type Database = {
       }
       can_access_booking: { Args: { _booking_id: string }; Returns: boolean }
       can_access_clinical: { Args: { _booking_id: string }; Returns: boolean }
+      can_access_standalone_photos: {
+        Args: { _patient_id: string }
+        Returns: boolean
+      }
       can_manage_clinical_share: {
         Args: { _booking_id: string }
         Returns: boolean

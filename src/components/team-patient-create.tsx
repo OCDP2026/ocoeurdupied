@@ -10,6 +10,12 @@ import { Button } from './ui/button';
 import { TeamAppointmentEditor } from './team-appointment-editor';
 import { saveTeamPatient, deleteTeamPatient, PatientExistsError, findExistingPatient } from '@/lib/team-patients';
 import { patientAddressError, canDeletePatient } from '@/lib/team-patient-validation';
+import { storeClinicalPhotos, loadClinicalPhotos } from '@/lib/clinical-photos';
+import { useServerFn } from '@tanstack/react-start';
+import { exportStandaloneClinicalPdf } from '@/lib/team-patient-clinical.functions';
+import { supabase } from '@/integrations/supabase/client';
+import { PodologyPrint } from './anamnesis/podology-evaluation';
+import { visitMarkers } from '@/lib/anamnesis/photo-analysis';
 
 export function TeamPatientCreate({ practitioner, adminView, onSaved, initial, onClose }: {
   practitioner?: 'Peggy' | 'Lucie' | 'Sophie' | undefined;
@@ -20,7 +26,7 @@ export function TeamPatientCreate({ practitioner, adminView, onSaved, initial, o
 }) {
   const [patient, setPatient] = useState<Patient>(() => initial ? { ...newPatient(), ...initial.record, visits: initial.record.visits?.length ? initial.record.visits.map(v => ({ ...newVisit(), ...v })) : [{ ...newVisit(), date: visitToday() }] } : { ...newPatient(), visits: [{ ...newVisit(), date: visitToday() }] });
   const [step, setStep] = useState(0);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState(!!initial);
   const [booking, setBooking] = useState(false);
   const [recordId, setRecordId] = useState<string>(initial?.id ?? '');
   const [busy, setBusy] = useState(false);
@@ -28,13 +34,19 @@ export function TeamPatientCreate({ practitioner, adminView, onSaved, initial, o
   const [error, setError] = useState('');
   const [addressAlert, setAddressAlert] = useState('');
   const [matches, setMatches] = useState<ExistingPatient[]>([]);
+  const exportPdf=useServerFn(exportStandaloneClinicalPdf);
+  const [history,setHistory]=useState<{record:Patient;recorded_at:string}[]>([]);
   const save = async () => {
     setError(''); setBusy(true);
     try {
       if (!recordId) { const existing = await findExistingPatient(patient); if (existing.length) throw new PatientExistsError(existing); }
       const addressError = patientAddressError(patient);
       if (addressError) { setError(addressError); setAddressAlert(addressError); setStep(0); return; }
-      const id = await saveTeamPatient(patient, practitioner, recordId || undefined); setRecordId(id); setSaved(true); onSaved(); void qc.invalidateQueries({ queryKey: ['team-patients'] }); }
+      // Create identity first so private photo uploads have an authorized patient folder.
+      const withoutPhotos = JSON.parse(JSON.stringify(patient, (key,value) => ['photosAvant','photosApres','photosPansement','photos'].includes(key) ? [] : value)) as Patient;
+      const id = recordId || await saveTeamPatient(withoutPhotos, practitioner); setRecordId(id);
+      const stored = await storeClinicalPhotos(patient,id);
+      await saveTeamPatient(stored,practitioner,id);setPatient(await loadClinicalPhotos(stored));setSaved(true); onSaved(); void qc.invalidateQueries({ queryKey: ['team-patients'] }); }
     catch (e) { if (e instanceof PatientExistsError) setMatches(e.matches); else { setError(e instanceof Error ? e.message : 'La fiche n’a pas pu être enregistrée. Réessayez.'); if (/griffe/.test(e instanceof Error ? e.message : '')) setStep(2); } }
     finally { setBusy(false); }
   };
@@ -49,7 +61,7 @@ export function TeamPatientCreate({ practitioner, adminView, onSaved, initial, o
   };
   const address = [patient.adresse, [patient.cp, patient.commune].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   const visit = patient.visits[0];
-  const setV = <K extends keyof Visit>(key: K, value: Visit[K]) => set('visits', patient.visits.map((v, i) => i === 0 ? { ...v, [key]: value } : v));
+  const setV = <K extends keyof Visit>(key: K, value: Visit[K]) => {setPatient(p=>({...p,visits:p.visits.map((v,i)=>i===0?{...v,[key]:value}:v)}));setSaved(false);setBooking(false);};
   return <section className="anamnesis-shell grid gap-4" aria-label="Créer un patient">
     <PatientExistsAlert matches={matches} onClose={() => setMatches([])} onResume={(id, p) => { setPatient(p); setRecordId(id); setSaved(true); setStep(0); setError(''); }} />
     <PatientAddressAlert message={addressAlert} onClose={() => { setAddressAlert(''); setStep(0); }} /><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-xl font-semibold">{initial ? `Fiche de ${patient.prenom} ${patient.nom}` : 'Créer un patient'}</h3>{onClose && <Button variant="medicalOutline" onClick={onClose}>Fermer</Button>}</div>
@@ -62,6 +74,7 @@ export function TeamPatientCreate({ practitioner, adminView, onSaved, initial, o
     {recordId && canDeletePatient(adminView) && <Button variant="medicalOutline" onClick={() => void remove()}>Supprimer ce patient</Button>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {saved && <p role="status" className="text-sm">Fiche patient enregistrée dans Patients, même sans rendez-vous.</p>}
+    {recordId&&<div className="grid gap-3"><div className="flex flex-wrap gap-2"><Button variant="medicalOutline" disabled={busy||!saved} onClick={async()=>{setBusy(true);try{const r=await exportPdf({data:{patientId:recordId}});window.open(r.url,'_blank','noopener,noreferrer');}catch(e){setError(e instanceof Error?e.message:'Export impossible.');}finally{setBusy(false);}}}>Télécharger l’anamnèse PDF</Button><Button variant="medicalOutline" onClick={async()=>{const r=await supabase.from('team_patient_revisions').select('record,recorded_at').eq('patient_id',recordId).order('recorded_at',{ascending:false});if(r.error)setError('Historique inaccessible.');else setHistory(await Promise.all((r.data??[]).map(async h=>({record:await loadClinicalPhotos(h.record as unknown as Patient),recorded_at:h.recorded_at}))));}}>Historique des bilans</Button></div>{history.map((h,i)=><details className="anamnesis-fold" key={`${h.recorded_at}-${i}`}><summary>{new Date(h.recorded_at).toLocaleString('fr-BE')}</summary><div className="grid gap-4">{h.record.visits.map(v=><div key={v.id} className="grid gap-3"><p className="font-semibold">Bilan du {v.date}</p><PodologyPrint v={v}/><p>{v.compteRendu}</p><div className="grid grid-cols-2 gap-2">{[...v.photosAvant,...v.photosApres].map(p=><img key={p.id} src={p.data} alt="Photo archivée du soin"/>)}</div>{visitMarkers(v).map((m,n)=><p key={m.id}>{n+1}. {m.side} · {m.view} : {m.label}</p>)}</div>)}</div></details>)}</div>}
     {saved && <Button variant="medical" onClick={() => setBooking(true)}>Continuer vers date et heure</Button>}
     {booking && <TeamAppointmentEditor identity={patient} patient={{ firstName: patient.prenom, lastName: patient.nom, birthDate: patient.naissance, phone: patient.tel, email: patient.email, address }} initialPractitioner={practitioner} {...(!adminView && practitioner ? { onlyPractitioner: practitioner.toLowerCase() as 'peggy' | 'lucie' | 'sophie' } : {})} adminView={adminView} onSaved={onSaved} />}
   </section>;

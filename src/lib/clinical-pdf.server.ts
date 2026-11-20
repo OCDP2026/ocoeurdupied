@@ -2,6 +2,7 @@ import { jsPDF } from 'jspdf';
 import { DOCUMENT_LOGO_PNG, DOCUMENT_LOGO_RATIO } from './document-logo.server';
 import type { Patient } from './anamnesis/model';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { FOOT_OUTLINE, visitMarkers } from './anamnesis/photo-analysis';
 const labels: Record<string,string> = {nom:'Nom',prenom:'Prénom',naissance:'Date de naissance',adresse:'Adresse',tel:'Téléphone',email:'E-mail',responsable:'Responsable / tiers payant',allergie:'Allergie',allergieDetail:'Détail allergie',mutuelle:'Mutuelle',referral:'Référence',referralOther:'Précision référence',medecin:'Médecin',chirurgies:'Chirurgies',pathologiesList:'Pathologies',medications:'Traitements',visits:'Consultations',date:'Date',lieu:'Lieu',praticienne:'Praticienne',motif:'Motif',anamnese:'Anamnèse',actes:'Actes',planSoin:'Plan de soin',consignes:'Consignes',suivi:'Suivi',prochainRdv:'Prochain rendez-vous',transmissions:'Transmissions',photosAvant:'Photos avant',photosApres:'Photos après',photosPansement:'Photos pansement',pieds:'Évaluation des pieds',takenAt:'Prise de vue',recordedAt:'Ajout de la photo'};
 export function renderClinicalPdf(patient: Patient, recordedAt: string, photos: Record<string,Uint8Array> = {}): Uint8Array {
   const pdf = new jsPDF(); let y = 22;
@@ -16,7 +17,7 @@ export function renderClinicalPdf(patient: Patient, recordedAt: string, photos: 
   const extraLabels:Record<string,string>={createdAt:'Création du dossier',updatedAt:'Dernière modification',destinatairePrincipal:'Destinataire principal',lien:'Lien avec le patient',name:'Nom du traitement',start:'Début du traitement',reason:'Motif',label:'Description',periode:'Période',annee:'Année',chirurgie:'Antécédents chirurgicaux',pathologies:'Antécédents médicaux',pansement:'Pansement',bilan:'Bilan',droit:'Pied droit',gauche:'Pied gauche',constats:'Constats',details:'Détails',notes:'Notes',compteRendu:'Compte rendu',compteRenduValideLe:'Validation du compte rendu',acteAutre:'Autre acte',pansementAutre:'Autre pansement',produits:'Produits',localisation:'Localisation',appareillageType:'Type d’appareillage',appareillageDate:'Date d’appareillage',appareillageRemarques:'Remarques appareillage',typePied:'Type de pied',pointsAppui:'Points d’appui',docs:'Documents',link:'Lien du document'};
   function hasContent(v:unknown):boolean {if(Array.isArray(v))return v.some(hasContent);if(v&&typeof v==='object')return Object.entries(v).some(([k,x])=>!['id','data','agendaEvent','storagePath'].includes(k)&&hasContent(x));return v!==''&&v!==null&&v!==undefined&&v!==false;}
   function walk(value: unknown, key: string, depth = 0) {
-    if (['id','data','storagePath','driveFileId','dirty','agendaFingerprint','agendaError','agendaEvent'].includes(key)) return;
+    if (['id','data','storagePath','driveFileId','dirty','agendaFingerprint','agendaError','agendaEvent','schemaPodologique'].includes(key)) return;
     if(value&&typeof value==='object'&&!hasContent(value)&&!(value as Record<string,unknown>)['storagePath'])return;
     const title = labels[key] ?? extraLabels[key] ?? key.replace(/([A-Z])/g,' $1');
     if (Array.isArray(value)) { if (value.length) { heading(title,depth); value.forEach((item,i) => walk(item, `${title} ${i+1}`,depth+1)); } return; }
@@ -24,6 +25,22 @@ export function renderClinicalPdf(patient: Patient, recordedAt: string, photos: 
     if (value !== '' && value !== null && value !== undefined) {const dateKey=['createdAt','updatedAt','takenAt','recordedAt','compteRenduValideLe'].includes(key);const text=dateKey?new Date(String(value)).toLocaleString('fr-BE',{timeZone:'Europe/Brussels'}):typeof value==='boolean'?value?'Oui':'Non':String(value);line(`${title} : ${text}`);}
   }
   for (const [k,v] of Object.entries(patient)) walk(v,k);
+  for (const visit of patient.visits) {
+    const markers=visitMarkers(visit); if(!markers.length)continue;
+    pdf.addPage();y=22;heading(`Schéma podologique — ${visit.date}`,0);
+    // Render the same vector outline as the interactive diagram using SVG path commands.
+    for(const [i,view] of ['plantaire','dorsale'].entries()) for(const [j,side] of ['gauche','droit'].entries()) {
+      const ox=24+j*90,oy=38+i*112,scale=.36;
+      pdf.setFontSize(9);pdf.text(`${side} — ${view}`,ox,oy-3);
+      const tokens=FOOT_OUTLINE.match(/[MC LZ]|-?\d+(?:\.\d+)?/g)?.filter(t=>t.trim())??[];
+      const ops:{op:'m'|'l'|'c'|'h';c:number[]}[]=[];let pos=0;
+      while(pos<tokens.length){const command=tokens[pos++];const count=command==='C'?6:command==='Z'?0:2;const coords=tokens.slice(pos,pos+count).map(Number);pos+=count;const transformed=coords.map((n,k)=>k%2===0?ox+(side==='gauche'?120-n:n)*scale:oy+n*scale);ops.push({op:command==='M'?'m':command==='C'?'c':command==='Z'?'h':'l',c:transformed});}
+      pdf.setDrawColor(46,90,62);pdf.path(ops);pdf.stroke();
+      markers.forEach((m,n)=>{if(m.side!==side||m.view!==view)return;pdf.setFillColor(46,90,62);pdf.circle(ox+m.x*scale,oy+m.y*scale,3,'F');pdf.setTextColor(255,255,255);pdf.text(String(n+1),ox+m.x*scale,oy+m.y*scale+1,{align:'center'});pdf.setTextColor(40,40,40);});
+    }
+    y=263;
+    markers.forEach((m,i)=>line(`${i+1}. Pied ${m.side}, vue ${m.view} : ${m.label}`));
+  }
   const n=pdf.getNumberOfPages(); for(let i=1;i<=n;i++){pdf.setPage(i);pdf.setDrawColor(120,165,130);pdf.setLineWidth(0.3);pdf.line(17,279,193,279);pdf.setTextColor(90,110,95);pdf.setFontSize(8);pdf.text('Confidentiel — Ô Coeur du Pied · Eeuwfeestlaan 6, 1860 Meise · 0476 79 43 09 · ocoeurdupied.be',17,285);pdf.text(`${i}/${n}`,186,285);}
   return new Uint8Array(pdf.output('arraybuffer'));
 }
