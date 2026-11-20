@@ -1,0 +1,22 @@
+import { useState } from 'react';
+import { Images, RotateCcw } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { filterGallery, galleryPhotos, type GalleryPhoto } from '@/lib/anamnesis/photo-gallery';
+import type { Photo, Visit } from '@/lib/anamnesis/model';
+
+export function PhotoGallery({visits,onDateChange}:{visits:Visit[];onDateChange?:(visitId:string,photoId:string,date:string)=>void}) {
+  const [open,setOpen]=useState(false),[date,setDate]=useState(''),[view,setView]=useState('');
+  const [selected,setSelected]=useState<GalleryPhoto|null>(null);
+  const all=galleryPhotos(visits),photos=filterGallery(all,date,view);
+  const dates=[...new Set(all.map(p=>p.date).filter(Boolean))];
+  const views=[...new Set(all.map(p=>p.view))];
+  const dateInput=(p:Photo)=>p.takenAt?.slice(0,16) ?? '';
+  return <section className="grid gap-3 border-y border-border py-4" aria-label="Galerie photo du patient">
+    <Button variant="medicalOutline" type="button" className="justify-between" aria-expanded={open} onClick={()=>setOpen(!open)}><Images/><span>Galerie photo du patient</span><span>{all.length}</span></Button>
+    {open&&<><div className="grid grid-cols-2 gap-3"><label className="grid gap-1 text-sm font-semibold">Date de prise<select aria-label="Filtrer les photos par date" className="input min-w-0" value={date} onChange={e=>setDate(e.target.value)}><option value="">Toutes les dates</option>{dates.map(d=><option key={d} value={d}>{new Date(`${d}T12:00`).toLocaleDateString('fr-BE')}</option>)}<option value="sans-date">Date non renseignée</option></select></label><label className="grid gap-1 text-sm font-semibold">Vue<select aria-label="Filtrer les photos par vue" className="input min-w-0" value={view} onChange={e=>setView(e.target.value)}><option value="">Toutes les vues</option>{views.map(v=><option key={v}>{v}</option>)}</select></label></div><div className="flex items-center justify-between"><p role="status" className="text-sm">{photos.length} photo{photos.length>1?'s':''}</p><Button type="button" variant="medicalOutline" size="icon" aria-label="Réinitialiser les filtres photo" title="Réinitialiser les filtres" onClick={()=>{setDate('');setView('');}}><RotateCcw/></Button></div>
+    {!photos.length&&<p className="text-sm text-muted-foreground">Aucune photo pour cette sélection.</p>}
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{photos.map(p=><article key={`${p.visitId}-${p.stage}-${p.photo.id}`} className="min-w-0 space-y-2 rounded-md border border-border p-2"><Button type="button" variant="medicalOutline" className="h-auto w-full p-0" aria-label={`Voir photo ${p.view}, ${p.date || 'date non renseignée'}, ${p.stage}`} onClick={()=>setSelected(p)}><img src={p.photo.data} alt={`${p.stage} · ${p.view}`} className="aspect-square w-full rounded-md object-cover" loading="lazy"/></Button><p className="text-sm font-semibold break-words">{p.view}</p><p className="text-xs text-muted-foreground">{p.stage} · {p.date?new Date(`${p.date}T12:00`).toLocaleDateString('fr-BE'):'Prise non renseignée'}</p><p className="text-xs">Visite du {new Date(`${p.visitDate}T12:00`).toLocaleDateString('fr-BE')}</p></article>)}</div></>}
+    <Dialog open={!!selected} onOpenChange={o=>{if(!o)setSelected(null);}}><DialogContent className="max-h-[90dvh] overflow-y-auto">{selected&&<><DialogTitle>{selected.view} · {selected.stage}</DialogTitle><DialogDescription>Photo du dossier patient · visite du {selected.visitDate}</DialogDescription><img src={selected.photo.data} alt={selected.view} className="max-h-[55dvh] w-full object-contain"/>{onDateChange?<label className="grid gap-2">Date et heure de prise<input type="datetime-local" className="input" aria-label="Date de prise dans la galerie" value={dateInput(selected.photo)} onChange={e=>{onDateChange(selected.visitId,selected.photo.id,e.target.value);setSelected({...selected,photo:{...selected.photo,takenAt:e.target.value}});}}/></label>:<p>{selected.photo.takenAt?new Date(selected.photo.takenAt).toLocaleString('fr-BE'):'Date de prise non renseignée'}</p>}{selected.photo.recordedAt&&<p className="text-xs text-muted-foreground">Ajout au dossier : {new Date(selected.photo.recordedAt).toLocaleString('fr-BE')}</p>}</>}</DialogContent></Dialog>
+  </section>;
+}

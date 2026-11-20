@@ -79,7 +79,7 @@ export function PhotoPicker({ label, photos, onChange, max = 4, titles }: { labe
     latest.current.onChange(latest.current.photos.map((x) => {
       if (x.id !== id) return x;
       const { storagePath: _dropped, ...rest } = x;
-      return { ...rest, data, recordedAt: new Date().toISOString() };
+      return { ...rest, data, takenAt: '', recordedAt: new Date().toISOString() };
     }));
     }catch(e){setError(e instanceof Error?e.message:'Le contrôle photo a échoué.');}
     finally{pending.current=false;setChecking(false);}
@@ -93,7 +93,7 @@ export function PhotoPicker({ label, photos, onChange, max = 4, titles }: { labe
         ? <span className="block text-xs font-bold uppercase tracking-wide text-foreground">{view}</span>
         : <label className="block text-xs font-semibold">Titre libre<input aria-label={`Titre de la photo ${i + 1}`} className="input" value={p.title ?? ''} onChange={(e) => patch(p.id, { title: e.target.value })} /></label>}
       <img src={p.data} alt={`Photo ${view || 'libre'}`} className="aspect-square w-full object-cover" />
-      <label className="block text-xs">Date et heure de prise<input aria-label="Date et heure de prise" className="input" type="datetime-local" value={p.takenAt ?? ''} onChange={(e) => patch(p.id, { takenAt: e.target.value })} /></label>
+      <label className="block text-xs">Date et heure de prise<input aria-label="Date et heure de prise" required={!p.storagePath} className="input" type="datetime-local" value={p.takenAt ?? ''} onChange={(e) => patch(p.id, { takenAt: e.target.value })} /></label>
       {!p.takenAt && <p className="text-xs">Prise non renseignée</p>}
       {p.recordedAt && <p className="text-xs">Ajout : {new Date(p.recordedAt).toLocaleString('fr-BE')}</p>}
       <label className="no-print flex min-h-9 cursor-pointer items-center justify-center rounded-md border border-primary/40 px-2 text-xs font-semibold text-primary">

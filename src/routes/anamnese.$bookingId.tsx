@@ -19,6 +19,8 @@ import { PatientPaymentHistory } from "@/components/patient-payment-history";
 import { TeamReview } from "@/components/team-review";
 import { patientAge, visitToday } from "@/lib/anamnesis/visit-details";
 import { CalendarPlus } from "lucide-react";
+import { PhotoGallery } from "@/components/anamnesis/photo-gallery";
+import { missingPhotoDate, updatePhotoDate } from "@/lib/anamnesis/photo-gallery";
 import { TeamAppointmentEditor } from "@/components/team-appointment-editor";
 
 const steps = ["Identité", "Dossier médical", "Bilan podologique", "Consultation", "Facturation", "Avis"] as const;
@@ -72,6 +74,7 @@ function Dossier({ bookingId }: { bookingId: string }) {
   if (!patient) return <div className="grid gap-4"><p role={error ? "alert" : undefined}>{error || "Chargement de la fiche…"}</p><Link to="/outils">Retour aux outils</Link></div>;
   const saveNow = async () => {
     if (!patient) return false;
+    if (missingPhotoDate(patient.visits)) { setError('Veuillez renseigner la date de prise de chaque nouvelle photo.'); setStep(2); return false; }
     const clawError = clawLocalisationError(patient.visits);
     if (clawError) { setError(clawError); setStep(2); return false; }
     setBusy(true); setError("");
@@ -91,6 +94,7 @@ function Dossier({ bookingId }: { bookingId: string }) {
     {patient.visits.some(v=>v.id.startsWith('drive-visit-'))&&<details className="anamnesis-fold" open><summary>Visites antérieures ({patient.visits.filter(v=>v.id.startsWith('drive-visit-')).length})</summary><div className="grid gap-4 py-3">{patient.visits.filter(v=>v.id.startsWith('drive-visit-')).map(v=><div key={v.id} className="grid gap-2 border-b border-border pb-3"><strong>{new Date(`${v.date}T12:00:00`).toLocaleDateString('fr-BE')}</strong>{v.notes&&<p className="whitespace-pre-wrap text-sm">{v.notes}</p>}{v.photosAvant.length>0?<div className="grid grid-cols-3 sm:grid-cols-4 gap-2">{v.photosAvant.map(ph=>ph.data?<a key={ph.id} href={ph.data} target="_blank" rel="noopener noreferrer"><img src={ph.data} alt={`Photo du ${new Date(`${v.date}T12:00:00`).toLocaleDateString('fr-BE')}`} className="aspect-square w-full rounded-md object-cover" loading="lazy"/></a>:null)}</div>:<p className="text-sm text-muted-foreground">Aucune photo pour cette visite.</p>}</div>)}</div></details>}
     {patient.visits.some(v=>v.id.startsWith('drive-')&&!v.id.startsWith('drive-visit-'))&&<details className="anamnesis-fold"><summary>Anamnèse antérieure · informations conservées</summary>{patient.visits.filter(v=>v.id.startsWith('drive-')&&!v.id.startsWith('drive-visit-')).map(v=><div key={v.id} className="whitespace-pre-wrap text-sm py-3">{v.anamnese}</div>)}{patient.docs?.map(d=><p key={d.id}><a className="text-primary underline" href={d.link} target="_blank" rel="noopener noreferrer">{d.name} · document original et photos</a></p>)}</details>}
     <nav className="anamnesis-steps" aria-label="Étapes de l’anamnèse">{steps.map((label, i) => <Button key={label} variant={step === i ? "medical" : "medicalOutline"} aria-current={step === i ? "step" : undefined} onClick={() => goStep(i)}><span className="anamnesis-step-number">{i + 1}</span>{label}</Button>)}</nav>
+    <PhotoGallery visits={patient.visits} onDateChange={(visitId,photoId,date)=>update({...patient,visits:updatePhotoDate(patient.visits,visitId,photoId,date)})}/>
     <div className="grid gap-5">{step === 0 && <IdentityStep p={patient} set={set} />}{step === 1 && <>{sharing && <ClinicalSharing bookingId={bookingId} />}<HistoryStep p={patient} set={set} /></>}{step === 2 && <div className="grid gap-4"><div className="flex flex-wrap items-center gap-3"><h3 className="text-xl font-semibold">{new Date(`${visit.date}T12:00:00`).toLocaleDateString('fr-BE')}</h3><Button variant="medicalOutline" onClick={() => setChooseVisit(v => !v)}><CalendarPlus />Visite antérieure</Button></div>
       {chooseVisit && <section className="grid gap-3 border-b border-border pb-4"><label className="grid gap-2">Choisir une visite<select className="input" value={visitIndex} onChange={e => setVisitIndex(Number(e.target.value))}>{patient.visits.map((v, i) => <option key={v.id} value={i}>{v.date}</option>)}</select></label><label className="grid gap-2">Date de la visite antérieure<input type="date" className="input" max={visitToday()} value={pastDate} onChange={e => setPastDate(e.target.value)} /></label><Button variant="medical" disabled={!pastDate || pastDate > visitToday()} onClick={() => { const existing = patient.visits.findIndex(v => v.date === pastDate); if (existing >= 0) setVisitIndex(existing); else { update({ ...patient, visits: [...patient.visits, { ...newVisit(), date: pastDate, praticienne: visit.praticienne, lieu: visit.lieu }] }); setVisitIndex(patient.visits.length); } setChooseVisit(false); }}>Compléter cette visite</Button></section>}
       <ConsultStep v={visit} setV={setV} />
