@@ -126,4 +126,4 @@
 
 # Corrections demandées à 10 h 07
 - [x] Patients et recherche Peggy, alerte du numéro, suppression Admin uniquement, Google Maps et dates glissables sur une année : 31 tests réussis ; fiche TEST sans rendez-vous enregistrée, recherchée, rouverte puis supprimée depuis Admin. Aucun rendez-vous ni e-mail.
-- [ ] Publier puis vérifier ces corrections sur ocoeurdupied.be.
+- [x] Publication demandée puis corrections constatées sur ocoeurdupied.be : vue Peggy GSM, alerte visible, fiche TEST-PUBLIE sans rendez-vous sauvegardée et rouverte via recherche, suppression absente chez Peggy et effectuée depuis Admin, Google Maps ouvert, dates jusqu’au 20 novembre 2027. Fiche d’essai supprimée ; aucun rendez-vous ni e-mail.
