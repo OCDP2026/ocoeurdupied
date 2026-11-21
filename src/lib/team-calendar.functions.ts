@@ -21,22 +21,24 @@ export const getTeamCalendarEvents = createServerFn({ method: 'POST' }).middlewa
     const { listEvents } = await import('./google-calendar.server');
     let events;
     try { events = await listEvents(timeMin, timeMax); } catch { return { events: [] as ExternalCalendarEvent[], error: 'Les agendas Google ne peuvent pas être lus pour le moment.' }; }
-    const { data: linked } = await context.supabase.from('bookings').select('id,calendar_event_id').gte('starts_at', new Date(Date.parse(timeMin) - 30 * 86400000).toISOString()).lt('starts_at', new Date(Date.parse(timeMax) + 30 * 86400000).toISOString());
-    const appIds = new Set((linked ?? []).flatMap(b => [b.calendar_event_id, b.id.replaceAll('-', '')]).filter(Boolean));
+    const { data: linked } = await context.supabase.from('bookings').select('id,calendar_event_id,starts_at,ends_at,status').gte('starts_at', new Date(Date.parse(timeMin) - 30 * 86400000).toISOString()).lt('starts_at', new Date(Date.parse(timeMax) + 30 * 86400000).toISOString());
     const own = me?.display_name?.toLowerCase();
     const seen = new Set<string>();
     const result: ExternalCalendarEvent[] = [];
     for (const e of events) {
       // Site bookings (and their agenda.ocdp mirror copies ending in "ocdp") are already shown from the database.
       const uid = (e.iCalUID ?? '').split('@')[0] ?? '';
-      if (e.holiday || [e.id, uid].some(x => appIds.has(x) || appIds.has(x.replace(/ocdp$/, '')))) continue;
+      if (e.holiday) continue;
+      const source=(linked??[]).find(b=>[b.calendar_event_id,b.id.replaceAll('-','')].some(id=>id&&[e.id,uid,e.id.replace(/ocdp$/,''),uid.replace(/ocdp$/,'')].includes(id)));
+      // Never suppress a linked event moved directly in Google: project its live time without silently rewriting the booking.
+      if(source&&(source.status==='cancelled'||(Date.parse(source.starts_at)===Date.parse(e.start.dateTime??'')&&Date.parse(source.ends_at)===Date.parse(e.end.dateTime??''))))continue;
       if (!admin && e.practitioner !== own) continue;
       const start = e.start.dateTime ?? e.start.date; const end = e.end.dateTime ?? e.end.date;
       if (!start || !end) continue;
       const key = `${e.iCalUID ?? e.id}|${start}|${e.practitioner ?? ''}`;
       if (seen.has(key)) continue; seen.add(key);
       result.push({ id: `ext-${key}`, title: (e.summary ?? '').slice(0, 200), start, end, allDay: !e.start.dateTime,
-        practitioner: e.practitioner ? names[e.practitioner] ?? null : null, description: (e.description ?? '').slice(0, 2000), location: (e.location ?? '').slice(0, 400) });
+        practitioner: e.practitioner ? names[e.practitioner] ?? null : null, description: (e.description ?? '').slice(0, 2000), location: (e.location ?? '').slice(0, 400), ...(source?{bookingId:source.id}:{}) });
     }
     return { events: result, error: '' };
   });

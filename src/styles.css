@@ -648,3 +648,22 @@
 .foot-legend { display:flex; align-items:center; gap:12px; border-bottom:1px solid var(--border); padding-bottom:12px; }
 .ai-review-badge { display:inline-flex; width:fit-content; background:var(--podology-morphology); color:var(--foreground); padding:6px 10px; border-radius:var(--radius); font-size:13px; font-weight:600; }
 @media(max-width:640px) { .foot-schema-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+/* Commandes colorées et recherche unique de l’équipe. */
+.team-patient-search { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr); align-items:stretch; }
+.team-search-control { display:flex; gap:6px; min-width:0; }
+.team-search-control input { min-width:0; height:100%; font-size:16px; background:var(--podology-dermatology); }
+.team-patient-search button { min-height:48px; height:auto; white-space:normal; padding:10px; line-height:1.4; }
+.action-create-patient { background:var(--podology-anatomy); color:var(--foreground); }
+.action-create-appointment { background:var(--podology-morphology); color:var(--foreground); }
+.action-bilan { background:var(--podology-acts); color:var(--foreground); }
+.action-bilan[aria-current=page] { outline:2px solid var(--primary); }
+.team-tabs [data-tab=dossiers] { background:var(--podology-dermatology); }
+.team-tabs [data-tab=horaires] { background:var(--podology-morphology); }
+.team-tabs [data-tab=facturation] { background:var(--podology-photos); }
+summary { cursor:pointer; background:var(--secondary); color:var(--secondary-foreground); border-radius:var(--radius); }
+.anamnesis-fold > summary { background:var(--section-tone,var(--secondary)); }
+.desktop-nav .nav-link,.mobile-nav .nav-link { background:var(--secondary); border-radius:var(--radius); padding:10px; }
+@media(max-width:640px) { .team-patient-search { grid-template-columns:repeat(2,minmax(0,1fr)); } .team-search-control { grid-column:1/-1; } .team-patient-search>button { font-size:13px; } }
+
+.anamnesis-steps > button[class*=anamnesis-step-]:not([aria-current=step]) { background:color-mix(in oklab,var(--step) 14%,var(--background)); color:var(--foreground); }

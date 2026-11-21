@@ -43,7 +43,7 @@
 - Share location/address validation and real slots; private Drive links use booking identity. Preserve notes/attachments when moving events.
 - Preserve and rotate all eligible practitioner slots to avoid array-order bias; never advertise slots without a writable calendar.
 - Financial PDFs mirror into the patient's private Drive folder, one file per document; embed the local HD logo, never fetch it.
-- Agenda shows Google/iCal events read-only, never imported.
+- Agenda shows Google/iCal events read-only, never imported; linked events moved in Google replace stale display times without rewriting bookings.
 - Patient payment history uses RLS reads; absent accounts mean no payment.
 - Admin-only booking override skips zone/hour/day-off, travel margins and (temporarily, client request) practitioner care overlap, never cabinet capacity; locked triggers validate the caller before any early return.
 
@@ -54,3 +54,5 @@
 - Validate each clinical photo before adding or replacing it through an authenticated server-only vision call; reject uncertain content and preserve the previous image on failure, so irrelevant uploads never enter the form.
 - Download team clinical photos through authenticated storage reads, never signed bearer URLs, so each read checks current dossier access.
 - Verify patient email ownership with a hashed single-use expiring proof before booking lookup; bind test checkout retrieval to a hashed expiring HttpOnly browser proof, so public inputs cannot select private operations.
+- Group patient visit navigation by exact name and birth date, read every source through audited clinical authorization, and edit/export each source booking without copying its history.
+- Search known patients across saved standalone identities and all booking dates, retaining assignment-scoped reads so newly saved patients remain selectable before a first appointment.

@@ -12,13 +12,13 @@ const buttonVariants = cva(
         default: "btn-solid bg-primary text-primary-foreground shadow hover:bg-primary/90",
         destructive: "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
         outline:
-          "border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground",
+          "border border-primary/25 bg-secondary text-secondary-foreground shadow-sm hover:bg-accent hover:text-accent-foreground",
         secondary: "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
+        ghost: "bg-accent/60 text-accent-foreground hover:bg-accent hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
         medical: "btn-solid bg-primary text-primary-foreground hover:bg-primary/90 rounded-sm shadow-none",
         medicalOutline:
-          "border border-primary/25 bg-background/65 text-primary hover:bg-secondary rounded-sm shadow-none",
+          "border border-primary/25 bg-secondary text-secondary-foreground hover:bg-accent rounded-sm shadow-none",
       },
       size: {
         default: "h-9 px-4 py-2",

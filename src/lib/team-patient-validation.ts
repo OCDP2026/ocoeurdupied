@@ -11,3 +11,8 @@ export function patientAddressError(patient: Pick<Patient, 'adresse' | 'cp' | 'c
 }
 
 export function canDeletePatient(adminView: boolean) { return adminView; }
+
+/** An incomplete address never changes a booked home visit into a cabinet appointment. */
+export function knownPatientLocation(location: string): 'cabinet' | 'domicile' {
+  return location === 'domicile' ? 'domicile' : 'cabinet';
+}

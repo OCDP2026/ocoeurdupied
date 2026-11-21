@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { patientCalendarEvents } from './patient-calendar';
+import { patientCalendarEvents, withoutLiveCalendarDuplicates, externalCalendarEvents } from './patient-calendar';
 
 const booking = { id: 'appointment', starts_at: '2026-11-16T08:15:00Z', ends_at: '2026-11-16T09:00:00Z', practitioner: 'Peggy', first_name: 'Patient', last_name: 'Exemple', location: 'cabinet', status: 'confirmed' };
 describe('patient calendar', () => {
@@ -15,4 +15,11 @@ describe('patient calendar', () => {
   it('contains no events when there are no patient appointments', () => {
     expect(patientCalendarEvents([], [])).toEqual([]);
   });
+});
+
+it('affiche le nouvel horaire Google sans doubler ni réécrire le rendez-vous enregistré',()=>{
+  const external={id:'live',bookingId:booking.id,title:'Tiago',start:'2026-11-21T09:30:00Z',end:'2026-11-21T10:15:00Z',allDay:false,practitioner:'Lucie',description:'',location:''};
+  expect(withoutLiveCalendarDuplicates([booking],[external])).toEqual([]);
+  expect(externalCalendarEvents([external])[0]?.start).toBe('2026-11-21T09:30:00Z');
+  expect(booking.starts_at).toBe('2026-11-16T08:15:00Z');
 });

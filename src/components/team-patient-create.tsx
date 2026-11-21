@@ -71,7 +71,7 @@ export function TeamPatientCreate({ practitioner, adminView, onSaved, initial, o
   return <section className="anamnesis-shell grid gap-4" aria-label="Créer un patient">
     <PatientExistsAlert matches={matches} onClose={() => setMatches([])} onResume={(id, p) => { setPatient(p); setRecordId(id); setSaved(true); setStep(0); setError(''); }} />
     <PatientAddressAlert message={addressAlert} onClose={() => { setAddressAlert(''); setStep(0); }} /><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-xl font-semibold">{initial ? `Fiche de ${patient.prenom} ${patient.nom}` : 'Créer un patient'}</h3>{onClose && <Button variant="medicalOutline" onClick={onClose}>Fermer</Button>}</div>
-    <nav className="anamnesis-steps" aria-label="Création de la fiche patient">{['Identité', 'Dossier médical', 'Bilan podologique'].map((label, i) => <Button key={label} variant={step === i ? 'medical' : 'medicalOutline'} aria-pressed={step === i} onClick={() => setStep(i)}>{i + 1} · {label}</Button>)}</nav>
+    <nav className="anamnesis-steps" aria-label="Création de la fiche patient">{['Identité', 'Dossier médical', 'Bilan podologique'].map((label, i) => <Button key={label} variant={step === i ? 'medical' : 'medicalOutline'} aria-pressed={step === i} aria-current={step === i ? 'step' : undefined} className={`anamnesis-step-${i === 0 ? 1 : i === 1 ? 3 : 4}`} onClick={() => setStep(i)}>{i + 1} · {label}</Button>)}</nav>
     <PhotoGallery visits={patient.visits} onDateChange={(visitId,photoId,date)=>{setPatient(p=>({...p,visits:updatePhotoDate(p.visits,visitId,photoId,date)}));setSaved(false);}}/>
     {step === 0 && <IdentityStep p={patient} set={set} />}
     {step === 1 && <HistoryStep p={patient} set={set} />}

@@ -9,7 +9,7 @@ import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
 import { TeamAppointmentEditor } from './team-appointment-editor';
 import { agendaTitle } from '@/lib/appointment-title';
-import { patientCalendarEvents, externalCalendarEvents, type CalendarBooking, type CalendarHistory, type ExternalCalendarEvent } from '@/lib/patient-calendar';
+import { patientCalendarEvents, externalCalendarEvents, withoutLiveCalendarDuplicates, type CalendarBooking, type CalendarHistory, type ExternalCalendarEvent } from '@/lib/patient-calendar';
 import type { CalendarView } from '@/lib/booking-flow';
 
 const views = { jour: 'timeGridDay', semaine: 'timeGridWeek', mois: 'dayGridMonth' };
@@ -42,7 +42,7 @@ export default function PatientCalendar({ date, view, bookings, history, onSaved
       slotDuration="00:30:00" slotLabelInterval="01:00:00" expandRows showNonCurrentDates={false}
       eventTimeFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }} displayEventEnd
       dayHeaderFormat={view === 'jour' ? { weekday: 'long', day: 'numeric', month: 'long' } : view === 'mois' ? { weekday: 'short' } : { weekday: 'short', day: 'numeric' }}
-      events={[...patientCalendarEvents(bookings, history), ...externalCalendarEvents(external)]}
+      events={[...patientCalendarEvents(withoutLiveCalendarDuplicates(bookings,external), history), ...externalCalendarEvents(external)]}
       dateClick={info => { const local = info.dateStr.slice(0, 16); setCreating(info.allDay || local.length < 16 ? `${info.dateStr.slice(0, 10)}T09:00` : local); }}
       longPressDelay={300} eventDisplay="block" editable={false} slotEventOverlap={false}
       eventContent={info => <div className="patient-event-content"><span className="patient-event-time">{info.timeText}</span><strong>{info.event.title}</strong><span>{info.event.extendedProps['practitioner']}{info.event.extendedProps['statusLabel'] ? ` · ${info.event.extendedProps['statusLabel']}` : ''}</span></div>}
@@ -72,6 +72,7 @@ export default function PatientCalendar({ date, view, bookings, history, onSaved
         <DialogDescription>{external_?.practitioner ?? 'Agenda du cabinet'} · repris de l’agenda Google (lecture seule)</DialogDescription>
         {external_?.description && <p className="whitespace-pre-line text-sm">{external_.description}</p>}
         {external_?.location && <p className="text-sm">{external_.location}</p>}
+        {external_?.bookingId&&onOpenPatient&&<Button variant="medical" onClick={()=>{if(!external_?.bookingId)return;onOpenPatient(external_.bookingId);setExternal(null);}}>Ouvrir fiche patient</Button>}
         <Button variant="medicalOutline" onClick={() => setExternal(null)}>Fermer</Button>
       </DialogContent>
     </Dialog>

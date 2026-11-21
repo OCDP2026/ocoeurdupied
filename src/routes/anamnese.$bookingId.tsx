@@ -1,7 +1,7 @@
 import { referralChoice } from "@/lib/booking-rules";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useLocation } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { TeamSecurity } from "@/components/team-security";
 import { ClinicalSharing } from "@/components/clinical-sharing";
@@ -21,6 +21,7 @@ import { patientAge, visitToday } from "@/lib/anamnesis/visit-details";
 import { CalendarPlus } from "lucide-react";
 import { PhotoGallery } from "@/components/anamnesis/photo-gallery";
 import { missingPhotoDate, updatePhotoDate } from "@/lib/anamnesis/photo-gallery";
+import { PatientBilanDates } from "@/components/patient-bilan-dates";
 import { TeamAppointmentEditor } from "@/components/team-appointment-editor";
 
 const steps = ["Identité", "RDV", "Dossier médical", "Bilan podologique", "Facturation", "Avis"] as const;
@@ -48,6 +49,9 @@ function Dossier({ bookingId }: { bookingId: string }) {
   const [patient, setPatient] = useState<Patient | null>(null);
   const [version, setVersion] = useState(0);
   const [step, setStep] = useState(0);
+  const hash=useLocation({select:l=>l.hash});
+  const appliedHash=useRef('');
+  useEffect(()=>{if(appliedHash.current===hash)return;const id=hash.replace("bilan-","");if(hash.startsWith("bilan-")&&patient){const i=patient.visits.findIndex(v=>v.id===id);if(i>=0){appliedHash.current=hash;setVisitIndex(i);setStep(3);}}},[hash,patient]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -95,7 +99,7 @@ function Dossier({ bookingId }: { bookingId: string }) {
     <nav className="anamnesis-steps" aria-label="Étapes de l’anamnèse">{steps.map((label, i) => <Button key={label} variant={step === i ? "medical" : "medicalOutline"} aria-current={step === i ? "step" : undefined} className={`anamnesis-step-${i + 1}`} onClick={() => goStep(i)}><span className="anamnesis-step-number">{i + 1}</span>{label}</Button>)}</nav>
     <PhotoGallery visits={patient.visits} onDateChange={(visitId,photoId,date)=>update({...patient,visits:updatePhotoDate(patient.visits,visitId,photoId,date)})}/>
     <div className="grid gap-5">{step === 0 && <><IdentityStep p={patient} set={set} /><div className="flex flex-wrap gap-2">{patient.tel && <Button asChild variant="medicalOutline"><a href={`tel:${patient.tel.replace(/\s/g, "")}`}>Appeler</a></Button>}{patient.adresse && <Button asChild variant="medicalOutline"><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(patient.adresse)}`} target="_blank" rel="noopener noreferrer">Google Maps</a></Button>}{patient.adresse && <Button asChild variant="medicalOutline"><a href={`https://waze.com/ul?q=${encodeURIComponent(patient.adresse)}&navigate=yes`} target="_blank" rel="noopener noreferrer">Waze</a></Button>}</div></>}{step === 1 && <><Button variant="medical" onClick={() => setNewRdv(v => !v)}><CalendarPlus />{newRdv ? "Fermer" : "Créer un RDV"}</Button>
-{newRdv && <section className="grid gap-3 rounded-lg border p-3"><h3 className="text-xl font-semibold">Proposer un prochain rendez-vous</h3><FutureAppointments render={(key, onSaved) => <TeamAppointmentEditor key={key} patient={{ firstName: patient.prenom, lastName: patient.nom, birthDate: patient.naissance, phone: patient.tel, email: patient.email, address: patient.adresse, location: visit.lieu === "Domicile" ? "domicile" : "cabinet" }} initialPractitioner={visit.praticienne === "Peggy" || visit.praticienne === "Lucie" || visit.praticienne === "Sophie" ? visit.praticienne : undefined} onSaved={onSaved} />} /></section>}<AppointmentHistory p={patient} /></>}{step === 2 && <>{sharing && <ClinicalSharing bookingId={bookingId} />}<HistoryStep p={patient} set={set} /></>}{step === 3 && <div className="grid gap-4"><div className="anamnesis-visit-dates flex flex-wrap gap-2">{patient.visits.map((v, i) => ({ v, i })).sort((a, b) => b.v.date.localeCompare(a.v.date)).map(({ v, i }) => <Button key={v.id} variant={i === visitIndex ? "medical" : "medicalOutline"} onClick={() => setVisitIndex(i)}>{new Date(`${v.date}T12:00:00`).toLocaleDateString("fr-BE")}</Button>)}</div><div className="flex flex-wrap items-center gap-3"><h3 className="text-xl font-semibold">{new Date(`${visit.date}T12:00:00`).toLocaleDateString('fr-BE')}</h3><Button variant="medicalOutline" disabled={busy||dirty} onClick={async()=>{setBusy(true);try{const r=await exportPdf({data:{bookingId,email:false,visitId:visit.id}});window.open(r.url,'_blank','noopener,noreferrer');}catch(e){setError(e instanceof Error?e.message:'Export impossible.');}finally{setBusy(false);}}}>PDF du bilan de cette date</Button><Button variant="medicalOutline" onClick={() => setChooseVisit(v => !v)}><CalendarPlus />Visite antérieure</Button></div>
+{newRdv && <section className="grid gap-3 rounded-lg border p-3"><h3 className="text-xl font-semibold">Proposer un prochain rendez-vous</h3><FutureAppointments render={(key, onSaved) => <TeamAppointmentEditor key={key} patient={{ firstName: patient.prenom, lastName: patient.nom, birthDate: patient.naissance, phone: patient.tel, email: patient.email, address: patient.adresse, location: visit.lieu === "Domicile" ? "domicile" : "cabinet" }} initialPractitioner={visit.praticienne === "Peggy" || visit.praticienne === "Lucie" || visit.praticienne === "Sophie" ? visit.praticienne : undefined} onSaved={onSaved} />} /></section>}<AppointmentHistory p={patient} /></>}{step === 2 && <>{sharing && <ClinicalSharing bookingId={bookingId} />}<HistoryStep p={patient} set={set} /></>}{step === 3 && <div className="grid gap-4"><PatientBilanDates patient={patient} bookingId={bookingId}/><div className="anamnesis-visit-dates flex flex-wrap gap-2">{patient.visits.map((v, i) => ({ v, i })).sort((a, b) => b.v.date.localeCompare(a.v.date)).map(({ v, i }) => <Button key={v.id} variant={i === visitIndex ? "medical" : "medicalOutline"} onClick={() => setVisitIndex(i)}>{new Date(`${v.date}T12:00:00`).toLocaleDateString("fr-BE")}</Button>)}</div><div className="flex flex-wrap items-center gap-3"><h3 className="text-xl font-semibold">{new Date(`${visit.date}T12:00:00`).toLocaleDateString('fr-BE')}</h3><Button variant="medicalOutline" disabled={busy||dirty} onClick={async()=>{setBusy(true);try{const r=await exportPdf({data:{bookingId,email:false,visitId:visit.id}});window.open(r.url,'_blank','noopener,noreferrer');}catch(e){setError(e instanceof Error?e.message:'Export impossible.');}finally{setBusy(false);}}}>PDF du bilan de cette date</Button><Button variant="medicalOutline" onClick={() => setChooseVisit(v => !v)}><CalendarPlus />Visite antérieure</Button></div>
       {chooseVisit && <section className="grid gap-3 border-b border-border pb-4"><label className="grid gap-2">Choisir une visite<select className="input" value={visitIndex} onChange={e => setVisitIndex(Number(e.target.value))}>{patient.visits.map((v, i) => <option key={v.id} value={i}>{v.date}</option>)}</select></label><label className="grid gap-2">Date de la visite antérieure<input type="date" className="input" max={visitToday()} value={pastDate} onChange={e => setPastDate(e.target.value)} /></label><Button variant="medical" disabled={!pastDate || pastDate > visitToday()} onClick={() => { const existing = patient.visits.findIndex(v => v.date === pastDate); if (existing >= 0) setVisitIndex(existing); else { update({ ...patient, visits: [...patient.visits, { ...newVisit(), date: pastDate, praticienne: visit.praticienne, lieu: visit.lieu }] }); setVisitIndex(patient.visits.length); } setChooseVisit(false); }}>Compléter cette visite</Button></section>}
       <ConsultStep v={visit} setV={setV} />
       <PodologySections key={visit.id} v={visit} setV={setV} bookingId={bookingId} />
@@ -116,7 +120,7 @@ function FutureAppointments({ render }: { render: (key: number, onSaved: (info?:
     {saved.length > 0 && <div className="rounded-lg border p-3"><p className="font-semibold">Rendez-vous planifiés ({saved.length})</p><ul className="text-sm">{saved.map((a, i) => <li key={i}>{new Date(`${a.starts}:00`).toLocaleString("fr-BE", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })} · {a.practitioner}</li>)}</ul></div>}
     {render(key, (info) => { if (info) setSaved((l) => [...l, info]); })}
     <p className="text-sm">Pour planifier plusieurs mois (6 mois, un an), enregistrez une date puis touchez « Ajouter une autre date ». Vous pouvez choisir « À partir du » pour chercher plus loin.</p>
-    <button type="button" className="underline text-left" onClick={() => setKey((k) => k + 1)}>+ Ajouter une autre date</button>
+    <Button type="button" variant="medicalOutline" onClick={() => setKey((k) => k + 1)}><CalendarPlus/>Ajouter une autre date</Button>
   </div>;
 }
 

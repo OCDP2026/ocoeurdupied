@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { birthDateCandidates, isBirthDateQuery, nameSearchText } from './appointment-search';
+import { birthDateCandidates, isBirthDateQuery, nameSearchText, patientMatchesSearch } from './appointment-search';
 
 describe('birthDateCandidates', () => {
   it('accepte une date de naissance au format belge avec slash', () => {
@@ -34,4 +34,10 @@ describe('isBirthDateQuery', () => {
   it('rejette un nom', () => {
     expect(isBirthDateQuery('Lincz')).toBe(false);
   });
+});
+
+it('retrouve ANJOS Tiago avec nom et prénom dans les deux ordres', () => {
+  expect(patientMatchesSearch('ANJOS', 'Tiago', '1992-03-27', 'ANJOS Tiago')).toBe(true);
+  expect(patientMatchesSearch('ANJOS', 'Tiago', '1992-03-27', 'Tiago ANJOS')).toBe(true);
+  expect(patientMatchesSearch('ANJOS', 'Tiago', '1992-03-27', 'ANJOS Jules')).toBe(false);
 });

@@ -17,3 +17,11 @@ export function nameSearchText(query: string): string {
 export function isBirthDateQuery(query: string): boolean {
   return birthDateCandidates(query).length > 0;
 }
+
+export function patientMatchesSearch(last: string, first: string, birth: string, query: string): boolean {
+  const normalized = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/['’]/g, ' ').trim();
+  const dates = birthDateCandidates(query);
+  if (dates.length) return dates.includes(birth);
+  const name = normalized(`${last} ${first}`);
+  return normalized(nameSearchText(query)).split(/\s+/).every(term => name.includes(term));
+}
