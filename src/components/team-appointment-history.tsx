@@ -4,6 +4,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { getTeamPeriod } from '@/lib/team-workspace.functions';
 import { appointmentHistoryRows, type AppointmentHistoryRow } from '@/lib/appointment-history';
 import { Button } from './ui/button';
+import { matchesPatientText } from '@/lib/patient-text-search';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 const format = new Intl.DateTimeFormat('fr-BE', { timeZone: 'Europe/Brussels', dateStyle: 'medium', timeStyle: 'short' });
@@ -28,7 +29,7 @@ export function TeamAppointmentHistory({ selectedName, search = '' }: { selected
     }).catch(() => { if (active) { setRows([]); setError('L’historique ne peut pas être chargé. Vérifiez les dates et votre accès.'); } }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [load, from, until, selectedName]);
-  const shown = rows.filter(row => (!status || row.status === status) && (!practitioner || row.practitioner === practitioner) && row.patient.toLowerCase().includes(search.toLowerCase()));
+  const shown = rows.filter(row => (!status || row.status === status) && (!practitioner || row.practitioner === practitioner) && matchesPatientText(row.patient, search));
   return <section className="grid gap-4" aria-labelledby="appointment-history-title">
     <h2 id="appointment-history-title" className="text-2xl font-semibold">Historique des rendez-vous</h2>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
