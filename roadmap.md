@@ -169,3 +169,6 @@
 - [x] Publication demandée puis corrections constatées sur ocoeurdupied.be : vue Peggy GSM, alerte visible, fiche TEST-PUBLIE sans rendez-vous sauvegardée et rouverte via recherche, suppression absente chez Peggy et effectuée depuis Admin, Google Maps ouvert, dates jusqu’au 20 novembre 2027. Fiche d’essai supprimée ; aucun rendez-vous ni e-mail.
 
 - [x] 21/11 : GAYINA (21/11 12 h, cabinet) non annulée, transférée de Sophie à Peggy en encodage forcé, sans e-mail patient ; vue Peggy publiée vérifiée sur GSM.
+
+# Doctoranytime automatique (22/11)
+- [ ] Créer automatiquement une fiche « Fiche à compléter » dès qu'une réservation Doctoranytime arrive (nom, téléphone, e-mail, date de naissance si présents ; adresse reprise du commentaire si donnée, jamais bloquante), avec anamnèse et dossier Drive.
