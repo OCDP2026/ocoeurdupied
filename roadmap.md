@@ -1,3 +1,9 @@
+# Corrections du 22 novembre 2026
+- [x] Recherche de premières disponibilités par code postal ou commune ajoutée ; Peggy/Meise (24/11), Lucie/1080 (23/11) vérifiées sur GSM, toutes praticiennes réservées à Admin.
+- [x] Recherches répétées retirées ; téléphone, Google Maps, Waze et Identité ajoutés dans les listes, fiche Jules ouverte sans modification.
+- [x] Couleurs harmonisées via les boutons partagés (attribut manquant rétabli) ; GSM/PC connectés vérifiés, aucune erreur à l’écran, 16 tests réussis. Aucun patient, RDV ou e-mail modifié.
+- [ ] Publication pour l’application installée : autorisation demandée, non publiée dans cette demande.
+
 # Corrections du 21 novembre 2026
 - [x] Corrections publiées sur ocoeurdupied.be ; GSM connecté : recherche Jules chez Peggy, bilans 19/20/27 novembre, création RDV chez Lucie, recherche Zohra et RDV domicile à 16 h 30, GAYINA chez Sophie à 12 h vérifiés sans modification ni e-mail patient. Contrôle préalable : aucune alerte critique.
 - [ ] Historique initial Doctoranytime de GAYINA : aucune trace directe accessible dans les sources consultées ; confirmation nécessaire de l’attribution voulue (Sophie actuellement), sans transfert ni doublon automatique.

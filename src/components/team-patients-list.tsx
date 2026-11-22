@@ -2,8 +2,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { migratePatient, newPatient, type Patient } from '@/lib/anamnesis/model';
-import { Button } from './ui/button';
-import { navigationLinks } from '@/lib/navigation-links';
+import { PatientQuickActions } from './patient-quick-actions';
 import { TeamPatientCreate } from './team-patient-create';
 import { loadClinicalPhotos } from '@/lib/clinical-photos';
 import { patientMatchesSearch } from '@/lib/appointment-search';
@@ -69,9 +68,9 @@ export function TeamPatientsWithoutBooking({ search, adminView, practitioner }: 
     <ul className="grid gap-3">{rows.map(r => <li key={r.id} className="grid gap-3 rounded-lg border border-border bg-card p-3">
       {openId === r.id
         ? <TeamPatientCreate initial={{ id: r.id, record: r.patient }} practitioner={(r.practitioner ?? undefined) as 'Peggy' | 'Lucie' | 'Sophie' | undefined} adminView={adminView} onSaved={refresh} onClose={() => setOpenId('')} />
-        : <><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">{r.last_name.toUpperCase()} {r.first_name}{r.practitioner ? ` · ${r.practitioner}` : ''}</p><Button variant="medical" onClick={() => setOpenId(r.id)}>Ouvrir fiche</Button></div>
+        : <><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">{r.last_name.toUpperCase()} {r.first_name}{r.practitioner ? ` · ${r.practitioner}` : ''}</p></div>
           <p className="text-xs">Mise à jour le {new Date(r.updated_at).toLocaleDateString('fr-BE')}</p>
-          <PatientSummary p={r.patient} /><PatientBilanDates patient={r.patient}/>{r.patient.adresse && <Button variant="medicalOutline" asChild><a href={navigationLinks([r.patient.adresse, r.patient.cp, r.patient.commune].filter(Boolean).join(', ')).googleMaps} target="_blank" rel="noopener noreferrer">Google Maps</a></Button>}</>}
+          <PatientQuickActions phone={r.patient.tel} address={[r.patient.adresse,r.patient.cp,r.patient.commune].filter(Boolean).join(', ')} onIdentity={()=>setOpenId(r.id)}/><PatientSummary p={r.patient} /><PatientBilanDates patient={r.patient}/></>}
     </li>)}</ul>
   </section>;
 }

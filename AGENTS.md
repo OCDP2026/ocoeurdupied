@@ -56,3 +56,4 @@
 - Verify patient email ownership with a hashed single-use expiring proof before booking lookup; bind test checkout retrieval to a hashed expiring HttpOnly browser proof, so public inputs cannot select private operations.
 - Group patient visit navigation by exact name and birth date, read every source through audited clinical authorization, and edit/export each source booking without copying its history.
 - Search known patients across saved standalone identities and all booking dates, retaining assignment-scoped reads so newly saved patients remain selectable before a first appointment.
+- Reuse locality lookup, real slots and patient quick actions across team views; keep practitioner-scoped availability.

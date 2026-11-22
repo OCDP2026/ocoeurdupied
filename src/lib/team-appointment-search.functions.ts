@@ -27,7 +27,7 @@ export const searchTeamAppointments = createServerFn({ method: 'POST' })
     ];
     let request = context.supabase
       .from('bookings')
-      .select('id,starts_at,practitioner,first_name,last_name,birth_date,status')
+      .select('id,starts_at,practitioner,first_name,last_name,birth_date,status,phone,address')
       .is('purged_at', null)
       .order('starts_at', { ascending: false })
       .limit(500);

@@ -14,7 +14,7 @@ export const getMonthlyBookings = createServerFn({ method: "POST" })
     const from = new Date(Date.UTC(year, month - 1, 1) - 7200000).toISOString();
     const until = new Date(Date.UTC(year, month, 1)).toISOString();
     const { data: bookings, error } = await context.supabase.from("bookings")
-      .select("id,starts_at,ends_at,practitioner,location,first_name,last_name,address,status")
+      .select("id,starts_at,ends_at,practitioner,location,first_name,last_name,address,status,phone")
       .gte("starts_at", from).lt("starts_at", until).order("starts_at");
     if (error) throw new Error("Les rendez-vous n’ont pas pu être chargés.");
     const fmt = new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Brussels", year: "numeric", month: "2-digit" });

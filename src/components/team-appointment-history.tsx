@@ -7,12 +7,11 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 const format = new Intl.DateTimeFormat('fr-BE', { timeZone: 'Europe/Brussels', dateStyle: 'medium', timeStyle: 'short' });
-export function TeamAppointmentHistory({ selectedName }: { selectedName?: string | undefined }) {
+export function TeamAppointmentHistory({ selectedName, search = '' }: { selectedName?: string | undefined; search?: string }) {
   const load = useServerFn(getTeamPeriod);
   const [from, setFrom] = useState('');
   const [until, setUntil] = useState('');
   const [rows, setRows] = useState<AppointmentHistoryRow[]>([]);
-  const [search, setSearch] = useState('');
   const [practitioner, setPractitioner] = useState('');
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
@@ -35,7 +34,6 @@ export function TeamAppointmentHistory({ selectedName }: { selectedName?: string
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <div><Label htmlFor="history-from">Du</Label><Input id="history-from" type="date" value={from} onChange={e => setFrom(e.target.value)} /></div>
       <div><Label htmlFor="history-until">Au (inclus)</Label><Input id="history-until" type="date" min={from} value={until} onChange={e => setUntil(e.target.value)} /></div>
-      <div><Label htmlFor="history-patient">Patient</Label><Input id="history-patient" placeholder="Nom ou prénom" value={search} onChange={e => setSearch(e.target.value)} /></div>
       {!selectedName && <Label className="grid gap-1">Praticienne<select className="input" value={practitioner} onChange={e => setPractitioner(e.target.value)}><option value="">Toute l’équipe</option>{['Sophie', 'Peggy', 'Lucie'].map(name => <option key={name}>{name}</option>)}</select></Label>}
     </div>
     <div className="flex flex-wrap gap-2" aria-label="Statut des rendez-vous">{['', 'Confirmé', 'Annulé', 'Suspendu'].map(s => <Button key={s} variant={status === s ? 'medical' : 'medicalOutline'} aria-pressed={status === s} onClick={() => setStatus(s)}>{s || 'Tous les statuts'}</Button>)}</div>

@@ -650,12 +650,12 @@
 @media(max-width:640px) { .foot-schema-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 
 /* Commandes colorées et recherche unique de l’équipe. */
-.team-patient-search { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr); align-items:stretch; }
+.team-patient-search { display:grid; grid-template-columns:minmax(0,1.3fr) repeat(3,minmax(0,1fr)); gap:8px; align-items:stretch; }
 .team-search-control { display:flex; gap:6px; min-width:0; }
 .team-search-control input { min-width:0; height:100%; font-size:16px; background:var(--podology-dermatology); }
 .team-patient-search button { min-height:48px; height:auto; white-space:normal; padding:10px; line-height:1.4; }
-.action-create-patient { background:var(--podology-anatomy); color:var(--foreground); }
-.action-create-appointment { background:var(--podology-morphology); color:var(--foreground); }
+.team-workspace .action-create-patient { background:var(--podology-anatomy); color:var(--foreground); }
+.team-workspace .action-create-appointment { background:var(--podology-morphology); color:var(--foreground); }
 .action-bilan { background:var(--podology-acts); color:var(--foreground); }
 .action-bilan[aria-current=page] { outline:2px solid var(--primary); }
 .team-tabs [data-tab=dossiers] { background:var(--podology-dermatology); }
@@ -667,3 +667,14 @@ summary { cursor:pointer; background:var(--secondary); color:var(--secondary-for
 @media(max-width:640px) { .team-patient-search { grid-template-columns:repeat(2,minmax(0,1fr)); } .team-search-control { grid-column:1/-1; } .team-patient-search>button { font-size:13px; } }
 
 .anamnesis-steps > button[class*=anamnesis-step-]:not([aria-current=step]) { background:color-mix(in oklab,var(--step) 14%,var(--background)); color:var(--foreground); }
+
+/* Mêmes repères tactiles en application installée et dans le navigateur. */
+.team-workspace .action-locality { background:var(--podology-acts); color:var(--foreground); }
+.patient-quick-actions { display:flex; flex-wrap:wrap; gap:8px; width:100%; }
+.patient-quick-actions [data-slot="button"] { min-height:48px; height:auto; white-space:normal; }
+.patient-quick-actions .action-phone { background:var(--podology-anatomy); color:var(--foreground); }
+.patient-quick-actions .action-maps { background:var(--podology-dermatology); color:var(--foreground); }
+.patient-quick-actions .action-waze { background:var(--podology-morphology); color:var(--foreground); }
+.patient-quick-actions .action-identity { background:var(--podology-acts); color:var(--foreground); }
+.team-tabs [data-tab][aria-pressed="true"] { background:var(--primary); color:var(--primary-foreground); }
+@media(max-width:640px) { .team-patient-search .action-locality { grid-column:1/-1; } .patient-quick-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } }
