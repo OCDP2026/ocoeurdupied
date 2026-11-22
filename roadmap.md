@@ -1,8 +1,11 @@
 # Corrections du 22 novembre 2026
+- [x] Rappel privé 30 minutes avant (confirmé par la cliente), heure/patient/lieu/praticienne ; agenda du jour relu chaque minute pendant l’ouverture, Google déplacé prioritaire et annulations exclues. Jules testé sur GSM par simulation de l’heure du navigateur uniquement, rappel ouvert/acquitté, zéro dossier ou RDV modifié. 7 tests réussis.
+- [ ] Alertes application fermée : choix et liaison Firebase à confirmer ; aucun envoi sur écran verrouillé avec données patient.
+- [ ] Doctoranytime : liaison Google officielle via Cronofy identifiée, pas de connexion directe disponible ; capture Paramètres/Agenda/Importation Cronofy demandée pour vérifier activation et destinations individuelles. Aucun import ni attribution inventé.
 - [x] Recherche de premières disponibilités par code postal ou commune ajoutée ; Peggy/Meise (24/11), Lucie/1080 (23/11) vérifiées sur GSM, toutes praticiennes réservées à Admin.
 - [x] Recherches répétées retirées ; téléphone, Google Maps, Waze et Identité ajoutés dans les listes, fiche Jules ouverte sans modification.
 - [x] Couleurs harmonisées via les boutons partagés (attribut manquant rétabli) ; GSM/PC connectés vérifiés, aucune erreur à l’écran, 16 tests réussis. Aucun patient, RDV ou e-mail modifié.
-- [ ] Publication pour l’application installée : autorisation demandée, non publiée dans cette demande.
+- [x] Publication autorisée ; contrôle préalable du 22/11 terminé sans alerte critique (une information sur horaires publics), corrections et rappels prêts à être publiés. Confirmation finale de mise en ligne non obtenue à ce stade.
 
 # Corrections du 21 novembre 2026
 - [x] Corrections publiées sur ocoeurdupied.be ; GSM connecté : recherche Jules chez Peggy, bilans 19/20/27 novembre, création RDV chez Lucie, recherche Zohra et RDV domicile à 16 h 30, GAYINA chez Sophie à 12 h vérifiés sans modification ni e-mail patient. Contrôle préalable : aucune alerte critique.
