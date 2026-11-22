@@ -32,9 +32,10 @@ export const searchTeamAppointments = createServerFn({ method: 'POST' })
       .order('starts_at', { ascending: false })
       .limit(500);
     if (filters.length) request = request.or(filters.join(','));
-    const { data: rows, error } = await request;
-    if (error) throw new Error('La recherche ne peut pas être effectuée.');
-    return (rows ?? []).filter((b) => names.includes(b.practitioner.toLowerCase()) && patientMatchesSearch(b.last_name,b.first_name,b.birth_date,data.query));
+    const [{ data: rows, error }, patients] = await Promise.all([request,context.supabase.from('team_patients').select('id,last_name,first_name,record,practitioner,updated_at')]);
+    if (error || patients.error) throw new Error('La recherche ne peut pas être effectuée.');
+    const saved=(patients.data??[]).map(p=>{const r=p.record as unknown as Patient;return {id:`patient-${p.id}`,last_name:p.last_name,first_name:p.first_name,birth_date:r.naissance,practitioner:p.practitioner??'',starts_at:p.updated_at,status:'saved',phone:r.tel,address:[r.adresse,r.cp,r.commune].filter(Boolean).join(', ')};});
+    return [...(rows ?? []),...saved].filter((b) => names.includes(b.practitioner.toLowerCase()) && patientMatchesSearch(b.last_name,b.first_name,b.birth_date,data.query));
   });
 
 /** Known patients include saved identities without any appointment; RLS remains the read boundary. */

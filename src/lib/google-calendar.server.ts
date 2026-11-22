@@ -1,3 +1,4 @@
+import { deduplicateCalendarOccurrences, isCalendarUnavailability, sameCalendarOccurrence } from "./external-calendar-policy";
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/google_calendar/calendar/v3";
 const HOLIDAYS = "fr.be#holiday@group.v.calendar.google.com";
 const TEAM_CALENDAR = "agenda.ocdp@gmail.com";
@@ -55,6 +56,8 @@ function headers() {
 export type CalEvent = {
   id: string;
   iCalUID?: string;
+  calendarId?: string;
+  etag?: string;
   colorId?: string;
   status?: string;
   transparency?: string;
@@ -67,11 +70,13 @@ export type CalEvent = {
   end: { date?: string; dateTime?: string };
 };
 
-async function list(calendarId: string, timeMin: string, timeMax: string): Promise<CalEvent[]> {
+async function list(calendarId: string, timeMin: string, timeMax: string, query?: string, includeCancelled = false): Promise<CalEvent[]> {
   const events: CalEvent[] = [];
   let pageToken: string | undefined;
   do {
     const q = new URLSearchParams({ timeMin, timeMax, singleEvents: "true", maxResults: "2500" });
+    if (query) q.set("q", query);
+    if (includeCancelled) q.set("showDeleted", "true");
     if (pageToken) q.set("pageToken", pageToken);
     const res = await fetch(
       `${GATEWAY_URL}/calendars/${encodeURIComponent(calendarId)}/events?${q}`,
@@ -83,10 +88,10 @@ async function list(calendarId: string, timeMin: string, timeMax: string): Promi
       throw new Error(`Agenda indisponible [${res.status}]: ${body}`);
     }
     const json = (await res.json()) as { items?: CalEvent[]; nextPageToken?: string };
-    events.push(...(json.items ?? []));
+    events.push(...(json.items ?? []).map(e=>({...e,calendarId})));
     pageToken = json.nextPageToken;
   } while (pageToken);
-  return events.filter((e) => e.status !== "cancelled" && e.transparency !== "transparent");
+  return events.filter((e) => (includeCancelled || e.status !== "cancelled") && e.transparency !== "transparent");
 }
 
 async function readCalendarSources(timeMin: string, timeMax: string, allowPartial: boolean) {
@@ -135,7 +140,7 @@ async function readCalendarSources(timeMin: string, timeMax: string, allowPartia
       return { ...holiday, holiday: true };
     }),
   ];
-  return { events, error: failures.length ? 'Affichage partiel : une source d’agenda ne peut pas être lue. Les rendez-vous des agendas accessibles restent affichés.' : '' };
+  return { events: deduplicateCalendarOccurrences(events), error: failures.length ? 'Affichage partiel : une source d’agenda ne peut pas être lue. Les rendez-vous des agendas accessibles restent affichés.' : '' };
 }
 
 export async function listEvents(timeMin: string, timeMax: string) {
@@ -204,4 +209,31 @@ export async function deleteEvent(practitioner:string,eventId:string){
   const response=await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`,{method:'DELETE',headers:headers()});
   if(!response.ok&&response.status!==404&&response.status!==410){await response.text();throw new Error(`Suppression Google impossible [${response.status}]`);}
   if(practitioner==='sophie')await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(TEAM_CALENDAR)}/events/${encodeURIComponent(eventId+MIRROR)}`,{method:'DELETE',headers:headers()}).catch(()=>undefined);
+}
+
+/** Search existing provider reservations; never creates patient records. */
+export async function searchCalendarEvents(query: string, practitioner?: string) {
+  const min = new Date(Date.now() - 366 * 86400000).toISOString();
+  const max = new Date(Date.now() + 366 * 86400000).toISOString();
+  const sources = PRACTITIONER_CALENDARS.filter(c=>c.practitioner !== 'sophie' && (!practitioner || c.practitioner === practitioner));
+  const rows = await Promise.all(sources.map(async c=>(await list(c.id,min,max,query,true)).map(e=>({...e,practitioner:c.practitioner}))));
+  return deduplicateCalendarOccurrences(rows.flat());
+}
+export async function getCalendarEvent(practitioner: string, eventId: string): Promise<CalEvent> {
+  const id=writeCalendarId(practitioner);
+  if (!id || (practitioner !== 'peggy' && practitioner !== 'lucie' && practitioner !== 'sophie')) throw new Error('Agenda introuvable.');
+  const r=await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(id)}/events/${encodeURIComponent(eventId)}`,{headers:headers()});
+  if(!r.ok)throw new Error(`Lecture Google impossible [${r.status}]: ${await r.text()}`);
+  return {...await r.json() as CalEvent,calendarId:id,practitioner};
+}
+export async function updateCalendarUnavailability(practitioner: string, eventId: string, start: string, end: string, expectedStart: string, expectedEnd: string) {
+  const event=await getCalendarEvent(practitioner,eventId);
+  if(!isCalendarUnavailability(event.summary??'') || event.status==='cancelled')throw new Error('Seules les indisponibilités peuvent être modifiées ici.');
+  if(Date.parse(event.start.dateTime??'')!==Date.parse(expectedStart)||Date.parse(event.end.dateTime??'')!==Date.parse(expectedEnd))throw new Error('Cette plage a changé. Rechargez l’agenda avant de la modifier.');
+  const copies=(await list(event.calendarId??'',new Date(Date.parse(expectedStart)-86400000).toISOString(),new Date(Date.parse(expectedEnd)+86400000).toISOString())).filter(e=>sameCalendarOccurrence({...e,practitioner},event));
+  for(const copy of copies){
+    const r=await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(event.calendarId??'')}/events/${encodeURIComponent(copy.id)}`,{method:'PATCH',headers:{...headers(),...(copy.etag?{'If-Match':copy.etag}:{})},body:JSON.stringify({start:{dateTime:start,timeZone:'Europe/Brussels'},end:{dateTime:end,timeZone:'Europe/Brussels'}})});
+    if(!r.ok)throw new Error(`Modification Google interrompue [${r.status}]: ${await r.text()}. Rechargez l’agenda.`);
+  }
+  return {updated:copies.length};
 }

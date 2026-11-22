@@ -23,3 +23,9 @@ it('affiche le nouvel horaire Google sans doubler ni réécrire le rendez-vous e
   expect(externalCalendarEvents([external])[0]?.start).toBe('2026-11-21T09:30:00Z');
   expect(booking.starts_at).toBe('2026-11-16T08:15:00Z');
 });
+
+it('ne répète pas un rendez-vous revenu à son ancien horaire ni les mêmes traces de déplacement',()=>{
+  const history={id:'one',booking_id:booking.id,old_start:booking.starts_at,first_name:'Patient',last_name:'Exemple',practitioner:'Peggy'};
+  expect(patientCalendarEvents([booking],[history,{...history,id:'two'}])).toHaveLength(1);
+  expect(patientCalendarEvents([booking],[{...history,old_start:'2026-11-17T08:15:00Z'},{...history,id:'two',old_start:'2026-11-17T08:15:00Z'}])).toHaveLength(2);
+});

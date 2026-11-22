@@ -7,14 +7,15 @@ import luxonPlugin from '@fullcalendar/luxon3';
 import frLocale from '@fullcalendar/core/locales/fr';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
+import { GoogleUnavailabilityEditor } from './google-unavailability-editor';
 import { TeamAppointmentEditor } from './team-appointment-editor';
 import { agendaTitle } from '@/lib/appointment-title';
 import { patientCalendarEvents, externalCalendarEvents, withoutLiveCalendarDuplicates, type CalendarBooking, type CalendarHistory, type ExternalCalendarEvent } from '@/lib/patient-calendar';
 import type { CalendarView } from '@/lib/booking-flow';
 
 const views = { jour: 'timeGridDay', semaine: 'timeGridWeek', mois: 'dayGridMonth' };
-export default function PatientCalendar({ date, view, bookings, history, onSaved, onOpenPatient, focusId, external = [], defaultPractitioner, adminView = true }: {
-  date: string; view: CalendarView; bookings: CalendarBooking[]; history: CalendarHistory[]; onSaved: () => void; focusId?: string;
+export default function PatientCalendar({ date, view, bookings, history, onSaved, onOpenPatient, focusId, externalFocusId, external = [], defaultPractitioner, adminView = true }: {
+  date: string; view: CalendarView; bookings: CalendarBooking[]; history: CalendarHistory[]; onSaved: () => void; focusId?: string; externalFocusId?: string;
   onOpenPatient?: (id: string) => void; external?: ExternalCalendarEvent[]; defaultPractitioner?: 'Peggy' | 'Lucie' | 'Sophie' | undefined; adminView?: boolean;
 }) {
   const calendar = useRef<FullCalendar>(null);
@@ -34,6 +35,7 @@ export default function PatientCalendar({ date, view, bookings, history, onSaved
       archived: booking.status === 'cancelled', statusLabel: booking.status === 'cancelled' ? 'Annulé' : '',
     });
   }, [focusId, bookings]);
+  useEffect(()=>{if(externalFocusId)setExternal(external.find(e=>e.googleEventId===externalFocusId)??null);},[externalFocusId,external]);
   return <div className="patient-calendar" aria-label="Calendrier des rendez-vous patients">
     <FullCalendar ref={calendar} plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, luxonPlugin]}
       locale={frLocale} timeZone="Europe/Brussels" initialView={views[view]} initialDate={date}
@@ -69,7 +71,8 @@ export default function PatientCalendar({ date, view, bookings, history, onSaved
     <Dialog open={external_ !== null} onOpenChange={open => { if (!open) setExternal(null); }}>
       <DialogContent className="patient-calendar-dialog">
         <DialogTitle>{external_?.title || 'Rendez-vous de l’agenda'}</DialogTitle>
-        <DialogDescription>{external_?.practitioner ?? 'Agenda du cabinet'} · repris de l’agenda Google (lecture seule)</DialogDescription>
+        <DialogDescription>{external_?.practitioner ?? 'Agenda du cabinet'} · {external_?.unavailability&&external_.googleEventId?'Indisponibilité modifiable':'repris de l’agenda Google (lecture seule)'}</DialogDescription>
+        {external_?.unavailability&&external_.googleEventId&&!external_.allDay&&<GoogleUnavailabilityEditor key={external_.id} event={external_} onSaved={()=>{setExternal(null);onSaved();}}/>}
         {external_?.description && <p className="whitespace-pre-line text-sm">{external_.description}</p>}
         {external_?.location && <p className="text-sm">{external_.location}</p>}
         {external_?.bookingId&&onOpenPatient&&<Button variant="medical" onClick={()=>{if(!external_?.bookingId)return;onOpenPatient(external_.bookingId);setExternal(null);}}>Ouvrir fiche patient</Button>}

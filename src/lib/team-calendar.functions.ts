@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import type { ExternalCalendarEvent } from './patient-calendar';
+import { canEditCalendarUnavailability, isCalendarUnavailability } from './external-calendar-policy';
 
 const names: Record<string, string> = { peggy: 'Peggy', lucie: 'Lucie', sophie: 'Sophie' };
 
@@ -39,7 +40,38 @@ export const getTeamCalendarEvents = createServerFn({ method: 'POST' }).middlewa
       const key = `${e.iCalUID ?? e.id}|${start}|${e.practitioner ?? ''}`;
       if (seen.has(key)) continue; seen.add(key);
       result.push({ id: `ext-${key}`, title: (e.summary ?? '').slice(0, 200), start, end, allDay: !e.start.dateTime,
-        practitioner: e.practitioner ? names[e.practitioner] ?? null : null, description: (e.description ?? '').slice(0, 2000), location: (e.location ?? '').slice(0, 400), ...(source?{bookingId:source.id}:{}) });
+        practitioner: e.practitioner ? names[e.practitioner] ?? null : null, description: (e.description ?? '').slice(0, 2000), location: (e.location ?? '').slice(0, 400), unavailability:isCalendarUnavailability(e.summary??''), ...(e.calendarId&&e.practitioner?{googleEventId:e.id}:{}), ...(source?{bookingId:source.id}:{}) });
     }
     return { events: result, error: calendar.error };
+  });
+
+export const searchTeamCalendarEvents = createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
+  .inputValidator(d=>z.object({query:z.string().trim().min(2).max(100)}).parse(d))
+  .handler(async({data,context})=>{
+    const [{data:allowed},{data:admin},{data:me}]=await Promise.all([
+      context.supabase.rpc('is_team_member',{_user_id:context.userId}),
+      context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'}),
+      context.supabase.from('team_members').select('display_name').eq('user_id',context.userId).eq('active',true).maybeSingle(),
+    ]);
+    if(!allowed||(!admin&&!me))throw new Error('Accès refusé.');
+    const {searchCalendarEvents}=await import('./google-calendar.server');
+    const events=await searchCalendarEvents(data.query,admin?undefined:me?.display_name.toLowerCase());
+    return events.filter(e=>!isCalendarUnavailability(e.summary??'')).map(e=>({id:e.id,title:e.summary??'Rendez-vous',status:e.status??'confirmed',start:e.start.dateTime??e.start.date??'',practitioner:e.practitioner?names[e.practitioner]??'':''}));
+  });
+
+export const saveGoogleUnavailability = createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
+  .inputValidator(d=>z.object({practitioner:z.enum(['peggy','lucie','sophie']),eventId:z.string().min(1).max(1024),start:z.string().datetime(),end:z.string().datetime(),expectedStart:z.string().datetime({offset:true}),expectedEnd:z.string().datetime({offset:true})}).refine(d=>Date.parse(d.end)>Date.parse(d.start)&&Date.parse(d.end)-Date.parse(d.start)<=31*86400000,'L’heure de fin doit suivre le début.').parse(d))
+  .handler(async({data,context})=>{
+    const [{data:allowed},{data:admin},{data:me}]=await Promise.all([
+      context.supabase.rpc('is_team_member',{_user_id:context.userId}),
+      context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'}),
+      context.supabase.from('team_members').select('display_name').eq('user_id',context.userId).eq('active',true).maybeSingle(),
+    ]);
+    if(!allowed||!canEditCalendarUnavailability(Boolean(admin),me?.display_name,data.practitioner))throw new Error('Vous ne pouvez modifier que vos indisponibilités.');
+    const {updateCalendarUnavailability}=await import('./google-calendar.server');
+    const result=await updateCalendarUnavailability(data.practitioner,data.eventId,data.start,data.end,data.expectedStart,data.expectedEnd);
+    const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
+    const audit=await supabaseAdmin.from('dossier_audit').insert({actor_id:context.userId,actor_name:me?.display_name??'Administration',action:`modification indisponibilité Google · ${data.practitioner} · ${data.start}–${data.end}`});
+    if(audit.error)throw new Error('Plage modifiée, mais sa trace n’a pas pu être conservée. Rechargez l’agenda.');
+    return result;
   });

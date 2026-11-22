@@ -16,7 +16,7 @@ export function patientCalendarEvents(bookings: CalendarBooking[], history: Cale
       classNames: ['patient-event', `patient-${b.practitioner.toLowerCase()}`, ...(b.status === 'cancelled' ? ['patient-archived'] : [])],
       extendedProps: { bookingId: b.id, practitioner: b.practitioner, location: b.location, archived: b.status === 'cancelled', statusLabel: b.status === 'cancelled' ? 'Annulé' : '' },
     })),
-    ...history.filter(h => h.old_start).map(h => ({
+    ...history.filter((h,i,all) => h.old_start && !bookings.some(b=>b.id===h.booking_id&&Date.parse(b.starts_at)===Date.parse(h.old_start??'')) && all.findIndex(other=>other.booking_id===h.booking_id&&other.old_start===h.old_start)===i).map(h => ({
       id: `history-${h.id}`, title: `${h.first_name} ${h.last_name}`, start: h.old_start ?? '',
       end: new Date(Date.parse(h.old_start ?? '') + 45 * 60000).toISOString(),
       classNames: ['patient-event', 'patient-archived'],
@@ -29,6 +29,8 @@ export type ExternalCalendarEvent = {
   id: string; title: string; start: string; end: string; allDay: boolean;
   practitioner: string | null; description: string; location: string;
   bookingId?: string;
+  unavailability?: boolean;
+  googleEventId?: string;
 };
 export function externalCalendarEvents(events: ExternalCalendarEvent[]) {
   return events.map(e => ({

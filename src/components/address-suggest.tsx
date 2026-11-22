@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { retainHouseNumber } from "@/lib/address-suggestion";
+import { Button } from "./ui/button";
 
 export type AddressPick = { street: string; postalCode: string; city: string };
 type Feature = { properties: { name?: string; street?: string; housenumber?: string; postcode?: string; city?: string; district?: string; countrycode?: string } };
@@ -34,9 +36,9 @@ export function AddressSuggest({ value, onChange, onPick, className }: { value: 
         <ul role="listbox" className="absolute z-50 mt-1 w-full overflow-hidden rounded-md border border-border bg-popover text-popover-foreground shadow-md">
           {items.map((a) => (
             <li key={`${a.street}-${a.postalCode}`}>
-              <button type="button" className="w-full px-3 py-2 text-left text-sm hover:bg-muted" onMouseDown={(e) => e.preventDefault()} onClick={() => { skip.current = true; onPick(a); setOpen(false); setItems([]); }}>
+              <Button variant="ghost" type="button" className="h-auto w-full justify-start whitespace-normal px-3 py-2 text-left text-sm" onMouseDown={(e) => e.preventDefault()} onClick={() => { skip.current = true; onPick({...a,street:retainHouseNumber(value,a.street)}); setOpen(false); setItems([]); }}>
                 <strong>{a.street}</strong> · {a.postalCode} {a.city}
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

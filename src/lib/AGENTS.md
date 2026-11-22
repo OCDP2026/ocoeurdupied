@@ -13,3 +13,7 @@
 - Team calendar reads retain accessible sources with a partial-read warning; scheduling reads still fail closed, so broken historical feeds cannot hide appointments or allow unsafe bookings.
 - Match patient identity through an authenticated exact name/birth-date lookup and a transaction-locked insert guard; return only authorized dossier references to prevent duplicates without exposing clinical records.
 - Enforce claw toe-localisation in the shared podology validator and database triggers; reuse the same collapsible sections for standalone and booking-linked dossiers.
+
+- Deduplicate live attributed Google copies; edit own/admin Google off periods with optimistic source checks, updating matching copies together without touching notes or iCal.
+- Search saved identities and provider reservations separately; never fabricate clinical identities from provider-only events.
+- Preserve an entered house number when completing a street-only address suggestion.

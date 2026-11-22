@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { migratePatient, newPatient, type Patient } from '@/lib/anamnesis/model';
@@ -53,9 +53,10 @@ export function PatientSummary({ p }: { p: Patient }) {
   </div>;
 }
 
-export function TeamPatientsWithoutBooking({ search, adminView, practitioner }: { search: string; adminView: boolean; practitioner?: string | undefined }) {
+export function TeamPatientsWithoutBooking({ search, adminView, practitioner, initialOpenId }: { search: string; adminView: boolean; practitioner?: string | undefined; initialOpenId?: string }) {
   const qc = useQueryClient();
-  const [openId, setOpenId] = useState('');
+  const [openId, setOpenId] = useState(initialOpenId??'');
+  useEffect(()=>{setOpenId(initialOpenId??'');},[initialOpenId]);
   const { data = [], isLoading, error } = useQuery({ queryKey: ['team-patients'], queryFn: async () => {
     const { data, error } = await supabase.from('team_patients').select('id,last_name,first_name,practitioner,updated_at,record').order('updated_at', { ascending: false });
     if (error) throw error;
