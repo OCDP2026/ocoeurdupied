@@ -21,6 +21,8 @@ export function parseIcalEvents(text: string, timeMin: string, timeMax: string):
     const append = (source: ICAL.Event, start: ICAL.Time, end: ICAL.Time) => {
       if (source.component.getFirstPropertyValue("status") === "CANCELLED" || source.component.getFirstPropertyValue("transp") === "TRANSPARENT") return;
       const startMs = toMs(start), endMs = toMs(end);
+      // Historical malformed entries outside the requested period cannot affect this period.
+      if (Number.isFinite(startMs) && (startMs >= upper || (Number.isFinite(endMs) && endMs <= lower))) return;
       if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) throw new Error("Dates iCal invalides");
       if (startMs >= upper || endMs <= lower) return;
       result.push({

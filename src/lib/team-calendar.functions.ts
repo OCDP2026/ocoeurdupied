@@ -18,9 +18,10 @@ export const getTeamCalendarEvents = createServerFn({ method: 'POST' }).middlewa
     const timeMin = new Date(Date.parse(`${data.from}T00:00:00Z`) - 7200000).toISOString();
     const timeMax = new Date(Date.parse(`${data.until}T00:00:00Z`) + 86400000 + 7200000).toISOString();
     if (Date.parse(timeMax) - Date.parse(timeMin) > 45 * 86400000) throw new Error('Période trop longue.');
-    const { listEvents } = await import('./google-calendar.server');
-    let events;
-    try { events = await listEvents(timeMin, timeMax); } catch { return { events: [] as ExternalCalendarEvent[], error: 'Les agendas Google ne peuvent pas être lus pour le moment.' }; }
+    const { listTeamEvents } = await import('./google-calendar.server');
+    let calendar;
+    try { calendar = await listTeamEvents(timeMin, timeMax); } catch { return { events: [] as ExternalCalendarEvent[], error: 'Les agendas Google ne peuvent pas être lus pour le moment.' }; }
+    const events = calendar.events;
     const { data: linked } = await context.supabase.from('bookings').select('id,calendar_event_id,starts_at,ends_at,status').gte('starts_at', new Date(Date.parse(timeMin) - 30 * 86400000).toISOString()).lt('starts_at', new Date(Date.parse(timeMax) + 30 * 86400000).toISOString());
     const own = me?.display_name?.toLowerCase();
     const seen = new Set<string>();
@@ -40,5 +41,5 @@ export const getTeamCalendarEvents = createServerFn({ method: 'POST' }).middlewa
       result.push({ id: `ext-${key}`, title: (e.summary ?? '').slice(0, 200), start, end, allDay: !e.start.dateTime,
         practitioner: e.practitioner ? names[e.practitioner] ?? null : null, description: (e.description ?? '').slice(0, 2000), location: (e.location ?? '').slice(0, 400), ...(source?{bookingId:source.id}:{}) });
     }
-    return { events: result, error: '' };
+    return { events: result, error: calendar.error };
   });

@@ -89,9 +89,9 @@ async function list(calendarId: string, timeMin: string, timeMax: string): Promi
   return events.filter((e) => e.status !== "cancelled" && e.transparency !== "transparent");
 }
 
-export async function listEvents(timeMin: string, timeMax: string) {
+async function readCalendarSources(timeMin: string, timeMax: string, allowPartial: boolean) {
   const { listIcalEvents } = await import("./ical-calendar.server");
-  const [ical, main, holidays, ...individual] = await Promise.all([
+  const sources = await Promise.allSettled([
     listIcalEvents(timeMin, timeMax),
     list(TEAM_CALENDAR, timeMin, timeMax),
     list(HOLIDAYS, timeMin, timeMax),
@@ -99,6 +99,10 @@ export async function listEvents(timeMin: string, timeMax: string) {
       (await list(c.id, timeMin, timeMax)).map((e) => ({ ...e, practitioner: c.practitioner })),
     ),
   ]);
+  const failures = sources.filter(source => source.status === 'rejected');
+  // Scheduling remains fail-closed; team display keeps the readable sources with an explicit warning.
+  if (failures.length && !allowPartial) throw new Error('Certains agendas ne peuvent pas être lus. Réservation interrompue.');
+  const [ical = [], main = [], holidays = [], ...individual] = sources.map(source => source.status === 'fulfilled' ? source.value : []);
   // Sophie's calendar is personal: keep only bookings written by the site, and hide her mirrors in the team calendar.
   const flat = individual.flat();
   const others = new Set([...main, ...flat.filter((e) => e.practitioner !== "sophie")].map((e) => e.iCalUID ?? e.id));
@@ -123,7 +127,7 @@ export async function listEvents(timeMin: string, timeMax: string) {
               Date.parse(candidate.start.dateTime) === Date.parse(event.start.dateTime))),
       ),
   );
-  return [
+  const events = [
     ...google,
     ...extra,
     ...holidays.map((h) => {
@@ -131,6 +135,15 @@ export async function listEvents(timeMin: string, timeMax: string) {
       return { ...holiday, holiday: true };
     }),
   ];
+  return { events, error: failures.length ? 'Affichage partiel : une source d’agenda ne peut pas être lue. Les rendez-vous des agendas accessibles restent affichés.' : '' };
+}
+
+export async function listEvents(timeMin: string, timeMax: string) {
+  return (await readCalendarSources(timeMin, timeMax, false)).events;
+}
+
+export async function listTeamEvents(timeMin: string, timeMax: string) {
+  return readCalendarSources(timeMin, timeMax, true);
 }
 
 export async function insertEvent(practitioner: string, body: Record<string, unknown>) {

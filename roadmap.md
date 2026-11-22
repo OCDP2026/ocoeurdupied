@@ -1,7 +1,8 @@
 # Corrections du 22 novembre 2026
+- [x] Rendez-vous Trilili : confirmé via Cronofy dans Peggy le 23/11 à 14 h–14 h 45 ; lecture corrigée malgré deux événements historiques de durée nulle. Vue Peggy connectée GSM/PC et ouverture du rendez-vous vérifiées ; 10 tests réussis, réservations toujours bloquées sur source illisible, actualisation toutes les minutes/retour à l’application. Aucun rendez-vous modifié ni e-mail envoyé. Correction non publiée.
 - [x] Rappel privé 30 minutes avant (confirmé par la cliente), heure/patient/lieu/praticienne ; agenda du jour relu chaque minute pendant l’ouverture, Google déplacé prioritaire et annulations exclues. Jules testé sur GSM par simulation de l’heure du navigateur uniquement, rappel ouvert/acquitté, zéro dossier ou RDV modifié. 7 tests réussis.
 - [ ] Alertes application fermée : choix et liaison Firebase à confirmer ; aucun envoi sur écran verrouillé avec données patient.
-- [ ] Doctoranytime : liaison Google officielle via Cronofy identifiée, pas de connexion directe disponible ; capture Paramètres/Agenda/Importation Cronofy demandée pour vérifier activation et destinations individuelles. Aucun import ni attribution inventé.
+- [x] Doctoranytime : réglages transmis et agendas Peggy/Lucie accessibles ; nouvelle réservation Trilili reçue via Cronofy dans Peggy le 22/11 à 13 h 25 (heure belge), affichage du 23/11 à 14 h vérifié après correction. Aucun import dans les dossiers ni attribution inventée.
 - [x] Recherche de premières disponibilités par code postal ou commune ajoutée ; Peggy/Meise (24/11), Lucie/1080 (23/11) vérifiées sur GSM, toutes praticiennes réservées à Admin.
 - [x] Recherches répétées retirées ; téléphone, Google Maps, Waze et Identité ajoutés dans les listes, fiche Jules ouverte sans modification.
 - [x] Couleurs harmonisées via les boutons partagés (attribut manquant rétabli) ; GSM/PC connectés vérifiés, aucune erreur à l’écran, 16 tests réussis. Aucun patient, RDV ou e-mail modifié.
