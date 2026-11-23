@@ -82,6 +82,9 @@ export type Patient = {
   pathologiesList: Pathologie[];
   medications: Medication[];
   visits: Visit[];
+  /** Fiche créée automatiquement (Doctoranytime) à compléter par l'équipe. */
+  ficheACompleter?: boolean;
+  source?: { kind: 'doctoranytime'; messageId: string; rdv: string; motif: string };
 };
 
 export const ACTES = ["Soin de base", "Résection spicule/cor", "Fraisage", "Hyperkératose/Cor", "Ongle incarné", "Traitement mycose", "Orthoplastie", "Orthonixie", "Taping", "Autre"];

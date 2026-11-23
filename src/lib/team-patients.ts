@@ -24,7 +24,7 @@ export async function saveTeamPatient(patient: Patient, practitioner: string | n
   if (clawError) throw new Error(clawError);
   const consentError = photoConsentError(patient.visits);
   if (consentError) throw new Error(consentError);
-  const row = { record: JSON.parse(JSON.stringify(patient)), last_name: patient.nom.trim(), first_name: patient.prenom.trim(), practitioner: practitioner ?? null };
+  const row = { record: JSON.parse(JSON.stringify({ ...patient, ficheACompleter: false })), last_name: patient.nom.trim(), first_name: patient.prenom.trim(), practitioner: practitioner ?? null };
   const res = id
     ? await supabase.from('team_patients').update(row).eq('id', id).select('id').single()
     : await supabase.from('team_patients').insert(row).select('id').single();

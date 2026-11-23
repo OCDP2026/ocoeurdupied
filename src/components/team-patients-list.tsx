@@ -69,7 +69,7 @@ export function TeamPatientsWithoutBooking({ search, adminView, practitioner, in
     <ul className="grid gap-3">{rows.map(r => <li key={r.id} className="grid gap-3 rounded-lg border border-border bg-card p-3">
       {openId === r.id
         ? <TeamPatientCreate initial={{ id: r.id, record: r.patient }} practitioner={(r.practitioner ?? undefined) as 'Peggy' | 'Lucie' | 'Sophie' | undefined} adminView={adminView} onSaved={refresh} onClose={() => setOpenId('')} />
-        : <><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">{r.last_name.toUpperCase()} {r.first_name}{r.practitioner ? ` · ${r.practitioner}` : ''}</p></div>
+        : <><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">{r.last_name.toUpperCase()} {r.first_name}{r.practitioner ? ` · ${r.practitioner}` : ''}{r.patient.ficheACompleter ? <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">Fiche à compléter</span> : null}</p></div>
           <p className="text-xs">Mise à jour le {new Date(r.updated_at).toLocaleDateString('fr-BE')}</p>
           <PatientQuickActions phone={r.patient.tel} address={[r.patient.adresse,r.patient.cp,r.patient.commune].filter(Boolean).join(', ')} onIdentity={()=>setOpenId(r.id)}/><PatientSummary p={r.patient} /><PatientBilanDates patient={r.patient}/></>}
     </li>)}</ul>

@@ -37,6 +37,7 @@ import { Route as PedicureADomicileCommuneRouteImport } from './routes/pedicure-
 import { Route as SoinsSlugRouteImport } from './routes/soins_.$slug'
 import { Route as ApiPublicAssistantRouteImport } from './routes/api.public.assistant'
 import { Route as ApiPublicJobsBookingRemindersRouteImport } from './routes/api/public/jobs/booking-reminders'
+import { Route as ApiPublicJobsDoctoranytimeSyncRouteImport } from './routes/api/public/jobs/doctoranytime-sync'
 import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 
@@ -182,6 +183,12 @@ const ApiPublicJobsBookingRemindersRoute =
     path: '/api/public/jobs/booking-reminders',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicJobsDoctoranytimeSyncRoute =
+  ApiPublicJobsDoctoranytimeSyncRouteImport.update({
+    id: '/api/public/jobs/doctoranytime-sync',
+    path: '/api/public/jobs/doctoranytime-sync',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicPaymentsWebhookRoute =
   ApiPublicPaymentsWebhookRouteImport.update({
     id: '/api/public/payments/webhook',
@@ -224,6 +231,7 @@ export interface FileRoutesByFullPath {
   '/soins/$slug': typeof SoinsSlugRoute
   '/api/public/assistant': typeof ApiPublicAssistantRoute
   '/api/public/jobs/booking-reminders': typeof ApiPublicJobsBookingRemindersRoute
+  '/api/public/jobs/doctoranytime-sync': typeof ApiPublicJobsDoctoranytimeSyncRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
@@ -256,6 +264,7 @@ export interface FileRoutesByTo {
   '/soins/$slug': typeof SoinsSlugRoute
   '/api/public/assistant': typeof ApiPublicAssistantRoute
   '/api/public/jobs/booking-reminders': typeof ApiPublicJobsBookingRemindersRoute
+  '/api/public/jobs/doctoranytime-sync': typeof ApiPublicJobsDoctoranytimeSyncRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
@@ -289,6 +298,7 @@ export interface FileRoutesById {
   '/soins_/$slug': typeof SoinsSlugRoute
   '/api/public/assistant': typeof ApiPublicAssistantRoute
   '/api/public/jobs/booking-reminders': typeof ApiPublicJobsBookingRemindersRoute
+  '/api/public/jobs/doctoranytime-sync': typeof ApiPublicJobsDoctoranytimeSyncRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
@@ -323,6 +333,7 @@ export interface FileRouteTypes {
     | '/soins/$slug'
     | '/api/public/assistant'
     | '/api/public/jobs/booking-reminders'
+    | '/api/public/jobs/doctoranytime-sync'
     | '/api/public/payments/webhook'
     | '/lovable/email/transactional/preview'
   fileRoutesByTo: FileRoutesByTo
@@ -355,6 +366,7 @@ export interface FileRouteTypes {
     | '/soins/$slug'
     | '/api/public/assistant'
     | '/api/public/jobs/booking-reminders'
+    | '/api/public/jobs/doctoranytime-sync'
     | '/api/public/payments/webhook'
     | '/lovable/email/transactional/preview'
   id:
@@ -387,6 +399,7 @@ export interface FileRouteTypes {
     | '/soins_/$slug'
     | '/api/public/assistant'
     | '/api/public/jobs/booking-reminders'
+    | '/api/public/jobs/doctoranytime-sync'
     | '/api/public/payments/webhook'
     | '/lovable/email/transactional/preview'
   fileRoutesById: FileRoutesById
@@ -420,6 +433,7 @@ export interface RootRouteChildren {
   SoinsSlugRoute: typeof SoinsSlugRoute
   ApiPublicAssistantRoute: typeof ApiPublicAssistantRoute
   ApiPublicJobsBookingRemindersRoute: typeof ApiPublicJobsBookingRemindersRoute
+  ApiPublicJobsDoctoranytimeSyncRoute: typeof ApiPublicJobsDoctoranytimeSyncRoute
   ApiPublicPaymentsWebhookRoute: typeof ApiPublicPaymentsWebhookRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
 }
@@ -622,6 +636,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsBookingRemindersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/doctoranytime-sync': {
+      id: '/api/public/jobs/doctoranytime-sync'
+      path: '/api/public/jobs/doctoranytime-sync'
+      fullPath: '/api/public/jobs/doctoranytime-sync'
+      preLoaderRoute: typeof ApiPublicJobsDoctoranytimeSyncRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/payments/webhook': {
       id: '/api/public/payments/webhook'
       path: '/api/public/payments/webhook'
@@ -668,6 +689,7 @@ const rootRouteChildren: RootRouteChildren = {
   SoinsSlugRoute: SoinsSlugRoute,
   ApiPublicAssistantRoute: ApiPublicAssistantRoute,
   ApiPublicJobsBookingRemindersRoute: ApiPublicJobsBookingRemindersRoute,
+  ApiPublicJobsDoctoranytimeSyncRoute: ApiPublicJobsDoctoranytimeSyncRoute,
   ApiPublicPaymentsWebhookRoute: ApiPublicPaymentsWebhookRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
 }

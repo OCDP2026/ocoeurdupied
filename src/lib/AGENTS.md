@@ -15,5 +15,5 @@
 - Enforce claw toe-localisation in the shared podology validator and database triggers; reuse the same collapsible sections for standalone and booking-linked dossiers.
 
 - Deduplicate live attributed Google copies; edit own/admin Google off periods with optimistic source checks, updating matching copies together without touching notes or iCal.
-- Search saved identities and provider reservations separately; never fabricate clinical identities from provider-only events.
+- Search saved identities and provider reservations separately; create « Fiche à compléter » identities only from Doctoranytime confirmation e-mails (idempotent per e-mail, name/birth-date dedupe), never from calendar-only events, which lack birth dates.
 - Preserve an entered house number when completing a street-only address suggestion.
