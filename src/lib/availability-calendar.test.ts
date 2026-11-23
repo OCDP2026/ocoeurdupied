@@ -1,5 +1,5 @@
 import { expect, it, vi, afterEach } from 'vitest';
-import { availabilityCalendarPeriod, availabilityEventId } from './availability-calendar';
+import { availabilityCalendarPeriod, availabilityEventId, availabilityOccurrenceDates, availabilityGoogleBody, isAvailabilityMirror } from './availability-calendar';
 import { syncAvailabilityWindow } from './google-calendar.server';
 const w={id:'ec388e17-bca4-4062-90dc-6d7fe3d2df2d',exception_date:'2026-11-26',starts:'00:00:00',ends:'23:59:00',kind:'indisponible',active:true,sectors:[]};
 afterEach(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();});
@@ -28,4 +28,28 @@ it('une indisponibilité limitée à des secteurs ne bloque pas tous les lieux d
   const fetcher=vi.fn(async()=>new Response('{}',{status:404}));vi.stubGlobal('fetch',fetcher);
   expect(await syncAvailabilityWindow('peggy',{...w,sectors:['z2']})).toEqual({synced:false});
   expect(fetcher).toHaveBeenCalledTimes(1);
+});
+it('les indisponibilités récurrentes apparaissent à chaque jeudi visible',()=>{
+  expect(availabilityOccurrenceDates({...w,exception_date:null,weekday:4},'2026-11-23','2026-12-06')).toEqual(['2026-11-26','2026-12-03']);
+});
+it('passer de journée entière à demi-journée efface le format Google précédent',()=>{
+  const body=availabilityGoogleBody('peggy',{...w,starts:'13:00',ends:'18:00'},'2026-11-23');
+  expect(body?.start).toEqual({date:null,dateTime:'2026-11-26T12:00:00.000Z',timeZone:'Europe/Brussels'});
+  expect(body?.recurrence).toEqual([]);
+});
+it('une plage hebdomadaire est transmise avec une récurrence Google',()=>{
+  const body=availabilityGoogleBody('lucie',{...w,exception_date:null,weekday:4},'2026-11-23');
+  expect(body?.recurrence).toEqual(['RRULE:FREQ=WEEKLY']);
+  expect(body?.start).toEqual({date:'2026-11-26',dateTime:null,timeZone:null});
+});
+it('reconnaît les copies hebdomadaires sans exposer le calendrier personnel de Sophie',()=>{
+  expect(isAvailabilityMirror('offec388e17bca4406290dc6d7fe3d2df2d_20261126')).toBe(true);
+  expect(isAvailabilityMirror('personal-event')).toBe(false);
+});
+it('retirer une plage efface seulement sa copie Google',async()=>{
+  vi.stubEnv('LOVABLE_API_KEY','test');vi.stubEnv('GOOGLE_CALENDAR_API_KEY','test');
+  const fetcher=vi.fn(async()=>new Response('{}'));vi.stubGlobal('fetch',fetcher);
+  expect(await syncAvailabilityWindow('peggy',{...w,active:false})).toEqual({synced:false});
+  expect(fetcher.mock.calls).toHaveLength(2);
+  expect(fetcher).toHaveBeenLastCalledWith(expect.stringContaining(availabilityEventId(w.id)),expect.objectContaining({method:'DELETE'}));
 });

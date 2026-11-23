@@ -1,5 +1,5 @@
 import { deduplicateCalendarOccurrences, isCalendarUnavailability, sameCalendarOccurrence } from "./external-calendar-policy";
-import { availabilityEventId, availabilityCalendarPeriod, type DatedWindow } from './availability-calendar';
+import { availabilityEventId, availabilityGoogleBody, isAvailabilityMirror, type DatedWindow } from './availability-calendar';
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/google_calendar/calendar/v3";
 const HOLIDAYS = "fr.be#holiday@group.v.calendar.google.com";
 const TEAM_CALENDAR = "agenda.ocdp@gmail.com";
@@ -115,13 +115,13 @@ async function readCalendarSources(timeMin: string, timeMax: string, allowPartia
   const sophieIds = new Set(flat.filter((e) => e.practitioner === "sophie").map((e) => e.id));
   const google = [
     ...main.filter((e) => !(e.id.endsWith(MIRROR) && sophieIds.has(e.id.slice(0, -MIRROR.length)))),
-    ...flat.filter((e) => e.practitioner !== "sophie" || (!others.has(e.iCalUID ?? e.id) && (e.description ?? "").includes("[Coordonnées ÔCDP]"))),
+    ...flat.filter((e) => e.practitioner !== "sophie" || (!others.has(e.iCalUID ?? e.id) && ((e.description ?? "").includes("[Coordonnées ÔCDP]") || isAvailabilityMirror(e.id,e.iCalUID)))),
   ];
   // Prefer live API occurrences (iCal omits colors); unmatched feed events block conservatively.
   const extra = ical.filter(
     (event) =>
       // Sophie's feed is her personal calendar: only site bookings count there.
-      (event.practitioner !== "sophie" || (event.description ?? "").includes("[Coordonnées ÔCDP]")) &&
+      (event.practitioner !== "sophie" || (event.description ?? "").includes("[Coordonnées ÔCDP]") || isAvailabilityMirror(event.id,event.iCalUID)) &&
       !(event.id ?? "").endsWith(MIRROR) && !(event.iCalUID ?? "").split("@")[0]?.endsWith(MIRROR) &&
       !google.some(
         (candidate) =>
@@ -158,12 +158,12 @@ export async function syncAvailabilityWindow(practitioner:string,w:DatedWindow) 
   const id=availabilityEventId(w.id), base=`${GATEWAY_URL}/calendars/${encodeURIComponent(calendarId)}/events`;
   const existing=await fetch(`${base}/${id}`,{headers:headers()});
   if(!existing.ok&&existing.status!==404&&existing.status!==410)throw new Error(`Lecture Google impossible [${existing.status}]: ${await existing.text()}`);
-  const period=availabilityCalendarPeriod(w);
-  if(!w.active||w.kind!=='indisponible'||!period||w.sectors.length){
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Brussels'}).format(new Date());
+  const body=availabilityGoogleBody(practitioner,w,today);
+  if(!w.active||w.kind!=='indisponible'||!body||w.sectors.length){
     if(existing.ok){const r=await fetch(`${base}/${id}`,{method:'DELETE',headers:headers()});if(!r.ok&&r.status!==410)throw new Error(`Retrait Google impossible [${r.status}]: ${await r.text()}`);}
     return {synced:false};
   }
-  const body={summary:`Indisponibilité ${practitioner[0]?.toUpperCase()}${practitioner.slice(1)}`, ...period,transparency:'opaque',status:'confirmed',extendedProperties:{private:{ocdpWindowId:w.id}}};
   let r=await fetch(existing.ok?`${base}/${id}`:base,{method:existing.ok?'PATCH':'POST',headers:headers(),body:JSON.stringify(existing.ok?body:{...body,id})});
   if(r.status===409)r=await fetch(`${base}/${id}`,{method:'PATCH',headers:headers(),body:JSON.stringify(body)});
   if(!r.ok)throw new Error(`Enregistrement Google impossible [${r.status}]: ${await r.text()}`);

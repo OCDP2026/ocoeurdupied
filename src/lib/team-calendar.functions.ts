@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import type { ExternalCalendarEvent } from './patient-calendar';
 import { canEditCalendarUnavailability, isCalendarUnavailability } from './external-calendar-policy';
-import { availabilityCalendarPeriod, availabilityEventId } from './availability-calendar';
+import { availabilityCalendarPeriod, availabilityEventId, availabilityOccurrenceDates } from './availability-calendar';
 
 const names: Record<string, string> = { peggy: 'Peggy', lucie: 'Lucie', sophie: 'Sophie' };
 
@@ -29,12 +29,12 @@ export const getTeamCalendarEvents = createServerFn({ method: 'POST' }).middlewa
     const seen = new Set<string>();
     const result: ExternalCalendarEvent[] = [];
     const [{data:windows},{data:members}]=await Promise.all([
-      context.supabase.from('availability_windows').select('*').eq('active',true).eq('kind','indisponible').gte('exception_date',data.from).lte('exception_date',data.until),
+      context.supabase.from('availability_windows').select('*').eq('active',true).eq('kind','indisponible'),
       context.supabase.from('team_members').select('id,display_name').eq('active',true),
     ]);
     const localIds=new Set((windows??[]).map(w=>availabilityEventId(w.id)));
     for (const e of events) {
-      if(localIds.has(e.id))continue;
+      if(localIds.has(e.id.split('_')[0]??'')||localIds.has((e.iCalUID??'').split('@')[0]??''))continue;
       // Site bookings (and their agenda.ocdp mirror copies ending in "ocdp") are already shown from the database.
       const uid = (e.iCalUID ?? '').split('@')[0] ?? '';
       if (e.holiday) continue;
@@ -52,8 +52,10 @@ export const getTeamCalendarEvents = createServerFn({ method: 'POST' }).middlewa
     for(const w of windows??[]){
       const practitioner=members?.find(m=>m.id===w.member_id)?.display_name;
       if(!practitioner||(!admin&&practitioner.toLowerCase()!==own))continue;
-      const period=availabilityCalendarPeriod(w);if(!period)continue;
-      result.push({id:`window-${w.id}`,localWindowId:w.id,title:`Indisponibilité ${practitioner}`,practitioner,start:period.start.dateTime??period.start.date??'',end:period.end.dateTime??period.end.date??'',allDay:Boolean(period.start.date),description:w.sectors.length?'Indisponibilité limitée aux zones sélectionnées.':'Tous les lieux',location:'',unavailability:true});
+      for(const date of availabilityOccurrenceDates(w,data.from,data.until)){
+        const period=availabilityCalendarPeriod(w,date);if(!period)continue;
+        result.push({id:`window-${w.id}-${date}`,localWindowId:w.id,title:`Indisponibilité ${practitioner}`,practitioner,start:period.start.dateTime??period.start.date??'',end:period.end.dateTime??period.end.date??'',allDay:Boolean(period.start.date),description:w.sectors.length?'Indisponibilité limitée aux zones sélectionnées.':'Tous les lieux',location:'',unavailability:true});
+      }
     }
     return { events: result, error: calendar.error };
   });

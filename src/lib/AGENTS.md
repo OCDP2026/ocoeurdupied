@@ -15,7 +15,7 @@
 - Enforce claw toe-localisation in the shared podology validator and database triggers; reuse the same collapsible sections for standalone and booking-linked dossiers.
 
 - Deduplicate live attributed Google copies; edit own/admin Google off periods with optimistic source checks, updating matching copies together without touching notes or iCal.
-- Project dated off windows directly into the team agenda and mirror unscoped windows to Google with deterministic IDs after RLS saves; never write on reads or globally block zone-specific off periods.
+- Project dated and weekly off windows into the team agenda; mirror unscoped windows to Google with deterministic IDs after RLS saves, clear obsolete date/recurrence fields, retain retired rows for removal retries, and never write on reads or globally block zone-specific off periods.
 - Search saved identities and provider reservations separately; create « Fiche à compléter » identities only from Doctoranytime confirmation e-mails (idempotent per e-mail, name/birth-date dedupe), never from calendar-only events, which lack birth dates.
 - Preserve an entered house number when completing a street-only address suggestion.
 - Read-only provider agenda events open their matching saved fiche (same Brussels start and practitioner, else full name in title) for editing; the event time itself stays managed by its source.
