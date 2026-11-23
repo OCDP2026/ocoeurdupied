@@ -68,6 +68,10 @@
   --podology-morphology: oklch(.95 .06 90);
   --podology-acts: oklch(.93 .035 300);
   --podology-photos: oklch(.94 .035 15);
+  --identity: oklch(0.45 0.1 255);
+  --identity-soft: oklch(.92 .045 255);
+  --save: oklch(0.6 0.16 48);
+  --save-foreground: oklch(0.99 0.01 60);
   --background: oklch(1 0 0);
   --foreground: oklch(0.31 0.035 155);
   --card: oklch(1 0 0);
@@ -106,6 +110,10 @@
 }
 
 .dark {
+  --identity: oklch(0.7 0.1 255);
+  --identity-soft: oklch(.32 .05 255);
+  --save: oklch(0.7 0.15 55);
+  --save-foreground: oklch(0.2 0.03 50);
   --podology-anatomy: oklch(.3 .035 155);
   --podology-dermatology: oklch(.3 .035 240);
   --podology-morphology: oklch(.3 .06 90);
@@ -560,7 +568,7 @@
 /* Anamnèse : parcours simple sur téléphone */
 .anamnesis-steps { display: flex; flex-wrap: wrap; gap: 0.5rem; padding-bottom: 0.25rem; }
 .anamnesis-steps > button { flex: 1 1 10rem; min-height: 48px; gap: 0.5rem; }
-.anamnesis-steps > .anamnesis-step-1 { --step: var(--primary); } .anamnesis-steps > .anamnesis-step-2 { --step: oklch(0.55 0.12 240); } .anamnesis-steps > .anamnesis-step-3 { --step: oklch(0.55 0.14 20); } .anamnesis-steps > .anamnesis-step-4 { --step: oklch(0.55 0.12 300); } .anamnesis-steps > .anamnesis-step-5 { --step: oklch(0.6 0.13 70); } .anamnesis-steps > .anamnesis-step-6 { --step: oklch(0.55 0.1 190); }
+.anamnesis-steps > .anamnesis-step-1 { --step: var(--identity); } .anamnesis-steps > .anamnesis-step-2 { --step: oklch(0.55 0.12 240); } .anamnesis-steps > .anamnesis-step-3 { --step: oklch(0.55 0.14 20); } .anamnesis-steps > .anamnesis-step-4 { --step: oklch(0.55 0.12 300); } .anamnesis-steps > .anamnesis-step-5 { --step: oklch(0.6 0.13 70); } .anamnesis-steps > .anamnesis-step-6 { --step: oklch(0.55 0.1 190); }
 .anamnesis-steps > button { border-color: var(--step); border-left-width: 6px; }
 .anamnesis-steps > button[aria-current="step"] { background: var(--step); border-color: var(--step); }
 .anamnesis-step-number { display: inline-grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 999px; border: 1px solid currentColor; font-size: 0.75rem; }
@@ -675,6 +683,9 @@ summary { cursor:pointer; background:var(--secondary); color:var(--secondary-for
 .patient-quick-actions .action-phone { background:var(--podology-anatomy); color:var(--foreground); }
 .patient-quick-actions .action-maps { background:var(--podology-dermatology); color:var(--foreground); }
 .patient-quick-actions .action-waze { background:var(--podology-morphology); color:var(--foreground); }
-.patient-quick-actions .action-identity { background:var(--podology-acts); color:var(--foreground); }
+.patient-quick-actions .action-identity { background:var(--identity-soft); color:var(--foreground); border-color:var(--identity); }
+.action-save-patient,.action-save-patient:hover { background:var(--save); color:var(--save-foreground); border-color:var(--save); }
+.action-save-patient:hover { filter:brightness(1.05); }
+.action-identity-edit { background:var(--identity); color:var(--primary-foreground); }
 .team-tabs [data-tab][aria-pressed="true"] { background:var(--primary); color:var(--primary-foreground); }
 @media(max-width:640px) { .team-patient-search .action-locality { grid-column:1/-1; } .patient-quick-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } }

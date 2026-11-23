@@ -62,11 +62,12 @@ export function TeamPatientsWithoutBooking({ search, adminView, practitioner, in
     if (error) throw error;
     return Promise.all(data.map(async r => ({ ...r, patient: await loadClinicalPhotos(migratePatient({ ...newPatient(), ...(r.record as unknown as Patient) })) })));
   } });
+  useEffect(() => { if (initialOpenId && data.some(r => r.id === initialOpenId)) document.getElementById(`fiche-${initialOpenId}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, [initialOpenId, data]);
   const refresh = () => void qc.invalidateQueries({ queryKey: ['team-patients'] });
   const rows = data.filter(p => (!practitioner || p.practitioner?.toLowerCase() === practitioner.toLowerCase()) && patientMatchesSearch(p.last_name,p.first_name,p.patient.naissance,search));
   return <section className="grid gap-3" aria-label="Fiches patients enregistrées"><h3 className="text-lg font-semibold">Fiches patients enregistrées</h3>
     {isLoading && <p role="status">Chargement des fiches…</p>}{error && <p role="alert">Les fiches ne peuvent pas être chargées. Réessayez.</p>}{!isLoading && !error && !rows.length && <p className="text-sm">Aucune fiche enregistrée pour le moment.</p>}
-    <ul className="grid gap-3">{rows.map(r => <li key={r.id} className="grid gap-3 rounded-lg border border-border bg-card p-3">
+    <ul className="grid gap-3">{rows.map(r => <li key={r.id} id={`fiche-${r.id}`} className="grid gap-3 rounded-lg border border-border bg-card p-3">
       {openId === r.id
         ? <TeamPatientCreate initial={{ id: r.id, record: r.patient }} practitioner={(r.practitioner ?? undefined) as 'Peggy' | 'Lucie' | 'Sophie' | undefined} adminView={adminView} onSaved={refresh} onClose={() => setOpenId('')} />
         : <><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">{r.last_name.toUpperCase()} {r.first_name}{r.practitioner ? ` · ${r.practitioner}` : ''}{r.patient.ficheACompleter ? <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">Fiche à compléter</span> : null}</p></div>

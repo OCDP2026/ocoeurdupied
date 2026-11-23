@@ -76,7 +76,7 @@ export function TeamPatientCreate({ practitioner, adminView, onSaved, initial, o
     {step === 0 && <IdentityStep p={patient} set={set} />}
     {step === 1 && <HistoryStep p={patient} set={set} />}
     {step === 2 && visit && <><ConsultStep v={visit} setV={setV} /><PodologySections v={visit} setV={setV} /></>}
-    <Button variant="medical" disabled={busy || !patient.nom.trim() || !patient.prenom.trim() || !patient.naissance} onClick={() => void save()}>{busy ? 'Enregistrement…' : saved ? 'Patient enregistré ✓' : 'Enregistrer patient'}</Button>
+    <Button variant="medical" className="action-save-patient" disabled={busy || !patient.nom.trim() || !patient.prenom.trim() || !patient.naissance} onClick={() => void save()}>{busy ? 'Enregistrement…' : saved ? 'Patient enregistré ✓' : 'Enregistrer patient'}</Button>
     {(!patient.nom.trim() || !patient.prenom.trim() || !patient.naissance) && <p className="text-sm">Nom, prénom et date de naissance sont nécessaires pour enregistrer.</p>}
     {recordId && canDeletePatient(adminView) && <Button variant="medicalOutline" onClick={() => void remove()}>Supprimer ce patient</Button>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
