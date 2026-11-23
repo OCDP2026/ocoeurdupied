@@ -81,8 +81,8 @@ export default function PatientCalendar({ date, view, bookings, history, onSaved
     <Dialog open={external_ !== null} onOpenChange={open => { if (!open) setExternal(null); }}>
       <DialogContent className="patient-calendar-dialog">
         <DialogTitle>{external_?.title || 'Rendez-vous de l’agenda'}</DialogTitle>
-        <DialogDescription>{external_?.practitioner ?? 'Agenda du cabinet'} · {external_?.unavailability?(external_.googleEventId&&!external_.allDay?'Indisponibilité modifiable':'Indisponibilité sur la journée entière · à modifier dans Google Agenda pour le moment'):'horaire repris de l’agenda Google · fiche patient modifiable'}</DialogDescription>
-        {external_?.unavailability&&external_.googleEventId&&!external_.allDay&&<GoogleUnavailabilityEditor key={external_.id} event={external_} onSaved={()=>{setExternal(null);onSaved();}}/>}
+        <DialogDescription>{external_?.practitioner ?? 'Agenda du cabinet'} · {external_?.unavailability?(external_.googleEventId?(external_.allDay?'Indisponibilité sur la journée entière · modifiable':'Indisponibilité modifiable'):'Indisponibilité en lecture seule'):'horaire repris de l’agenda Google · fiche patient modifiable'}</DialogDescription>
+        {external_?.unavailability&&external_.googleEventId&&<GoogleUnavailabilityEditor key={external_.id} event={external_} onSaved={()=>{setExternal(null);onSaved();}}/>}
         {external_?.description && <p className="whitespace-pre-line text-sm">{external_.description}</p>}
         {external_?.location && <p className="text-sm">{external_.location}</p>}
         {external_&&!external_.bookingId&&!external_.unavailability&&onOpenSavedPatient&&<SavedFicheButton event={external_} onOpen={id=>{onOpenSavedPatient(id);setExternal(null);}}/>}

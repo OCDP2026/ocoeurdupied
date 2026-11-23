@@ -60,7 +60,7 @@ export const searchTeamCalendarEvents = createServerFn({method:'POST'}).middlewa
   });
 
 export const saveGoogleUnavailability = createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
-  .inputValidator(d=>z.object({practitioner:z.enum(['peggy','lucie','sophie']),eventId:z.string().min(1).max(1024),start:z.string().datetime(),end:z.string().datetime(),expectedStart:z.string().datetime({offset:true}),expectedEnd:z.string().datetime({offset:true})}).refine(d=>Date.parse(d.end)>Date.parse(d.start)&&Date.parse(d.end)-Date.parse(d.start)<=31*86400000,'L’heure de fin doit suivre le début.').parse(d))
+  .inputValidator(d=>z.union([z.object({allDay:z.literal(false).optional(),practitioner:z.enum(['peggy','lucie','sophie']),eventId:z.string().min(1).max(1024),start:z.string().datetime(),end:z.string().datetime(),expectedStart:z.string().datetime({offset:true}),expectedEnd:z.string().datetime({offset:true})}),z.object({allDay:z.literal(true),practitioner:z.enum(['peggy','lucie','sophie']),eventId:z.string().min(1).max(1024),start:z.string().date(),end:z.string().date(),expectedStart:z.string().date(),expectedEnd:z.string().date()})]).refine(d=>Date.parse(d.end)>Date.parse(d.start)&&Date.parse(d.end)-Date.parse(d.start)<=62*86400000,'La fin doit suivre le début.').parse(d))
   .handler(async({data,context})=>{
     const [{data:allowed},{data:admin},{data:me}]=await Promise.all([
       context.supabase.rpc('is_team_member',{_user_id:context.userId}),
@@ -69,7 +69,7 @@ export const saveGoogleUnavailability = createServerFn({method:'POST'}).middlewa
     ]);
     if(!allowed||!canEditCalendarUnavailability(Boolean(admin),me?.display_name,data.practitioner))throw new Error('Vous ne pouvez modifier que vos indisponibilités.');
     const {updateCalendarUnavailability}=await import('./google-calendar.server');
-    const result=await updateCalendarUnavailability(data.practitioner,data.eventId,data.start,data.end,data.expectedStart,data.expectedEnd);
+    const result=await updateCalendarUnavailability(data.practitioner,data.eventId,data.start,data.end,data.expectedStart,data.expectedEnd,data.allDay===true);
     const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
     const audit=await supabaseAdmin.from('dossier_audit').insert({actor_id:context.userId,actor_name:me?.display_name??'Administration',action:`modification indisponibilité Google · ${data.practitioner} · ${data.start}–${data.end}`});
     if(audit.error)throw new Error('Plage modifiée, mais sa trace n’a pas pu être conservée. Rechargez l’agenda.');

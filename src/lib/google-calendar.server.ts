@@ -226,8 +226,19 @@ export async function getCalendarEvent(practitioner: string, eventId: string): P
   if(!r.ok)throw new Error(`Lecture Google impossible [${r.status}]: ${await r.text()}`);
   return {...await r.json() as CalEvent,calendarId:id,practitioner};
 }
-export async function updateCalendarUnavailability(practitioner: string, eventId: string, start: string, end: string, expectedStart: string, expectedEnd: string) {
+export async function updateCalendarUnavailability(practitioner: string, eventId: string, start: string, end: string, expectedStart: string, expectedEnd: string, allDay=false) {
   const event=await getCalendarEvent(practitioner,eventId);
+  if(allDay){
+    if(!isCalendarUnavailability(event.summary??'') || event.status==='cancelled' || !event.start.date)throw new Error('Seules les indisponibilités peuvent être modifiées ici.');
+    if(event.start.date!==expectedStart||event.end.date!==expectedEnd)throw new Error('Cette plage a changé. Rechargez l’agenda avant de la modifier.');
+    const from=new Date(`${expectedStart}T00:00:00Z`).getTime()-2*86400000, to=new Date(`${expectedEnd}T00:00:00Z`).getTime()+2*86400000;
+    const copies=(await list(event.calendarId??'',new Date(from).toISOString(),new Date(to).toISOString())).filter(e=>sameCalendarOccurrence({...e,practitioner},event));
+    for(const copy of copies){
+      const r=await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(event.calendarId??'')}/events/${encodeURIComponent(copy.id)}`,{method:'PATCH',headers:{...headers(),...(copy.etag?{'If-Match':copy.etag}:{})},body:JSON.stringify({start:{date:start,dateTime:null},end:{date:end,dateTime:null}})});
+      if(!r.ok)throw new Error(`Modification Google interrompue [${r.status}]: ${await r.text()}. Rechargez l’agenda.`);
+    }
+    return {updated:copies.length};
+  }
   if(!isCalendarUnavailability(event.summary??'') || event.status==='cancelled')throw new Error('Seules les indisponibilités peuvent être modifiées ici.');
   if(Date.parse(event.start.dateTime??'')!==Date.parse(expectedStart)||Date.parse(event.end.dateTime??'')!==Date.parse(expectedEnd))throw new Error('Cette plage a changé. Rechargez l’agenda avant de la modifier.');
   const copies=(await list(event.calendarId??'',new Date(Date.parse(expectedStart)-86400000).toISOString(),new Date(Date.parse(expectedEnd)+86400000).toISOString())).filter(e=>sameCalendarOccurrence({...e,practitioner},event));
