@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import type { ExternalCalendarEvent } from './patient-calendar';
 import { canEditCalendarUnavailability, isCalendarUnavailability } from './external-calendar-policy';
+import { availabilityCalendarPeriod, availabilityEventId } from './availability-calendar';
 
 const names: Record<string, string> = { peggy: 'Peggy', lucie: 'Lucie', sophie: 'Sophie' };
 
@@ -21,13 +22,19 @@ export const getTeamCalendarEvents = createServerFn({ method: 'POST' }).middlewa
     if (Date.parse(timeMax) - Date.parse(timeMin) > 45 * 86400000) throw new Error('Période trop longue.');
     const { listTeamEvents } = await import('./google-calendar.server');
     let calendar;
-    try { calendar = await listTeamEvents(timeMin, timeMax); } catch { return { events: [] as ExternalCalendarEvent[], error: 'Les agendas Google ne peuvent pas être lus pour le moment.' }; }
+    try { calendar = await listTeamEvents(timeMin, timeMax); } catch { calendar={events:[],error:'Les agendas Google ne peuvent pas être lus pour le moment.'}; }
     const events = calendar.events;
     const { data: linked } = await context.supabase.from('bookings').select('id,calendar_event_id,starts_at,ends_at,status').gte('starts_at', new Date(Date.parse(timeMin) - 30 * 86400000).toISOString()).lt('starts_at', new Date(Date.parse(timeMax) + 30 * 86400000).toISOString());
     const own = me?.display_name?.toLowerCase();
     const seen = new Set<string>();
     const result: ExternalCalendarEvent[] = [];
+    const [{data:windows},{data:members}]=await Promise.all([
+      context.supabase.from('availability_windows').select('*').eq('active',true).eq('kind','indisponible').gte('exception_date',data.from).lte('exception_date',data.until),
+      context.supabase.from('team_members').select('id,display_name').eq('active',true),
+    ]);
+    const localIds=new Set((windows??[]).map(w=>availabilityEventId(w.id)));
     for (const e of events) {
+      if(localIds.has(e.id))continue;
       // Site bookings (and their agenda.ocdp mirror copies ending in "ocdp") are already shown from the database.
       const uid = (e.iCalUID ?? '').split('@')[0] ?? '';
       if (e.holiday) continue;
@@ -41,6 +48,12 @@ export const getTeamCalendarEvents = createServerFn({ method: 'POST' }).middlewa
       if (seen.has(key)) continue; seen.add(key);
       result.push({ id: `ext-${key}`, title: (e.summary ?? '').slice(0, 200), start, end, allDay: !e.start.dateTime,
         practitioner: e.practitioner ? names[e.practitioner] ?? null : null, description: (e.description ?? '').slice(0, 2000), location: (e.location ?? '').slice(0, 400), unavailability:isCalendarUnavailability(e.summary??''), ...(e.calendarId&&e.practitioner?{googleEventId:e.id}:{}), ...(source?{bookingId:source.id}:{}) });
+    }
+    for(const w of windows??[]){
+      const practitioner=members?.find(m=>m.id===w.member_id)?.display_name;
+      if(!practitioner||(!admin&&practitioner.toLowerCase()!==own))continue;
+      const period=availabilityCalendarPeriod(w);if(!period)continue;
+      result.push({id:`window-${w.id}`,localWindowId:w.id,title:`Indisponibilité ${practitioner}`,practitioner,start:period.start.dateTime??period.start.date??'',end:period.end.dateTime??period.end.date??'',allDay:Boolean(period.start.date),description:w.sectors.length?'Indisponibilité limitée aux zones sélectionnées.':'Tous les lieux',location:'',unavailability:true});
     }
     return { events: result, error: calendar.error };
   });
@@ -74,4 +87,21 @@ export const saveGoogleUnavailability = createServerFn({method:'POST'}).middlewa
     const audit=await supabaseAdmin.from('dossier_audit').insert({actor_id:context.userId,actor_name:me?.display_name??'Administration',action:`modification indisponibilité Google · ${data.practitioner} · ${data.start}–${data.end}`});
     if(audit.error)throw new Error('Plage modifiée, mais sa trace n’a pas pu être conservée. Rechargez l’agenda.');
     return result;
+  });
+
+export const syncSavedAvailability = createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
+  .inputValidator(d=>z.object({id:z.string().uuid()}).parse(d))
+  .handler(async({data,context})=>{
+    const [{data:allowed},{data:admin},{data:me},{data:w,error}]=await Promise.all([
+      context.supabase.rpc('is_team_member',{_user_id:context.userId}),
+      context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'}),
+      context.supabase.from('team_members').select('display_name').eq('user_id',context.userId).eq('active',true).maybeSingle(),
+      context.supabase.from('availability_windows').select('*').eq('id',data.id).single(),
+    ]);
+    if(error||!w||!allowed)throw new Error('Plage inaccessible.');
+    const {data:member}=await context.supabase.from('team_members').select('display_name').eq('id',w.member_id).eq('active',true).single();
+    const practitioner=member?.display_name.toLowerCase();
+    if(!practitioner||!canEditCalendarUnavailability(Boolean(admin),me?.display_name,practitioner))throw new Error('Vous ne pouvez modifier que vos indisponibilités.');
+    const {syncAvailabilityWindow}=await import('./google-calendar.server');
+    return syncAvailabilityWindow(practitioner,w);
   });

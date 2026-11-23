@@ -31,12 +31,13 @@ export type ExternalCalendarEvent = {
   bookingId?: string;
   unavailability?: boolean;
   googleEventId?: string;
+  localWindowId?: string;
 };
 export function externalCalendarEvents(events: ExternalCalendarEvent[]) {
   return events.map(e => ({
     id: e.id, title: e.title || 'Occupé', start: e.start, end: e.end, allDay: e.allDay,
     classNames: ['patient-event', 'patient-external', e.practitioner ? `patient-${e.practitioner.toLowerCase()}` : 'patient-central'],
-    extendedProps: { external: true, bookingId:e.bookingId, practitioner: e.practitioner ?? 'Cabinet', statusLabel: 'Agenda Google', archived: false },
+    extendedProps: { external: true, bookingId:e.bookingId, practitioner: e.practitioner ?? 'Cabinet', statusLabel: e.localWindowId ? 'Indisponibilité enregistrée' : 'Agenda Google', archived: false },
   }));
 }
 

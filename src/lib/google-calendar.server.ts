@@ -1,4 +1,5 @@
 import { deduplicateCalendarOccurrences, isCalendarUnavailability, sameCalendarOccurrence } from "./external-calendar-policy";
+import { availabilityEventId, availabilityCalendarPeriod, type DatedWindow } from './availability-calendar';
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/google_calendar/calendar/v3";
 const HOLIDAYS = "fr.be#holiday@group.v.calendar.google.com";
 const TEAM_CALENDAR = "agenda.ocdp@gmail.com";
@@ -149,6 +150,24 @@ export async function listEvents(timeMin: string, timeMax: string) {
 
 export async function listTeamEvents(timeMin: string, timeMax: string) {
   return readCalendarSources(timeMin, timeMax, true);
+}
+
+/** Idempotent mirror of a saved dated off window, never an extra patient reservation. */
+export async function syncAvailabilityWindow(practitioner:string,w:DatedWindow) {
+  const calendarId=writeCalendarId(practitioner);if(!calendarId)throw new Error('Agenda introuvable.');
+  const id=availabilityEventId(w.id), base=`${GATEWAY_URL}/calendars/${encodeURIComponent(calendarId)}/events`;
+  const existing=await fetch(`${base}/${id}`,{headers:headers()});
+  if(!existing.ok&&existing.status!==404&&existing.status!==410)throw new Error(`Lecture Google impossible [${existing.status}]: ${await existing.text()}`);
+  const period=availabilityCalendarPeriod(w);
+  if(!w.active||w.kind!=='indisponible'||!period||w.sectors.length){
+    if(existing.ok){const r=await fetch(`${base}/${id}`,{method:'DELETE',headers:headers()});if(!r.ok&&r.status!==410)throw new Error(`Retrait Google impossible [${r.status}]: ${await r.text()}`);}
+    return {synced:false};
+  }
+  const body={summary:`Indisponibilité ${practitioner[0]?.toUpperCase()}${practitioner.slice(1)}`, ...period,transparency:'opaque',status:'confirmed',extendedProperties:{private:{ocdpWindowId:w.id}}};
+  let r=await fetch(existing.ok?`${base}/${id}`:base,{method:existing.ok?'PATCH':'POST',headers:headers(),body:JSON.stringify(existing.ok?body:{...body,id})});
+  if(r.status===409)r=await fetch(`${base}/${id}`,{method:'PATCH',headers:headers(),body:JSON.stringify(body)});
+  if(!r.ok)throw new Error(`Enregistrement Google impossible [${r.status}]: ${await r.text()}`);
+  return {synced:true};
 }
 
 export async function insertEvent(practitioner: string, body: Record<string, unknown>) {

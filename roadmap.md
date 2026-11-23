@@ -1,3 +1,8 @@
+# Corrections du 23 novembre à 12 h 14 UTC
+- [x] Indisponibilité Peggy du 26 novembre enregistrée à 12 h 03 retrouvée ; projection des plages datées et ligne journée entière ajoutées. Envoi depuis la vue Peggy connectée, ouverture en modification et affichage PC/GSM/Admin vérifiés ; Google confirme le 26 uniquement. 32 tests réussis ; nouvelle interface non publiée.
+- [x] Copies identiques Cronofy du 23 novembre retirées dans Peggy et Lucie ; lecture Google confirme un original par praticienne, horaires inchangés. Les nouvelles copies créées par Doctoranytime/Cronofy restent regroupées dans l’application ; les réglages externes d’import/copie n’ont pas été modifiés.
+- [x] Expliquer en français l’alerte de recherche Historique, sans corriger une alerte non demandée.
+
 # Corrections du 22 novembre 2026
 - [x] Panneau de réglage rappel retiré des vues praticiennes (rappels utiles conservés) ; numéro conservé après suggestion de rue et passage aux créneaux domicile vérifié. Recherche agenda inclut fiches sans RDV et réservations Google, avec statut annulé. Trilili : aucune fiche team_patients/bookings ; événement Cronofy du 23/11 14 h annulé dans Google le 22/11 à 15 h 22 belge, auteur/source de l’annulation non déterminable. Aucun rétablissement inventé.
 - [x] Copies Cronofy identiques regroupées visuellement ; 16/17/19/20 novembre = une indisponibilité Peggy par date, PC/GSM. Modifications Google réservées à la praticienne affectée ou Admin avec contrôle de version et notes préservées ; toutes copies identiques actualisées ensemble. Compte Peggy réel : essai passé modifié puis relu ; Admin vérifié ; essai supprimé (Google 204), aucun rendez-vous réel modifié. 32 tests réussis ; non publié.
