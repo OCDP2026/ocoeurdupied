@@ -30,7 +30,7 @@ import { TeamDocuments } from './team-documents';
 import { LegacyDriveImport } from './legacy-drive-import';
 import { TeamForcedList } from './team-forced-list';
 import type { Window } from '@/lib/availability';
-import { OcdpTeamWorkspaceMobile } from "./ocdp-mobile-workspace";
+import { OcdpTeamWorkspaceMobile, type AgendaItem, type PractitionerRole } from "./ocdp-mobile-workspace";
 const PatientCalendar=lazy(()=>import('./patient-calendar'));
 type Data=Awaited<ReturnType<typeof getTeamPeriod>>;
 type Booking=Data['bookings'][number];
@@ -66,6 +66,27 @@ export function TeamWorkspace({userId,children}:{userId:string;children?:React.R
  const visibleTabs=!adminView?[{id:'agenda',label:'Agenda',icon:CalendarDays},{id:'dossiers',label:'Patients',icon:FolderHeart},{id:'horaires',label:'Mes disponibilités',icon:Sun},{id:'facturation',label:'Ma facturation',icon:Receipt}]:[{id:'agenda',label:'Agenda',icon:CalendarDays},{id:'historique',label:'Historique',icon:Clock},{id:'dossiers',label:'Anamnèse',icon:FolderHeart},{id:'facturation',label:'Facturation',icon:Receipt},...(adminView?[{id:'forcage',label:'Forçages & transition',icon:Clock}]:[])];
 
  const priority=cabinetPresentNames(localDay(Date.now()),Date.now(),data.members,windows,data.bookings.filter(b=>b.status!=='cancelled'));
+ const filteredExternal=external.events.filter(e=>!member||e.practitioner?.toLowerCase()===member.display_name.toLowerCase());
+ const movedBookingIds=new Set(filteredExternal.flatMap(e=>e.bookingId?[e.bookingId]:[]));
+ const mobileRole:PractitionerRole=adminView?'admin':((['sophie','peggy','lucie'] as const).find(n=>n===(member??own)?.display_name.toLowerCase())??'sophie');
+ const mobileItems:AgendaItem[]=[
+  ...rows.filter(b=>b.status!=='cancelled'&&!movedBookingIds.has(b.id)).map(b=>({
+   id:`booking-${b.id}`,date:localDay(Date.parse(b.starts_at)),startTime:time(b.starts_at),endTime:time(b.ends_at),
+   title:`${b.last_name} ${b.first_name}`,location:b.location==='domicile'?'Domicile':'Cabinet',
+   practitioner:b.practitioner,bookingId:b.id,
+  })),
+  ...filteredExternal.flatMap((e):AgendaItem[]=>{
+   if(e.allDay){
+    const out:AgendaItem[]=[];let cur=e.start.slice(0,10);const limit=e.end.slice(0,10);
+    for(let i=0;i<45&&cur&&(!limit||cur<limit);i++){
+     out.push({id:`${e.id}-${cur}`,date:cur,startTime:'00:00',endTime:'23:59',title:e.title||'Indisponibilité',isAllDay:true,isUnavailable:Boolean(e.unavailability),externalId:e.id,...(e.practitioner?{practitioner:e.practitioner}:{}),...(e.location?{location:e.location}:{})});
+     const next=new Date(`${cur}T12:00:00Z`);next.setUTCDate(next.getUTCDate()+1);cur=next.toISOString().slice(0,10);
+    }
+    return out.length?out:[{id:e.id,date:e.start.slice(0,10),startTime:'00:00',endTime:'23:59',title:e.title||'Indisponibilité',isAllDay:true,isUnavailable:Boolean(e.unavailability),externalId:e.id,...(e.practitioner?{practitioner:e.practitioner}:{}),...(e.location?{location:e.location}:{})}];
+   }
+   return [{id:e.id,date:localDay(Date.parse(e.start)),startTime:time(e.start),endTime:time(e.end),title:e.title||'Rendez-vous',isUnavailable:Boolean(e.unavailability),externalId:e.id,...(e.practitioner?{practitioner:e.practitioner}:{}),...(e.location?{location:e.location}:{}),...(e.bookingId?{bookingId:e.bookingId}:{})}];
+  }),
+ ];
  const openExternal=(event:{id:string;start:string})=>{setStart(localDay(Date.parse(event.start)));setView('jour');setTab('agenda');setExternalFocusId(event.id);setSearchOpen(false);};
  const providerResults=(results:Awaited<ReturnType<typeof searchTeamCalendarEvents>>|undefined)=><ul className="grid gap-2">{(results??[]).filter(e=>adminView||e.practitioner.toLowerCase()===(member??own)?.display_name.toLowerCase()).map(e=><li key={e.id}>{e.status==='cancelled'?<p className="rounded-md border border-border bg-muted p-3">{e.title} · {dayFr(e.start)} · {time(e.start)} · {e.practitioner} · Annulé dans Google</p>:<Button variant="medicalOutline" className="h-auto w-full justify-start whitespace-normal" onClick={()=>openExternal(e)}>{e.title} · {dayFr(e.start)} · {time(e.start)} · {e.practitioner} · Agenda Google</Button>}</li>)}</ul>;
  const refresh=()=>{void loadExternal({data:{from,until:end}}).then(setExternal);void queryClient.invalidateQueries({queryKey:['all-booked-patients']});void queryClient.invalidateQueries({queryKey:['team-patients']});void load({data:{from,until:end,practitioners:[]}}).then(setData).catch(()=>setError('Actualisation interrompue.'));};
@@ -89,9 +110,8 @@ export function TeamWorkspace({userId,children}:{userId:string;children?:React.R
  {tab==='dossiers'&&<>{dossiers}{adminView&&<><AdminPatientDossiers search={search}/><LegacyDriveImport/></>}</>}
  {tab==='praticiennes'&&<><div className="flex flex-wrap gap-3">{data.members.map(m=><Button variant="ghost" className="planning-person" data-person={m.display_name.toLowerCase()} aria-pressed={person===m.id} key={m.id} onClick={()=>{setPerson(m.id);setSub('semaine');}}>{m.display_name}</Button>)}</div>{member&&<><h3 className="text-xl font-semibold">Espace de {member.display_name}</h3><div className="flex flex-wrap gap-2">{['semaine','maps','anamnese','facturation','fiches'].map(s=><Button key={s} variant={sub===s?'medical':'medicalOutline'} onClick={()=>setSub(s)}>{({semaine:'Agenda',maps:'Maps',anamnese:'Anamnèse',facturation:'Facturation',fiches:'Fiches techniques'})[s]}</Button>)}</div>{sub==='semaine'&&calendar}{sub==='maps'&&<TravelList rows={rows} />}{sub==='anamnese'&&dossiers}{sub==='facturation'&&<TeamBookings selectedName={member.display_name} />}{sub==='fiches'&&<TechnicalSheets />}</>}{children}</>}
  {!data.isAdmin&&tab==='agenda'&&<><TravelList rows={rows} /><TechnicalSheets /></>}
-<OcdpTeamWorkspaceMobile
-        role={adminView ? "admin" : "sophie"}/>
-       </div>;
+ {tab==='agenda'&&<OcdpTeamWorkspaceMobile role={mobileRole} canSwitchRole={data.isAdmin} selectedDate={start} items={mobileItems} onSelectDate={setStart} onSelectRole={r=>{if(!data.isAdmin)return;setPractitionerView(r==='admin'?'':`${r[0]?.toUpperCase()??''}${r.slice(1)}`);setTab('agenda');setPerson('');setPatientId('');}} onCreateAppointment={()=>{setTab('nouveau-rdv');setPatientId('');}} onOpenDossiers={()=>{setTab('dossiers');setPatientId('');}} onOpenAvailability={()=>{setTab('horaires');setPatientId('');}} onOpenBilling={()=>{setTab('facturation');setPatientId('');}} onSelectItem={item=>{if(item.bookingId){setPatientId(item.bookingId);}else if(item.externalId){setStart(item.date);setView('jour');setExternalFocusId(item.externalId);}}} />}
+ </div>;
 }
 function TravelList({rows}:{rows:Booking[]}){return <section className="grid gap-3"><h3 className="text-xl font-semibold">Trajets</h3>{rows.filter(b=>b.location==='domicile'&&b.status!=='cancelled').map(b=><div key={b.id} className="flex flex-wrap items-center gap-3 border-b border-border py-3"><span>{time(b.starts_at)} · {b.last_name} {b.first_name}</span><Button variant="medical" asChild><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.address)}`} target="_blank" rel="noreferrer"><MapPin />Google Maps</a></Button><Button variant="medical" asChild><a href={`https://waze.com/ul?q=${encodeURIComponent(b.address)}&navigate=yes`} target="_blank" rel="noreferrer">Waze</a></Button></div>)}</section>;}
 function TechnicalSheets(){return <section className="grid gap-3"><h3 className="text-xl font-semibold">Fiches techniques</h3>{techniques.map(t=><details key={t.title} className="border-b border-border py-3"><summary className="font-semibold">{t.title}</summary><p className="py-3">{t.text}</p></details>)}</section>;}
