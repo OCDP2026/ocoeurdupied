@@ -12,7 +12,7 @@ import { Pencil, X, CalendarOff } from 'lucide-react';
 const days = ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
 const kinds: Record<string,string> = { cabinet:'Cabinet', domicile:'Tournée à domicile', flexible:'Flexible', indisponible:'Jour off / indisponible' };
 type Member = { id: string; user_id: string | null; display_name: string; is_public: boolean };
-export function TeamAvailability({ admin, userId, selectedMember, initialWindowId, title = 'Mes disponibilités' }: { admin: boolean; userId: string; selectedMember?: string | undefined; initialWindowId?: string | undefined; title?: string }) {
+export function TeamAvailability({ admin, userId, selectedMember, initialWindowId, onInitialWindowOpened, title = 'Mes disponibilités' }: { admin: boolean; userId: string; selectedMember?: string | undefined; initialWindowId?: string | undefined; onInitialWindowOpened?: (() => void) | undefined; title?: string }) {
   const syncWindow=useServerFn(syncSavedAvailability);
   const [members,setMembers] = useState<Member[]>([]);
   const [member,setMember] = useState('');
@@ -43,7 +43,13 @@ export function TeamAvailability({ admin, userId, selectedMember, initialWindowI
     if (admin) { const { data: rows } = await supabase.from('bookings').select('id,starts_at,ends_at,practitioner').eq('location','cabinet').neq('status','cancelled').gte('starts_at',new Date().toISOString()).order('starts_at').limit(100); setOccupation(rows ?? []); }
   })(); }, [userId,admin,selectedMember]);
   useEffect(()=>{if(selectedMember){setMember(selectedMember);setSelected([selectedMember]);resetForm();}},[selectedMember]);
-  useEffect(()=>{const w=windows.find(w=>w.active&&w.id===initialWindowId);if(w){editWindow(w);setSelected([w.member_id]);}},[initialWindowId,windows]);
+  // L'identifiant à ouvrir est consommé une seule fois : sans cela, chaque rechargement de `windows`
+  // (après une sauvegarde) ou chaque retour sur l'onglet rouvrait l'éditeur et effaçait le message.
+  useEffect(()=>{
+    if(!initialWindowId)return;
+    const w=windows.find(w=>w.active&&w.id===initialWindowId);
+    if(w){editWindow(w);setSelected([w.member_id]);onInitialWindowOpened?.();}
+  },[initialWindowId,windows]);
   const toggleMember = (id: string) => setSelected(s => s.includes(id) ? (s.length > 1 ? s.filter(x => x !== id) : s) : [...s, id]);
   const shown = windows.filter(w => w.active && displayedIds.includes(w.member_id));
   const memberName = (id: string) => members.find(m => m.id === id)?.display_name ?? '';
