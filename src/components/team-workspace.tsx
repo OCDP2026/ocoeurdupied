@@ -30,6 +30,7 @@ import { TeamDocuments } from './team-documents';
 import { LegacyDriveImport } from './legacy-drive-import';
 import { TeamForcedList } from './team-forced-list';
 import type { Window } from '@/lib/availability';
+import { OcdpTeamWorkspaceMobile } from "./ocdp-mobile-workspace";
 const PatientCalendar=lazy(()=>import('./patient-calendar'));
 type Data=Awaited<ReturnType<typeof getTeamPeriod>>;
 type Booking=Data['bookings'][number];
@@ -88,7 +89,9 @@ export function TeamWorkspace({userId,children}:{userId:string;children?:React.R
  {tab==='dossiers'&&<>{dossiers}{adminView&&<><AdminPatientDossiers search={search}/><LegacyDriveImport/></>}</>}
  {tab==='praticiennes'&&<><div className="flex flex-wrap gap-3">{data.members.map(m=><Button variant="ghost" className="planning-person" data-person={m.display_name.toLowerCase()} aria-pressed={person===m.id} key={m.id} onClick={()=>{setPerson(m.id);setSub('semaine');}}>{m.display_name}</Button>)}</div>{member&&<><h3 className="text-xl font-semibold">Espace de {member.display_name}</h3><div className="flex flex-wrap gap-2">{['semaine','maps','anamnese','facturation','fiches'].map(s=><Button key={s} variant={sub===s?'medical':'medicalOutline'} onClick={()=>setSub(s)}>{({semaine:'Agenda',maps:'Maps',anamnese:'Anamnèse',facturation:'Facturation',fiches:'Fiches techniques'})[s]}</Button>)}</div>{sub==='semaine'&&calendar}{sub==='maps'&&<TravelList rows={rows} />}{sub==='anamnese'&&dossiers}{sub==='facturation'&&<TeamBookings selectedName={member.display_name} />}{sub==='fiches'&&<TechnicalSheets />}</>}{children}</>}
  {!data.isAdmin&&tab==='agenda'&&<><TravelList rows={rows} /><TechnicalSheets /></>}
- </div>;
+<OcdpTeamWorkspaceMobile
+        role={adminView ? "admin" : "sophie"}/>
+       </div>;
 }
 function TravelList({rows}:{rows:Booking[]}){return <section className="grid gap-3"><h3 className="text-xl font-semibold">Trajets</h3>{rows.filter(b=>b.location==='domicile'&&b.status!=='cancelled').map(b=><div key={b.id} className="flex flex-wrap items-center gap-3 border-b border-border py-3"><span>{time(b.starts_at)} · {b.last_name} {b.first_name}</span><Button variant="medical" asChild><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.address)}`} target="_blank" rel="noreferrer"><MapPin />Google Maps</a></Button><Button variant="medical" asChild><a href={`https://waze.com/ul?q=${encodeURIComponent(b.address)}&navigate=yes`} target="_blank" rel="noreferrer">Waze</a></Button></div>)}</section>;}
 function TechnicalSheets(){return <section className="grid gap-3"><h3 className="text-xl font-semibold">Fiches techniques</h3>{techniques.map(t=><details key={t.title} className="border-b border-border py-3"><summary className="font-semibold">{t.title}</summary><p className="py-3">{t.text}</p></details>)}</section>;}
