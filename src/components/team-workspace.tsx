@@ -17,7 +17,7 @@ import { searchTeamAppointments } from '@/lib/team-appointment-search.functions'
 import { getTeamCalendarEvents, searchTeamCalendarEvents } from '@/lib/team-calendar.functions';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Input } from '@/components/ui/input';import { OcdpTeamWorkspaceMobile } from "./ocdp-team-workspace-mobile";
 import { TeamAvailability } from './team-availability';
 import { TeamBookings,BookingHistory } from './team-bookings';
 import { exportTeamPdf } from '@/lib/team-exports';
@@ -73,22 +73,205 @@ export function TeamWorkspace({userId,children}:{userId:string;children?:React.R
  const searchPanel=searchOpen&&<div className="grid gap-3 rounded-lg border border-border p-4" role="search" aria-label="Recherche dans l’agenda"><form className="flex flex-wrap items-center gap-2" onSubmit={e=>{e.preventDefault();runAgendaSearch();}}><Input aria-label="Nom, prénom ou date de naissance" placeholder="Nom, prénom ou date de naissance (ex. 12/03/1965)" value={agendaQuery} onChange={e=>setAgendaQuery(e.target.value)} className="max-w-xs" autoFocus /><Button type="submit" variant="medical" disabled={searching||agendaQuery.trim().length<2}>{searching?'Recherche…':'Rechercher'}</Button><Button type="button" variant="ghost" onClick={()=>{setSearchOpen(false);setAgendaResults(null);setAgendaQuery('');}}>Fermer</Button></form>{agendaResults&&(agendaResults.length?<ul className="grid gap-2">{agendaResults.map(b=><li key={b.id}><Button variant="medicalOutline" className="w-full justify-start" onClick={()=>openResult(b)}>{b.status==='saved'?'Fiche patient':`${dayFr(b.starts_at)} · ${time(b.starts_at)}`} · {b.last_name} {b.first_name} · {b.practitioner}{b.status==='cancelled'?' · Annulé':''}</Button></li>)}</ul>:<p>Aucune fiche enregistrée ne correspond à cette recherche.</p>)}{agendaCalendarQuery.isFetching&&<p>Recherche dans Google…</p>}{agendaCalendarQuery.error&&<p role="alert">L’agenda Google ne peut pas être recherché pour le moment.</p>}{providerResults(agendaCalendarQuery.data)}</div>;
  const calendar=<><div className={`patient-calendar-toolbar${adminView?'':' practitioner-calendar-toolbar'}`}><div className="flex flex-wrap items-center gap-2"><Button variant="medicalOutline" size="icon" aria-label="Période précédente" onClick={()=>setStart(shiftDate(start,view,-1))}><ChevronLeft /></Button><Button variant="medicalOutline" onClick={()=>setStart(localDay(Date.now()))}>Aujourd’hui</Button><Button variant="medicalOutline" size="icon" aria-label="Période suivante" onClick={()=>setStart(shiftDate(start,view,1))}><ChevronRight /></Button><Input type="date" aria-label="Date de l’agenda" className="w-auto" value={start} onChange={e=>{if(e.target.value)setStart(e.target.value);}} /><Button variant="medicalOutline" size="icon" aria-label="Rechercher un rendez-vous ou un patient" aria-pressed={searchOpen} onClick={()=>setSearchOpen(o=>!o)}><Search /></Button></div><div className="flex gap-2" aria-label="Vue du calendrier">{(['jour','semaine','mois'] as const).map(v=><Button key={v} variant={view===v?'medical':'medicalOutline'} aria-pressed={view===v} onClick={()=>setView(v)}>{v==='jour'?'Jour':v==='semaine'?'Semaine':'Mois'}</Button>)}</div></div>{searchPanel}{external.error&&<p role="status" className="text-sm text-muted-foreground">{external.error}</p>}<ClientOnly fallback={<p>Chargement du calendrier…</p>}><Suspense fallback={<p>Chargement du calendrier…</p>}><PatientCalendar date={start} view={view} bookings={rows} history={data.history.filter(h=>!member||h.practitioner.toLowerCase()===member.display_name.toLowerCase())} onSaved={refresh} onOpenAvailability={id=>{setAvailabilityId(id);setTab('horaires');}} onOpenPatient={id=>{setPatientId(id);}} onOpenSavedPatient={id=>{setPatientId('');setSearch('');setSavedPatientId(id);setTab('dossiers');}} focusId={focusId} externalFocusId={externalFocusId} external={external.events.filter(e=>!member||e.practitioner?.toLowerCase()===member.display_name.toLowerCase())} defaultPractitioner={(['Peggy','Lucie','Sophie'] as const).find(n=>n===(member??own)?.display_name)} adminView={adminView}/></Suspense></ClientOnly></>;
  const patientRows=(patientQuery.data??[]).filter(b=>b.status!=='saved').filter(b=>!(!adminView&&(member??own)?.display_name&&b.practitioner.toLowerCase()!==(member??own)?.display_name.toLowerCase())).filter((b,i,all)=>all.findIndex(r=>r.last_name.toLowerCase()===b.last_name.toLowerCase()&&r.first_name.toLowerCase()===b.first_name.toLowerCase()&&r.birth_date===b.birth_date)===i);
- const dossiers=<>{calendarSearchQuery.isFetching&&<p>Recherche des réservations Google…</p>}{calendarSearchQuery.error&&<p role="alert">La recherche Google est momentanément indisponible.</p>}{providerResults(calendarSearchQuery.data)}{patientQuery.isLoading&&<p role="status">Chargement des patients…</p>}{patientQuery.error&&<p role="alert">Recherche indisponible.</p>}<ul className="grid gap-3">{patientRows.map(b=><li key={b.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3"><span>{b.last_name.toUpperCase()} {b.first_name} · {dayFr(b.birth_date)}</span><PatientQuickActions phone={b.phone} address={b.address} bookingId={b.id}/></li>)}</ul><TeamPatientsWithoutBooking initialOpenId={savedPatientId} search={search} adminView={adminView} practitioner={adminView?undefined:member?.display_name??own?.display_name}/></>;
- return <div className="team-workspace grid gap-6"><header className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-2xl font-semibold">{adminView?'Administration':practitionerView?`Praticienne ${practitionerView}`:'Mon espace'}</h2><Button variant="ghost" onClick={async()=>{await queryClient.cancelQueries();queryClient.clear();await supabase.auth.signOut();await navigate({to:'/admin',replace:true});}}><LogOut />Se déconnecter</Button></header>{data.isAdmin&&<div className="flex flex-wrap items-center gap-2" aria-label="Choisir la vue équipe">{['','Sophie','Peggy','Lucie'].map(name=><Button key={name||'admin'} variant={practitionerView===name?'medical':'medicalOutline'} aria-pressed={practitionerView===name} onClick={()=>{setPractitionerView(name);setTab('agenda');setPerson('');setPatientId('');}}>{name?`Vue ${name}`:'Vue Admin'}</Button>)}</div>}{<div className="team-patient-search"><div className="team-search-control"><Input aria-label="Rechercher un patient" placeholder="Nom, prénom ou naissance" value={search} onChange={e=>{setSavedPatientId('');setSearch(e.target.value);setTab('dossiers');}} onFocus={()=>setTab('dossiers')} /><Button variant="medicalOutline" size="icon" aria-label="Lancer la recherche patient" onClick={()=>{setTab('dossiers');setPatientId('');}}><Search /></Button></div><Button className="action-create-patient" variant="medicalOutline" onClick={()=>{setTab('nouveau');setPatientId('');}}><Plus />Créer patient</Button><Button className="action-create-appointment" variant="medicalOutline" onClick={()=>{setTab('nouveau-rdv');setPatientId('');}}><CalendarDays />Créer Nouveau RDV</Button><Button className="action-locality" variant="medicalOutline" onClick={()=>{setTab('localites');setPatientId('');}}><MapPin />Disponibilités par commune</Button></div>}<nav className={`team-tabs${adminView?'':' team-tabs-practitioner'}`} aria-label="Espace privé">{visibleTabs.map(t=><Button key={t.id} data-tab={t.id} variant={tab===t.id?'medical':'medicalOutline'} aria-pressed={tab===t.id} onClick={()=>{setTab(t.id);setPatientId('');setSearchOpen(false);setPerson('');setSub('semaine');setView(initialAgendaView);setStart(localDay(Date.now()));}}><t.icon className="size-5 shrink-0" /><span>{t.label}</span></Button>)}{adminView&&<><Button variant="medicalOutline" onClick={()=>setReview(true)}>AVIS PS</Button><Button variant="medicalOutline" asChild><a href="https://ocoeurdupied.be" target="_blank" rel="noreferrer">Site Web ↗</a></Button></>}</nav>{review&&<TeamReview onClose={()=>setReview(false)}/>}
- <TeamAppointmentReminders showSettings={false} key={practitionerView||'admin'} practitioner={adminView?'':(member??own)?.display_name??''} onOpen={date=>{setStart(localDay(Date.parse(date)));setView('jour');setTab('agenda');}}/>
- {tab==='localites'&&<TeamLocalityAvailability key={practitionerView||own?.display_name||'admin'} practitioner={(['peggy','lucie','sophie'] as const).find(n=>n===(member??own)?.display_name.toLowerCase())} adminView={adminView} onChoose={timestamp=>{setStart(localDay(timestamp));setView('jour');setTab('agenda');}}/>}
- {tab==='nouveau-rdv'&&<section className="grid gap-3"><h3 className="text-xl font-semibold">Créer Nouveau RDV</h3><TeamAppointmentEditor initiallyOpen initialPractitioner={(['Peggy','Lucie','Sophie'] as const).find(n=>n===(member??own)?.display_name)} {...(!adminView&&(member??own)?.display_name?{onlyPractitioner:(member??own)?.display_name.toLowerCase() as 'peggy'|'lucie'|'sophie'}:{})} adminView={adminView} onSaved={refresh}/></section>}
- {tab==='nouveau'&&<TeamPatientCreate practitioner={(['Peggy','Lucie','Sophie'] as const).find(n=>n===(member??own)?.display_name)} adminView={adminView} onSaved={refresh}/>}
- 
- {tab==='agenda'&&<>{calendar}<TeamAgendaAlerts/>{!adminView?<Button variant="medicalOutline" onClick={()=>setTab('horaires')}><Sun />Mes disponibilités</Button>:<><div className="flex flex-wrap gap-2" aria-label="Praticiennes">{['Sophie','Peggy','Lucie'].map(name=><span key={name} className="planning-person" data-person={name.toLowerCase()}>{name}</span>)}</div><section className="patient-calendar-settings grid gap-4 border-t border-border pt-4" aria-label="Horaires et gestion de l’équipe"><h3 className="font-semibold">Horaires & gestion de l’équipe</h3><div className="flex flex-wrap gap-2">{settingsTabs.filter(t=>adminView||t.id==='horaires').filter(t=>['horaires','demi','praticiennes'].includes(t.id)).map(t=><Button key={t.id} variant="medicalOutline" onClick={()=>setTab(t.id)}>{t.label}</Button>)}</div><div className="flex flex-wrap gap-2" aria-label="Filtrer l’équipe"><Button variant={!person?'medical':'medicalOutline'} onClick={()=>setPerson('')}>Toute l’équipe</Button>{data.members.filter((m,i,all)=>all.findIndex(n=>n.display_name===m.display_name)===i).map(m=><Button key={m.id} variant={person===m.id?'medical':'medicalOutline'} onClick={()=>setPerson(m.id)}>{m.display_name}</Button>)}</div><p>Cabinet · urgences sur place : {priority.length?priority.join(', '):'aucune praticienne positionnée actuellement'}</p><details><summary>Suivi des rendez-vous</summary><Button variant="medicalOutline" disabled={!rows.length} onClick={()=>void exportTeamPdf('Suivi des rendez-vous',['Date','Heure','Patient','Praticienne','Lieu','Situation'],rows.map(b=>[localDay(Date.parse(b.starts_at)),time(b.starts_at),`${b.last_name} ${b.first_name}`,b.practitioner,b.location,b.status==='cancelled'?'Annulé':'Confirmé']),`suivi-${start}.pdf`).catch(()=>setError('Le PDF ne peut pas être préparé.'))}><Download />PDF du suivi</Button><ul className="grid gap-4">{rows.map(b=><li key={b.id} className="border-b border-border pb-4"><p>{localDay(Date.parse(b.starts_at))} · {time(b.starts_at)} · {b.last_name} {b.first_name} · {b.practitioner}</p><details><summary>Historique des actions</summary><BookingHistory bookingId={b.id}/></details></li>)}</ul></details></section></>}</>}
- {['horaires','demi'].includes(tab)&&<TeamAvailability initialWindowId={availabilityId} onInitialWindowOpened={()=>setAvailabilityId('')} admin={adminView} userId={userId} selectedMember={!adminView ? (member ?? own)?.id : undefined} title={!adminView ? "Mes disponibilités" : tab==='demi'?'Demi-journées & Horaires libres':'Horaires Praticiennes'} />}
- {tab==='facturation'&&<div className="grid gap-5"><div className="billing-subtabs" aria-label="Facturation"><Button variant={billingView==='prestations'?'medical':'medicalOutline'} aria-pressed={billingView==='prestations'} onClick={()=>setBillingView('prestations')}>Prestations & comptabilité</Button><Button variant={billingView==='documents'?'medical':'medicalOutline'} aria-pressed={billingView==='documents'} onClick={()=>setBillingView('documents')}>Factures & reçus</Button></div>{billingView==='documents'?<TeamDocuments admin={adminView} selectedName={practitionerView||undefined}/>:<TeamBookings selectedName={adminView?undefined:member?.display_name??own?.display_name} />}</div>}
- {tab==='forcage'&&adminView&&<TeamForcedList/>}
- {tab==='historique'&&<TeamAppointmentHistory search={search} selectedName={adminView?undefined:member?.display_name??own?.display_name} />}
- {tab==='dossiers'&&<>{dossiers}{adminView&&<><AdminPatientDossiers search={search}/><LegacyDriveImport/></>}</>}
- {tab==='praticiennes'&&<><div className="flex flex-wrap gap-3">{data.members.map(m=><Button variant="ghost" className="planning-person" data-person={m.display_name.toLowerCase()} aria-pressed={person===m.id} key={m.id} onClick={()=>{setPerson(m.id);setSub('semaine');}}>{m.display_name}</Button>)}</div>{member&&<><h3 className="text-xl font-semibold">Espace de {member.display_name}</h3><div className="flex flex-wrap gap-2">{['semaine','maps','anamnese','facturation','fiches'].map(s=><Button key={s} variant={sub===s?'medical':'medicalOutline'} onClick={()=>setSub(s)}>{({semaine:'Agenda',maps:'Maps',anamnese:'Anamnèse',facturation:'Facturation',fiches:'Fiches techniques'})[s]}</Button>)}</div>{sub==='semaine'&&calendar}{sub==='maps'&&<TravelList rows={rows} />}{sub==='anamnese'&&dossiers}{sub==='facturation'&&<TeamBookings selectedName={member.display_name} />}{sub==='fiches'&&<TechnicalSheets />}</>}{children}</>}
- {!data.isAdmin&&tab==='agenda'&&<><TravelList rows={rows} /><TechnicalSheets /></>}
- </div>;
+ const mappedAppointments = (data?.bookings ?? []).map((b: any) => ({
+    id: String(b.id),
+    patientId: b.patientId ? String(b.patientId) : undefined,
+    patientName: String(b.patientName ?? b.patient_name ?? "Patient"),
+    birthDate: b.birthDate ?? b.birth_date ?? "",
+    postalCodeOrPlace: b.postalCode ?? b.postal_code ?? b.commune ?? "",
+    address: String(b.address ?? ""),
+    date: String(b.date ?? selectedDate ?? ""),
+    startTime: String(b.startTime ?? b.start_time ?? "08:00"),
+    endTime: String(b.endTime ?? b.end_time ?? "08:45"),
+    practitioner: (["peggy", "lucie", "sophie"].includes(
+      String(b.practitioner ?? "").toLowerCase()
+    )
+      ? String(b.practitioner).toLowerCase()
+      : "peggy") as "peggy" | "lucie" | "sophie",
+    careType: b.careType ?? b.care_type ?? "",
+    isOff: Boolean(b.isOff ?? b.is_off ?? false),
+  }));
+
+  const currentPractitioner = (
+    ["peggy", "lucie", "sophie"].includes(
+      String(practitionerView ?? "").toLowerCase()
+    )
+      ? String(practitionerView).toLowerCase()
+      : "peggy"
+  ) as "peggy" | "lucie" | "sophie";
+
+  return (
+    <div className="team-workspace grid gap-6">
+      <OcdpTeamWorkspaceMobile
+        appointments={mappedAppointments}
+        defaultPractitioner={currentPractitioner}
+        onSelectCreateTab={(date, practitioner) => {
+          setStart(new Date(`${date}T12:00:00Z`));
+          setTab("create");
+          if (practitioner) {
+            setPractitionerView(practitioner);
+          }
+        }}
+        onOpenPatientQuickActions={(appt) => {
+          if (appt.patientId) {
+            setSavedPatientId(appt.patientId);
+          }
+          setTab("dossiers");
+        }}
+        onOpenBillingTab={() => {
+          setTab("facturation");
+        }}
+        secondaryToolsContent={
+          <div className="space-y-4">
+            <header className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-xl font-bold">
+                {adminView
+                  ? "Administration"
+                  : (member?.name ?? member?.display_name ?? "")}
+              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <TeamAppointmentReminders
+                  showSettings={false}
+                  key={`${practitionerView || "admin"}`}
+                  practitioner={
+                    adminView ? undefined : member?.name || member?.display_name
+                  }
+                  onOpen={(date) => {
+                    setStart(new Date(`${date}T12:00:00Z`));
+                    setTab("agenda");
+                  }}
+                />
+                {tab === "localites" && (
+                  <TeamLocalityAvailability
+                    key={`${practitionerView || "own"}`}
+                    displayName={
+                      adminView ? "admin" : member?.name || member?.display_name
+                    }
+                    practitioner={
+                      (["peggy", "lucie", "sophie"] as const).find(
+                        (p) =>
+                          (member?.name || member?.display_name || "")
+                            .toLowerCase()
+                            .includes(p)
+                      ) ||
+                      (adminView ? "admin" : undefined)
+                    }
+                  />
+                )}
+                {tab === "agenda" && (
+                  <TeamLocalityAvailability
+                    key={`${practitionerView || "own"}`}
+                    displayName={
+                      adminView ? "admin" : member?.name || member?.display_name
+                    }
+                    practitioner={
+                      (["peggy", "lucie", "sophie"] as const).find(
+                        (p) =>
+                          (member?.name || member?.display_name || "")
+                            .toLowerCase()
+                            .includes(p)
+                      ) ||
+                      (adminView ? "admin" : undefined)
+                    }
+                  />
+                )}
+                {tab === "agenda" && calendarView === "week" && !adminView && (
+                  <Button
+                    variant="medicalOutline"
+                    onClick={() => {
+                      setTab("horaires");
+                    }}
+                  >
+                    Voir disponibilités
+                  </Button>
+                )}
+                {tab === "facturation" && (
+                  <div className="grid gap-1">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="billing-status"
+                        aria-label="Facturation"
+                      >
+                        Facturation
+                      </span>
+                      <Button
+                        variant={billingView === "prestations" ? "default" : "outline"}
+                        onClick={() => setBillingView("prestations")}
+                      >
+                        Prestations
+                      </Button>
+                    </div>
+                  </div>
+                )}
+                {tab === "horaires" && !adminView && (
+                  <Button
+                    variant="medicalOutline"
+                    onClick={() => setTab("agenda")}
+                  >
+                    Retour à l'agenda
+                  </Button>
+                )}
+              </div>
+            </header>
+
+            {tab === "historique" && (
+              <BookingHistory
+                search={search}
+                onSelect={(id) => {
+                  setSavedPatientId(id);
+                  setTab("dossiers");
+                }}
+              />
+            )}
+
+            {tab === "dossiers" && (
+              <div className="space-y-4">
+                <AdminPatientDossiers search={search} />
+                <TeamPatientsWithoutBooking search={search} />
+              </div>
+            )}
+
+            {tab === "create" && !adminView && (
+              <div className="grid gap-3">
+                <h3 className="text-lg font-semibold">Créer un rendez-vous</h3>
+                <TeamPatientCreate
+                  practitioner={
+                    (["peggy", "lucie", "sophie"] as const).find(
+                      (p) =>
+                        (member?.name || member?.display_name || "")
+                          .toLowerCase()
+                          .includes(p)
+                    ) ||
+                    (adminView ? "admin" : undefined)
+                  }
+                />
+              </div>
+            )}
+
+            {tab === "praticiens" && (
+              <div className="flex flex-wrap gap-2">
+                {data.members.map((m) => (
+                  <Button
+                    key={m.id ?? m.user_id ?? m.name}
+                    variant="ghost"
+                    className="planning-person"
+                    data-person={m.name ?? m.display_name}
+                  >
+                    {m.name ?? m.display_name}
+                  </Button>
+                ))}
+              </div>
+            )}
+
+            {data.isTechnical && tab === "agenda" && (
+              <TrajetsList rows={rows} />
+            )}
+            {data.isTechnical && <TechnicalEvents />}
+          </div>
+        }
+      />
+    </div>
+  );
 }
 function TravelList({rows}:{rows:Booking[]}){return <section className="grid gap-3"><h3 className="text-xl font-semibold">Trajets</h3>{rows.filter(b=>b.location==='domicile'&&b.status!=='cancelled').map(b=><div key={b.id} className="flex flex-wrap items-center gap-3 border-b border-border py-3"><span>{time(b.starts_at)} · {b.last_name} {b.first_name}</span><Button variant="medical" asChild><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.address)}`} target="_blank" rel="noreferrer"><MapPin />Google Maps</a></Button><Button variant="medical" asChild><a href={`https://waze.com/ul?q=${encodeURIComponent(b.address)}&navigate=yes`} target="_blank" rel="noreferrer">Waze</a></Button></div>)}</section>;}
 function TechnicalSheets(){return <section className="grid gap-3"><h3 className="text-xl font-semibold">Fiches techniques</h3>{techniques.map(t=><details key={t.title} className="border-b border-border py-3"><summary className="font-semibold">{t.title}</summary><p className="py-3">{t.text}</p></details>)}</section>;}
