@@ -1,7 +1,10 @@
 import React, { useMemo, useState } from "react";
 
+export type MobileWorkspaceRole = "admin" | "sophie" | "peggy" | "lucie";
+
 export interface MobileWorkspaceBooking {
   id: string | number;
+  date?: string;
   startTime: string;
   endTime: string;
   title: string;
@@ -9,21 +12,28 @@ export interface MobileWorkspaceBooking {
   practitioner?: "Sophie" | "Peggy" | "Lucie" | "Admin" | string;
   badgeText?: string;
   isOff?: boolean;
+  isAllDay?: boolean;
+  bookingId?: string;
+  externalId?: string;
   onClick?: () => void;
 }
 
 export interface OcdpTeamWorkspaceMobileProps {
-  role?: "admin" | "sophie" | "peggy" | "lucie";
+  role?: MobileWorkspaceRole;
+  canSwitchRole?: boolean;
+  onSelectRole?: (role: MobileWorkspaceRole) => void;
   practitionerName?: string;
   bookings?: MobileWorkspaceBooking[];
-  selectedDate?: Date;
+  selectedDate?: Date | string;
   onChangeDate?: (date: Date) => void;
+  onSelectDateIso?: (isoDate: string) => void;
   viewMode?: "day" | "week" | "month";
   onChangeViewMode?: (mode: "day" | "week" | "month") => void;
   activeSection?: "agenda" | "patients" | "availability" | "billing";
   onChangeSection?: (section: "agenda" | "patients" | "availability" | "billing") => void;
   searchQuery?: string;
   onSearchChange?: (q: string) => void;
+  onSearchSubmit?: (q: string) => void;
   onCreatePatient?: () => void;
   onCreateAppointment?: () => void;
   onLocalityAvailability?: () => void;
@@ -31,22 +41,51 @@ export interface OcdpTeamWorkspaceMobileProps {
   onSelectBooking?: (booking: MobileWorkspaceBooking) => void;
 }
 
-function formatDateFr(date: Date): string {
-  return date.toLocaleDateString("fr-BE", {
+function toValidDate(value?: Date | string): Date {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return value;
+  }
+  if (typeof value === "string") {
+    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+    if (isoMatch) {
+      const y = Number(isoMatch[1]);
+      const m = Number(isoMatch[2]);
+      const d = Number(isoMatch[3]);
+      return new Date(y, m - 1, d, 12, 0, 0);
+    }
+    const parsed = new Date(value);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed;
+    }
+  }
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0);
+}
+
+function toIsoDay(date: Date | string): string {
+  const d = toValidDate(date);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function formatDateFr(date: Date | string): string {
+  return toValidDate(date).toLocaleDateString("fr-BE", {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
   });
 }
 
-function formatLongDayFr(date: Date): string {
-  const formatted = date.toLocaleDateString("fr-BE", {
+function formatLongDayFr(date: Date | string): string {
+  const formatted = toValidDate(date).toLocaleDateString("fr-BE", {
     day: "numeric",
     month: "long",
     weekday: "long",
   });
   const parts = formatted.split(" ");
-  if (parts.length >= 3) {
+  if (parts.length >= 3 && parts[0]) {
     const weekday = parts[0];
     const rest = parts.slice(1).join(" ");
     return `${rest} ${weekday}`;
@@ -54,10 +93,31 @@ function formatLongDayFr(date: Date): string {
   return formatted;
 }
 
-function addDays(date: Date, delta: number): Date {
-  const next = new Date(date);
+function addDays(date: Date | string, delta: number): Date {
+  const next = new Date(toValidDate(date));
   next.setDate(next.getDate() + delta);
   return next;
+}
+
+function shiftPeriod(date: Date | string, view: "day" | "week" | "month", delta: number): Date {
+  const next = new Date(toValidDate(date));
+  if (view === "month") {
+    next.setDate(1);
+    next.setMonth(next.getMonth() + delta);
+    return next;
+  }
+  next.setDate(next.getDate() + delta * (view === "week" ? 7 : 1));
+  return next;
+}
+
+function weekRangeIso(date: Date): { start: string; end: string } {
+  const base = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12, 0, 0);
+  const mondayOffset = (base.getDay() + 6) % 7;
+  const start = new Date(base);
+  start.setDate(base.getDate() - mondayOffset);
+  const end = new Date(start);
+  end.setDate(start.getDate() + 6);
+  return { start: toIsoDay(start), end: toIsoDay(end) };
 }
 
 function getBadgeLabel(booking: MobileWorkspaceBooking): string {
@@ -76,46 +136,60 @@ function isLucieBadge(booking: MobileWorkspaceBooking): boolean {
 
 export const OcdpTeamWorkspaceMobile: React.FC<OcdpTeamWorkspaceMobileProps> = ({
   role = "sophie",
+  canSwitchRole = false,
+  onSelectRole,
   practitionerName,
   bookings = [],
   selectedDate: controlledDate,
   onChangeDate,
+  onSelectDateIso,
   viewMode: controlledView,
   onChangeViewMode,
   activeSection: controlledSection,
   onChangeSection,
   searchQuery: controlledSearch,
   onSearchChange,
+  onSearchSubmit,
   onCreatePatient,
   onCreateAppointment,
   onLocalityAvailability,
   onLogout,
   onSelectBooking,
 }) => {
-  const [internalRole, setInternalRole] = useState<string>(role);
-  const [internalDate, setInternalDate] = useState<Date>(controlledDate ?? new Date(2026, 10, 25));
+  const [internalRole, setInternalRole] = useState<MobileWorkspaceRole>(role);
+  const [internalDate, setInternalDate] = useState<Date>(() => toValidDate(controlledDate));
   const [internalView, setInternalView] = useState<"day" | "week" | "month">(controlledView ?? "day");
   const [internalSection, setInternalSection] = useState<"agenda" | "patients" | "availability" | "billing">(
     controlledSection ?? "agenda"
   );
   const [internalSearch, setInternalSearch] = useState<string>(controlledSearch ?? "");
 
-  const currentDate = controlledDate ?? internalDate;
+  const currentRole: MobileWorkspaceRole = canSwitchRole && !onSelectRole ? internalRole : role;
+  const currentDate = controlledDate !== undefined ? toValidDate(controlledDate) : internalDate;
+  const currentDateIso = toIsoDay(currentDate);
   const currentView = controlledView ?? internalView;
   const currentSection = controlledSection ?? internalSection;
   const currentSearch = controlledSearch ?? internalSearch;
 
   const activeRoleLabel = useMemo(() => {
     if (practitionerName) return practitionerName;
-    if (internalRole === "admin") return "Admin";
-    if (internalRole === "peggy") return "Praticienne Peggy";
-    if (internalRole === "lucie") return "Praticienne Lucie";
+    if (currentRole === "admin") return "Admin";
+    if (currentRole === "peggy") return "Praticienne Peggy";
+    if (currentRole === "lucie") return "Praticienne Lucie";
     return "Praticienne Sophie";
-  }, [internalRole, practitionerName]);
+  }, [currentRole, practitionerName]);
 
   const setDateSafe = (d: Date) => {
-    setInternalDate(d);
-    onChangeDate?.(d);
+    const valid = toValidDate(d);
+    setInternalDate(valid);
+    onChangeDate?.(valid);
+    onSelectDateIso?.(toIsoDay(valid));
+  };
+
+  const setRoleSafe = (nextRole: MobileWorkspaceRole) => {
+    if (!canSwitchRole) return;
+    setInternalRole(nextRole);
+    onSelectRole?.(nextRole);
   };
 
   const setViewSafe = (v: "day" | "week" | "month") => {
@@ -135,21 +209,49 @@ export const OcdpTeamWorkspaceMobile: React.FC<OcdpTeamWorkspaceMobileProps> = (
 
   const filteredBookings = useMemo(() => {
     const q = currentSearch.trim().toLowerCase();
-    return bookings.filter((b) => {
-      const matchesRole =
-        internalRole === "admin" ||
-        !b.practitioner ||
-        b.practitioner.toLowerCase() === internalRole.toLowerCase();
-      const matchesSearch =
-        !q ||
-        b.title.toLowerCase().includes(q) ||
-        (b.subtitle && b.subtitle.toLowerCase().includes(q));
-      return matchesRole && matchesSearch;
-    });
-  }, [bookings, internalRole, currentSearch]);
+    const week = weekRangeIso(currentDate);
+    const monthPrefix = currentDateIso.slice(0, 7);
+
+    return bookings
+      .filter((b) => {
+        const matchesRole =
+          currentRole === "admin" ||
+          !b.practitioner ||
+          b.practitioner.toLowerCase() === currentRole.toLowerCase();
+        const matchesSearch =
+          !q ||
+          b.title.toLowerCase().includes(q) ||
+          (b.subtitle && b.subtitle.toLowerCase().includes(q));
+        const matchesPeriod =
+          !b.date ||
+          (currentView === "day"
+            ? b.date === currentDateIso
+            : currentView === "week"
+              ? b.date >= week.start && b.date <= week.end
+              : b.date.startsWith(monthPrefix));
+        return matchesRole && matchesSearch && matchesPeriod;
+      })
+      .sort((a, b) => {
+        const dateCmp = (a.date ?? "").localeCompare(b.date ?? "");
+        if (dateCmp !== 0) return dateCmp;
+        if (Boolean(a.isAllDay) !== Boolean(b.isAllDay)) return a.isAllDay ? -1 : 1;
+        return a.startTime.localeCompare(b.startTime);
+      });
+  }, [bookings, currentRole, currentSearch, currentDate, currentDateIso, currentView]);
+
+  const periodHeading = useMemo(() => {
+    if (currentView === "month") {
+      return currentDate.toLocaleDateString("fr-BE", { month: "long", year: "numeric" });
+    }
+    if (currentView === "week") {
+      const { start, end } = weekRangeIso(currentDate);
+      return `Semaine du ${formatDateFr(start)} au ${formatDateFr(end)}`;
+    }
+    return formatLongDayFr(currentDate);
+  }, [currentDate, currentView]);
 
   return (
-    <div className="min-h-screen bg-[#f7f7f5] text-[#1f2924] pb-10">
+    <div className="min-w-0 max-w-full overflow-x-hidden bg-[#f7f7f5] text-[#1f2924] pb-10">
       <div className="px-4 pt-4 pb-3 space-y-3 border-b border-black/10 bg-[#f7f7f5]">
         <div className="text-[11px] tracking-[0.18em] uppercase text-[#5c6861] font-medium">
           — ESPACE RÉSERVÉ À L&apos;ÉQUIPE
@@ -169,32 +271,42 @@ export const OcdpTeamWorkspaceMobile: React.FC<OcdpTeamWorkspaceMobileProps> = (
           </button>
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
-          {[
-            { id: "admin", label: "Vue Admin" },
-            { id: "sophie", label: "Vue Sophie" },
-            { id: "peggy", label: "Vue Peggy" },
-            { id: "lucie", label: "Vue Lucie" },
-          ].map((item) => {
-            const active = internalRole === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setInternalRole(item.id)}
-                className={`rounded-lg px-3 py-2.5 text-sm font-medium transition ${
-                  active
-                    ? "bg-[#2f523b] text-white"
-                    : "bg-[#e7efe9] text-[#1f2924] hover:bg-[#dae5dd]"
-                }`}
-              >
-                {item.label}
-              </button>
-            );
-          })}
-        </div>
+        {canSwitchRole && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {(
+              [
+                { id: "admin", label: "Vue Admin" },
+                { id: "sophie", label: "Vue Sophie" },
+                { id: "peggy", label: "Vue Peggy" },
+                { id: "lucie", label: "Vue Lucie" },
+              ] as const
+            ).map((item) => {
+              const active = currentRole === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setRoleSafe(item.id)}
+                  className={`rounded-lg px-3 py-2.5 text-sm font-medium transition ${
+                    active
+                      ? "bg-[#2f523b] text-white"
+                      : "bg-[#e7efe9] text-[#1f2924] hover:bg-[#dae5dd]"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
-        <div className="flex items-center gap-2">
+        <form
+          className="flex items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSearchSubmit?.(currentSearch);
+          }}
+        >
           <input
             type="text"
             value={currentSearch}
@@ -203,13 +315,13 @@ export const OcdpTeamWorkspaceMobile: React.FC<OcdpTeamWorkspaceMobileProps> = (
             className="flex-1 rounded-lg bg-[#e7eff7] px-3.5 py-2.5 text-sm text-[#1f2924] placeholder:text-[#6b7785] focus:outline-none focus:ring-2 focus:ring-[#2f523b]/40"
           />
           <button
-            type="button"
+            type="submit"
             aria-label="Rechercher"
             className="rounded-lg bg-[#e7efe9] px-3.5 py-2.5 text-sm font-medium text-[#1f2924]"
           >
             🔍
           </button>
-        </div>
+        </form>
 
         <div className="grid grid-cols-2 gap-2">
           <button
@@ -316,7 +428,7 @@ export const OcdpTeamWorkspaceMobile: React.FC<OcdpTeamWorkspaceMobileProps> = (
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setDateSafe(addDays(currentDate, -1))}
+            onClick={() => setDateSafe(shiftPeriod(currentDate, currentView, -1))}
             aria-label="Jour précédent"
             className="rounded-lg bg-[#e7efe9] px-3 py-2 text-sm font-medium text-[#1f2924]"
           >
@@ -331,22 +443,31 @@ export const OcdpTeamWorkspaceMobile: React.FC<OcdpTeamWorkspaceMobileProps> = (
           </button>
           <button
             type="button"
-            onClick={() => setDateSafe(addDays(currentDate, 1))}
+            onClick={() => setDateSafe(shiftPeriod(currentDate, currentView, 1))}
             aria-label="Jour suivant"
             className="rounded-lg bg-[#e7efe9] px-3 py-2 text-sm font-medium text-[#1f2924]"
           >
             &gt;
           </button>
-          <div className="flex-1 rounded-lg bg-[#f2f4f2] border border-black/15 px-3 py-2 text-sm font-medium text-[#1f2924] text-center">
-            {formatDateFr(currentDate)} ⌄
-          </div>
+          <label className="relative flex-1 rounded-lg bg-[#f2f4f2] border border-black/15 px-3 py-2 text-sm font-medium text-[#1f2924] text-center cursor-pointer">
+            <span>{formatDateFr(currentDate)} ⌄</span>
+            <input
+              type="date"
+              aria-label="Choisir une date"
+              value={currentDateIso}
+              onChange={(e) => {
+                if (e.target.value) setDateSafe(toValidDate(e.target.value));
+              }}
+              className="absolute inset-0 opacity-0 cursor-pointer"
+            />
+          </label>
         </div>
       </div>
 
       <div className="bg-white px-4 pt-4 pb-6">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-[22px] font-semibold text-[#181818]">
-            {formatLongDayFr(currentDate)}
+            {periodHeading}
           </h2>
           <button
             type="button"
@@ -379,20 +500,35 @@ export const OcdpTeamWorkspaceMobile: React.FC<OcdpTeamWorkspaceMobileProps> = (
                   className="w-full py-3 flex items-center justify-between gap-3 text-left hover:bg-[#f8faf8] active:bg-[#eff4f0] transition"
                 >
                   <div className="flex items-stretch gap-3 min-w-0 flex-1">
-                    <div className="w-12 shrink-0 text-[13px] leading-tight text-[#5a5e5c] tabular-nums">
-                      <div>{item.startTime}</div>
-                      <div className="mt-1">{item.endTime}</div>
+                    <div className="w-14 shrink-0 text-[13px] leading-tight text-[#5a5e5c] tabular-nums whitespace-nowrap">
+                      {item.isAllDay ? (
+                        <div>Journée</div>
+                      ) : (
+                        <>
+                          <div>{item.startTime}</div>
+                          <div className="mt-1">{item.endTime}</div>
+                        </>
+                      )}
                     </div>
 
-                    <div className="w-[2px] shrink-0 rounded-full bg-[#66bb8a]" />
+                    <div
+                      className={`w-[2px] shrink-0 rounded-full ${
+                        item.isOff ? "bg-[#9ca3af]" : "bg-[#66bb8a]"
+                      }`}
+                    />
 
                     <div className="min-w-0 flex-1">
                       <div className="text-[15px] font-medium text-[#1e1e1e] truncate">
                         {item.title}
                       </div>
-                      {item.subtitle && (
+                      {(item.subtitle || (currentView !== "day" && item.date)) && (
                         <div className="text-[14px] text-[#7a7d7b] truncate mt-0.5">
-                          {item.subtitle}
+                          {[
+                            currentView !== "day" && item.date ? formatDateFr(item.date) : "",
+                            item.subtitle ?? "",
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
                         </div>
                       )}
                     </div>
