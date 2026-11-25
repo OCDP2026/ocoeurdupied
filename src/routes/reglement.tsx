@@ -29,7 +29,7 @@ function Regulations() {
         </p>
         <article className="policy-article">
           <h2>Praticiennes indépendantes</h2>
-          <p>Les soins sont dispensés par des praticiennes indépendantes effectuant leurs prestations en leur nom propre. Ô Cœur du Pied est un nom commercial édité par S. Lincz (BCE : BE0761576494).</p>
+          <p>Les soins sont dispensés par des praticiennes indépendantes effectuant leurs prestations en leur nom propre. Ô Cœur du Pied est un nom commercial édité par S. Lincz.</p>
         </article>
         {policyArticles.map((a) => (
           <article className="policy-article" key={a.title}>

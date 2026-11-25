@@ -15,7 +15,7 @@ export const getAdminPatientDossiers = createServerFn({ method: 'POST' }).middle
     if (member.error || admin.error || !member.data || !admin.data) throw new Error('Cette vue est réservée à l’administration.');
     const bookings: { id: string; first_name: string; last_name: string; birth_date: string; starts_at: string }[] = [];
     for (let offset = 0; ; offset += 500) {
-      const result = await context.supabase.from('bookings').select('id,first_name,last_name,birth_date,starts_at').eq('practitioner', data.practitioner).order('starts_at', { ascending: false }).order('id').range(offset, offset + 499);
+      const result = await context.supabase.from('bookings').select('id,first_name,last_name,birth_date,starts_at').is('purged_at', null).eq('practitioner', data.practitioner).order('starts_at', { ascending: false }).order('id').range(offset, offset + 499);
       if (result.error) throw new Error('Les patients ne peuvent pas être chargés.');
       bookings.push(...(result.data ?? []));
       if ((result.data?.length ?? 0) < 500) break;

@@ -1,4 +1,4 @@
-export const initialAgendaView = 'semaine' as const;
+export const initialAgendaView = 'mois' as const;
 export function needsPatientAddress(location: 'cabinet' | 'domicile') { return location === 'domicile'; }
 export function validChangeReason(reason:string) { return reason.trim().length>0 && reason.trim().length<=500; }
 /** True when an appointment starts today or tomorrow (Brussels calendar days). */

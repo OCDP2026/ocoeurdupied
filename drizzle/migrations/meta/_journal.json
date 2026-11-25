@@ -330,6 +330,13 @@
       "when": 1795433057329,
       "tag": "0046_doctoranytime_incomplete_patient",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1795615215982,
+      "tag": "0047_admin_permanent_deletion_and_history_purge",
+      "breakpoints": true
     }
   ]
 }

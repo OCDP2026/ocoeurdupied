@@ -143,7 +143,6 @@ export function SiteFooter() {
         <strong className="text-foreground">{CABINET.name}</strong> — {CABINET.street}, {CABINET.postalCode} {CABINET.city}
         {" · "}Tél. : <a href={CABINET.phoneHref} className="underline">{CABINET.phone}</a>
         {" · "}E-mail : <a href={`mailto:${CABINET.email}`} className="underline">{CABINET.email}</a>
-        {" · "}N° d’entreprise : {CABINET.vat}
         {" · "}Uniquement sur rendez-vous, du lundi au samedi
       </address>
       <div className="footer-bottom">

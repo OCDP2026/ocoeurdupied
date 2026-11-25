@@ -177,6 +177,7 @@ export type Database = {
           new_status: string | null
           old_start: string | null
           old_status: string | null
+          purged_at: string | null
         }
         Insert: {
           action: string
@@ -190,6 +191,7 @@ export type Database = {
           new_status?: string | null
           old_start?: string | null
           old_status?: string | null
+          purged_at?: string | null
         }
         Update: {
           action?: string
@@ -203,6 +205,7 @@ export type Database = {
           new_status?: string | null
           old_start?: string | null
           old_status?: string | null
+          purged_at?: string | null
         }
         Relationships: [
           {
@@ -850,8 +853,20 @@ export type Database = {
         }
         Returns: Json
       }
+      purge_booking_admin: {
+        Args: { _booking_id: string; _reason: string }
+        Returns: Json
+      }
+      purge_booking_history_admin: {
+        Args: { _history_id: string; _reason: string }
+        Returns: Json
+      }
       purge_cancelled_booking: {
         Args: { _booking_id: string; _reason: string }
+        Returns: Json
+      }
+      purge_patient_dossier_admin: {
+        Args: { _booking_id: string; _patient_id: string; _reason: string }
         Returns: Json
       }
       read_clinical_dossier: { Args: { _booking_id: string }; Returns: Json }

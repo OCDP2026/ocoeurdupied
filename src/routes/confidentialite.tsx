@@ -12,7 +12,7 @@ function Page() {
     <section className="page-intro"><div className="site-width"><h1>Politique de confidentialité</h1></div></section>
     <section className="site-width section-space help-width care-article">
       <p>{CABINET.name} — {CABINET.street}, {CABINET.postalCode} {CABINET.city}. Téléphone : {CABINET.phone}. E-mail : {CABINET.email}.</p>
-      <p>Nom commercial : {CABINET.name}, édité par {CABINET.editor} (responsable du traitement). Numéro d’entreprise (BCE) : {CABINET.vat}.</p>
+      <p>Nom commercial : {CABINET.name}, édité par {CABINET.editor} (responsable du traitement).</p>
       <p>Les soins sont dispensés par des praticiennes indépendantes effectuant leurs prestations en leur nom propre.</p>
       <p>Les données saisies lors de la réservation (nom, coordonnées, date de naissance, motif) servent uniquement à organiser votre rendez-vous. Le site n’utilise aucun cookie de suivi publicitaire. Les conversations avec l’aide en ligne ne sont pas conservées. Pour consulter ou supprimer vos données, écrivez à {CABINET.email}.</p>
       <h2>Partage au sein de l’équipe</h2>

@@ -7,6 +7,8 @@ import { TeamPatientCreate } from './team-patient-create';
 import { loadClinicalPhotos } from '@/lib/clinical-photos';
 import { patientMatchesSearch } from '@/lib/appointment-search';
 import { PatientBilanDates } from './patient-bilan-dates';
+import { TeamPurgePatientDossier } from './team-purge-booking';
+import { canDeletePatient } from '@/lib/team-patient-validation';
 
 const fr = (d?: string) => d ? new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString('fr-BE') : '';
 const join = (xs: (string | undefined | null | false)[]) => xs.filter(Boolean).join(' · ');
@@ -72,7 +74,9 @@ export function TeamPatientsWithoutBooking({ search, adminView, practitioner, in
         ? <TeamPatientCreate initial={{ id: r.id, record: r.patient }} practitioner={(r.practitioner ?? undefined) as 'Peggy' | 'Lucie' | 'Sophie' | undefined} adminView={adminView} onSaved={refresh} onClose={() => setOpenId('')} />
         : <><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">{r.last_name.toUpperCase()} {r.first_name}{r.practitioner ? ` · ${r.practitioner}` : ''}{r.patient.ficheACompleter ? <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">Fiche à compléter</span> : null}</p></div>
           <p className="text-xs">Mise à jour le {new Date(r.updated_at).toLocaleDateString('fr-BE')}</p>
-          <PatientQuickActions phone={r.patient.tel} address={[r.patient.adresse,r.patient.cp,r.patient.commune].filter(Boolean).join(', ')} onIdentity={()=>setOpenId(r.id)}/><PatientSummary p={r.patient} /><PatientBilanDates patient={r.patient}/></>}
+          <PatientQuickActions phone={r.patient.tel} address={[r.patient.adresse,r.patient.cp,r.patient.commune].filter(Boolean).join(', ')} onIdentity={()=>setOpenId(r.id)}/>
+          {canDeletePatient(adminView) && <TeamPurgePatientDossier patientId={r.id} patientName={`${r.last_name.toUpperCase()} ${r.first_name}`} adminView={adminView} onDone={() => { refresh(); void qc.invalidateQueries({ queryKey: ['all-booked-patients'] }); }} />}
+          <PatientSummary p={r.patient} /><PatientBilanDates patient={r.patient}/></>}
     </li>)}</ul>
   </section>;
 }

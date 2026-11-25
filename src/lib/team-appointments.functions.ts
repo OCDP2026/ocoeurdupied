@@ -90,18 +90,61 @@ export const resendTeamAppointmentEmail=createServerFn({method:'POST'}).middlewa
  // Keep existing management links valid: do not rotate the private token on a resend.
  try{for(const extra of (booking.extra_emails??[]))await sendTemplateEmail(cancelled?'booking-update':'booking-confirmation',extra,{templateData:{firstName:booking.first_name,kind:cancelled?'annulation':undefined,summary:`${new Date(booking.starts_at).toLocaleString('fr-BE',{timeZone:'Europe/Brussels'})} avec ${booking.practitioner}`,location:draft.location==='cabinet'?'Cabinet, Eeuwfeestlaan 6, 1860 Meise':booking.address},idempotencyKey:`booking-resend-${booking.id}-${crypto.randomUUID()}`});const sentResult=await sendTemplateEmail(cancelled?'booking-update':'booking-confirmation',booking.email,{templateData:{firstName:booking.first_name,kind:cancelled?'annulation':undefined,summary:`${new Date(booking.starts_at).toLocaleString('fr-BE',{timeZone:'Europe/Brussels'})} avec ${booking.practitioner}`,location:draft.location==='cabinet'?'Cabinet, Eeuwfeestlaan 6, 1860 Meise':booking.address},idempotencyKey:`booking-resend-${booking.id}-${crypto.randomUUID()}`});if(sentResult.sent){const logged=await context.supabase.rpc('record_booking_email_resend',{_booking_id:booking.id});if(logged.error)console.error('Resend history failed');}return sentResult;}catch(error){console.error('Appointment resend failed',error instanceof Error?error.name:'Email error');throw new Error('L’e-mail n’a pas pu être envoyé. Vérifiez l’adresse puis réessayez plus tard.');}
 });
-/** Admin-only: removes a cancelled booking from the agenda; the database keeps the row, dossier and history, and Drive keeps a trace. */
+/** Admin-only: permanently removes any booking (confirmed or cancelled) from the agenda and archives a trace in Drive « Suppression définitive ». */
 export const purgeCancelledAppointment=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({bookingId:z.string().uuid(),reason:z.string().trim().min(1).max(500)}).parse(d)).handler(async({data,context})=>{
  const {data:admin,error}=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});
  if(error||!admin)throw new Error('Suppression réservée à l’administration.');
- const ev=await context.supabase.from('bookings').select('calendar_event_id,practitioner').eq('id',data.bookingId).single();
- const purged=await context.supabase.rpc('purge_cancelled_booking',{_booking_id:data.bookingId,_reason:data.reason});
- if(purged.error)throw new Error('Suppression refusée : seul un rendez-vous annulé peut être supprimé.');
+ const purged=await context.supabase.rpc('purge_booking_admin',{_booking_id:data.bookingId,_reason:data.reason});
+ if(purged.error||!purged.data)throw new Error(purged.error?.message||'Suppression définitive impossible.');
+ const snapshot=purged.data as {practitioner:string;starts_at:string;location:string;last_name:string;first_name:string;birth_date:string;previous_status?:string|null;cancelled_at:string|null;change_reason:string|null;calendar_event_id?:string|null};
  let calendarRemoved=true;
- if(ev.data?.calendar_event_id){try{const {deleteEvent}=await import('./google-calendar.server');await deleteEvent(ev.data.practitioner.toLowerCase(),ev.data.calendar_event_id);}catch{calendarRemoved=false;}}
+ if(snapshot.calendar_event_id){try{const {deleteEvent}=await import('./google-calendar.server');await deleteEvent(snapshot.practitioner.toLowerCase(),snapshot.calendar_event_id);}catch{calendarRemoved=false;}}
  const {logPurgedBooking}=await import('./activity-drive.server');
- const logged=await logPurgedBooking({...(purged.data as {practitioner:string;starts_at:string;location:string;last_name:string;first_name:string;birth_date:string;cancelled_at:string|null;change_reason:string|null}),reason:data.reason});
+ const logged=await logPurgedBooking({...snapshot,reason:data.reason});
  return {ok:true,calendarRemoved,logged};
+});
+
+/** Admin-only: permanently removes a grey moved-appointment card from the agenda and logs it to Drive « Suppression définitive ». */
+export const purgeMovedHistoryAdmin=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({historyId:z.string().uuid(),reason:z.string().trim().min(1).max(500)}).parse(d)).handler(async({data,context})=>{
+ const {data:admin,error}=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});
+ if(error||!admin)throw new Error('Suppression réservée à l’administration.');
+ const purged=await context.supabase.rpc('purge_booking_history_admin',{_history_id:data.historyId,_reason:data.reason});
+ if(purged.error||!purged.data)throw new Error(purged.error?.message||'Suppression impossible.');
+ const snapshot=purged.data as {practitioner:string;old_start:string|null;new_start:string|null;last_name:string;first_name:string;birth_date:string};
+ const {logPurgedMovedCard}=await import('./activity-drive.server');
+ const logged=await logPurgedMovedCard({...snapshot,reason:data.reason});
+ return {ok:true,logged};
+});
+
+/** Admin-only: permanently removes a Google Calendar event and archives a trace in Drive « Suppression définitive ». */
+export const purgeExternalEventAdmin=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({practitioner:z.enum(['peggy','lucie','sophie']),googleEventId:z.string().min(1).max(1024),title:z.string().max(200),start:z.string().min(1).max(60),end:z.string().min(1).max(60),location:z.string().max(400).optional(),reason:z.string().trim().min(1).max(500)}).parse(d)).handler(async({data,context})=>{
+ const {data:admin,error}=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});
+ if(error||!admin)throw new Error('Suppression réservée à l’administration.');
+ const {deleteEvent}=await import('./google-calendar.server');
+ await deleteEvent(data.practitioner,data.googleEventId);
+ const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
+ await supabaseAdmin.from('dossier_audit').insert({actor_id:context.userId,actor_name:'Administration',action:`suppression définitive Google · ${data.practitioner} · ${data.title.slice(0,80)} · ${data.reason}`});
+ const {logPurgedExternalEvent}=await import('./activity-drive.server');
+ const logged=await logPurgedExternalEvent({practitioner:data.practitioner[0]?.toUpperCase()+data.practitioner.slice(1),title:data.title,start:data.start,end:data.end,...(data.location?{location:data.location}:{}),reason:data.reason});
+ return {ok:true,logged};
+});
+
+/** Admin-only: permanently removes a complete patient dossier (standalone fiche and linked bookings) and archives everything into Drive « Suppression définitive ». */
+export const purgePatientDossierAdmin=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({patientId:z.string().uuid().optional(),bookingId:z.string().uuid().optional(),reason:z.string().trim().min(1).max(500)}).refine(d=>!!d.patientId||!!d.bookingId,'Dossier requis.').parse(d)).handler(async({data,context})=>{
+ const {data:admin,error}=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});
+ if(error||!admin)throw new Error('Suppression réservée à l’administration.');
+ const purged=await context.supabase.rpc('purge_patient_dossier_admin',{_patient_id:(data.patientId??null) as unknown as string,_booking_id:(data.bookingId??null) as unknown as string,_reason:data.reason});
+ if(purged.error||!purged.data)throw new Error(purged.error?.message||'Suppression définitive du dossier impossible.');
+ const snapshot=purged.data as {identity:{last_name:string;first_name:string;birth_date:string;practitioner:string};standalone_records:unknown[];bookings:{practitioner:string;calendar_event_id?:string|null}[];dossiers:unknown[]};
+ const {deleteEvent}=await import('./google-calendar.server');
+ let calendarRemovedCount=0;
+ for(const b of snapshot.bookings){
+   if(!b.calendar_event_id)continue;
+   try{await deleteEvent(b.practitioner.toLowerCase(),b.calendar_event_id);calendarRemovedCount++;}catch{}
+ }
+ const {logPurgedPatientDossier}=await import('./activity-drive.server');
+ const logged=await logPurgedPatientDossier({...snapshot,reason:data.reason});
+ return {ok:true,logged,calendarRemovedCount};
 });
 
 function refusalMessage(db:string,forced:boolean){

@@ -1,0 +1,217 @@
+import { agendaTitle } from './appointment-title';
+import { withoutLiveCalendarDuplicates, type CalendarBooking, type CalendarHistory, type ExternalCalendarEvent } from './patient-calendar';
+
+export type AgendaTone = 'sophie' | 'peggy' | 'lucie' | 'off' | 'grey' | 'central';
+
+export type AgendaItem = {
+  id: string;
+  day: string;
+  startTime: string;
+  endTime: string;
+  allDay: boolean;
+  title: string;
+  subtitle: string;
+  practitioner: string;
+  tone: AgendaTone;
+  badge: string;
+  kind: 'booking' | 'history' | 'external';
+  archived: boolean;
+  statusLabel: string;
+  bookingId?: string;
+  historyId?: string;
+  external?: ExternalCalendarEvent;
+};
+
+export const DAY_SLOTS = [
+  '08:00', '08:30', '09:00', '09:30', '10:00', '10:30',
+  '11:00', '11:30', '12:00', '12:30', '13:00', '13:30',
+  '14:00', '14:30', '15:00', '15:30', '16:00', '16:30',
+  '17:00', '17:30', '18:00', '18:30', '19:00', '19:30',
+] as const;
+
+const brusselsDay = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels' }).format(new Date(iso));
+const brusselsTime = (iso: string) => new Date(iso).toLocaleTimeString('fr-BE', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit' });
+
+export function practitionerTone(practitioner?: string | null, opts?: { off?: boolean; archived?: boolean }): AgendaTone {
+  if (opts?.archived) return 'grey';
+  if (opts?.off) return 'off';
+  const p = (practitioner ?? '').trim().toLowerCase();
+  if (p === 'sophie') return 'sophie';
+  if (p === 'peggy') return 'peggy';
+  if (p === 'lucie') return 'lucie';
+  return 'central';
+}
+
+export function practitionerBadge(practitioner?: string | null): string {
+  const p = (practitioner ?? '').trim().toLowerCase();
+  if (p === 'sophie') return 'S';
+  if (p === 'peggy') return 'P';
+  if (p === 'lucie') return 'L';
+  return 'Ô';
+}
+
+export function buildAgendaItems(
+  bookings: CalendarBooking[],
+  history: CalendarHistory[],
+  external: ExternalCalendarEvent[],
+): AgendaItem[] {
+  const liveBookings = withoutLiveCalendarDuplicates(bookings, external);
+  const items: AgendaItem[] = [];
+
+  for (const b of liveBookings) {
+    const cancelled = b.status === 'cancelled';
+    const title = agendaTitle({
+      lastName: b.last_name,
+      firstName: b.first_name,
+      birthDate: b.birth_date,
+      address: b.address,
+      sector: b.sector,
+      location: b.location,
+    });
+    const subtitleParts = [
+      b.location === 'domicile' ? (b.address || 'Domicile') : 'Cabinet · Meise',
+      cancelled ? 'Annulé' : '',
+    ].filter(Boolean);
+    items.push({
+      id: `booking-${b.id}`,
+      day: brusselsDay(b.starts_at),
+      startTime: brusselsTime(b.starts_at),
+      endTime: brusselsTime(b.ends_at),
+      allDay: false,
+      title,
+      subtitle: subtitleParts.join(' · '),
+      practitioner: b.practitioner,
+      tone: practitionerTone(b.practitioner, { archived: cancelled }),
+      badge: practitionerBadge(b.practitioner),
+      kind: 'booking',
+      archived: cancelled,
+      statusLabel: cancelled ? 'Annulé' : '',
+      bookingId: b.id,
+    });
+  }
+
+  const dedupHistory = history.filter(
+    (h, i, all) =>
+      h.old_start &&
+      !bookings.some((b) => b.id === h.booking_id && Date.parse(b.starts_at) === Date.parse(h.old_start ?? '')) &&
+      all.findIndex((other) => other.booking_id === h.booking_id && other.old_start === h.old_start) === i,
+  );
+  for (const h of dedupHistory) {
+    if (!h.old_start) continue;
+    const endIso = new Date(Date.parse(h.old_start) + 45 * 60000).toISOString();
+    items.push({
+      id: `history-${h.id}`,
+      day: brusselsDay(h.old_start),
+      startTime: brusselsTime(h.old_start),
+      endTime: brusselsTime(endIso),
+      allDay: false,
+      title: `${h.last_name.toUpperCase()} ${h.first_name}`,
+      subtitle: `${h.practitioner} · Modifié / déplacé`,
+      practitioner: h.practitioner,
+      tone: 'grey',
+      badge: practitionerBadge(h.practitioner),
+      kind: 'history',
+      archived: true,
+      statusLabel: 'Déplacé',
+      bookingId: h.booking_id,
+      historyId: h.id,
+    });
+  }
+
+  for (const e of external) {
+    const tone = practitionerTone(e.practitioner, { off: Boolean(e.unavailability) });
+    const badge = practitionerBadge(e.practitioner);
+    if (e.allDay) {
+      let cur = e.start.slice(0, 10);
+      const limit = e.end.slice(0, 10);
+      for (let i = 0; i < 45 && cur && (!limit || cur < limit); i++) {
+        items.push({
+          id: `${e.id}-${cur}`,
+          day: cur,
+          startTime: '00:00',
+          endTime: '23:59',
+          allDay: true,
+          title: e.title || 'Indisponibilité',
+          subtitle: e.location || e.description.split('\n')[0] || (e.unavailability ? 'Journée entière' : 'Agenda Google'),
+          practitioner: e.practitioner ?? 'Cabinet',
+          tone,
+          badge,
+          kind: 'external',
+          archived: false,
+          statusLabel: e.localWindowId ? 'Indisponibilité enregistrée' : 'Agenda Google',
+          ...(e.bookingId ? { bookingId: e.bookingId } : {}),
+          external: e,
+        });
+        const next = new Date(`${cur}T12:00:00Z`);
+        next.setUTCDate(next.getUTCDate() + 1);
+        cur = next.toISOString().slice(0, 10);
+      }
+    } else {
+      items.push({
+        id: e.id,
+        day: brusselsDay(e.start),
+        startTime: brusselsTime(e.start),
+        endTime: brusselsTime(e.end),
+        allDay: false,
+        title: e.title || 'Rendez-vous',
+        subtitle: e.location || e.description.split('\n')[0] || 'Agenda Google',
+        practitioner: e.practitioner ?? 'Cabinet',
+        tone,
+        badge,
+        kind: 'external',
+        archived: false,
+        statusLabel: e.localWindowId ? 'Indisponibilité enregistrée' : 'Agenda Google',
+        ...(e.bookingId ? { bookingId: e.bookingId } : {}),
+        external: e,
+      });
+    }
+  }
+
+  return items.sort((a, b) => {
+    const dc = a.day.localeCompare(b.day);
+    if (dc !== 0) return dc;
+    if (a.allDay !== b.allDay) return a.allDay ? -1 : 1;
+    return a.startTime.localeCompare(b.startTime);
+  });
+}
+
+export function monthGridDays(isoDate: string): { iso: string; dayNum: number; inMonth: boolean; isSunday: boolean }[] {
+  const year = Number(isoDate.slice(0, 4));
+  const month = Number(isoDate.slice(5, 7)) - 1;
+  const first = new Date(Date.UTC(year, month, 1, 12));
+  const mondayOffset = (first.getUTCDay() + 6) % 7;
+  const last = new Date(Date.UTC(year, month + 1, 0, 12));
+  const daysInMonth = last.getUTCDate();
+  const totalCells = Math.ceil((mondayOffset + daysInMonth) / 7) * 7;
+  const startMs = first.getTime() - mondayOffset * 86400000;
+  return Array.from({ length: totalCells }, (_, i) => {
+    const d = new Date(startMs + i * 86400000);
+    const iso = d.toISOString().slice(0, 10);
+    return { iso, dayNum: d.getUTCDate(), inMonth: d.getUTCMonth() === month, isSunday: d.getUTCDay() === 0 };
+  });
+}
+
+export function weekDaysList(isoDate: string): { iso: string; label: string; isSunday: boolean }[] {
+  const base = new Date(`${isoDate}T12:00:00Z`);
+  const mondayOffset = (base.getUTCDay() + 6) % 7;
+  const startMs = base.getTime() - mondayOffset * 86400000;
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(startMs + i * 86400000);
+    const iso = d.toISOString().slice(0, 10);
+    const label = d.toLocaleDateString('fr-BE', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
+    return { iso, label, isSunday: d.getUTCDay() === 0 };
+  });
+}
+
+export function formatMonthHeading(isoDate: string): string {
+  const d = new Date(`${isoDate.slice(0, 7)}-15T12:00:00Z`);
+  return d.toLocaleDateString('fr-BE', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+}
+
+export function formatDayDetailHeading(isoDate: string): string {
+  const d = new Date(`${isoDate}T12:00:00Z`);
+  const day = d.toLocaleDateString('fr-BE', { timeZone: 'UTC', day: 'numeric' });
+  const month = d.toLocaleDateString('fr-BE', { timeZone: 'UTC', month: 'long' });
+  const weekday = d.toLocaleDateString('fr-BE', { timeZone: 'UTC', weekday: 'long' });
+  return `${day} ${month} ${weekday}`;
+}

@@ -1,5 +1,5 @@
 import { referralChoice } from "@/lib/booking-rules";
-import { createFileRoute, Link, useLocation } from "@tanstack/react-router";
+import { createFileRoute, Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ import { PhotoGallery } from "@/components/anamnesis/photo-gallery";
 import { missingPhotoDate, updatePhotoDate } from "@/lib/anamnesis/photo-gallery";
 import { PatientBilanDates } from "@/components/patient-bilan-dates";
 import { TeamAppointmentEditor } from "@/components/team-appointment-editor";
+import { TeamPurgePatientDossier } from "@/components/team-purge-booking";
 
 const steps = ["Identité", "RDV", "Dossier médical", "Bilan podologique", "Facturation", "Avis"] as const;
 
@@ -41,6 +42,17 @@ function Dossier({ bookingId }: { bookingId: string }) {
   const load = useServerFn(getAnamnesis);
   const save = useServerFn(saveAnamnesis);
   const exportPdf = useServerFn(exportClinicalPdf);
+  const navigate = useNavigate();
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void supabase.auth.getUser().then(async ({ data }) => {
+      if (!active || !data.user) return;
+      const r = await supabase.rpc("has_role", { _user_id: data.user.id, _role: "admin" });
+      if (active) setIsAdmin(Boolean(r.data));
+    });
+    return () => { active = false; };
+  }, []);
   const [visitIndex, setVisitIndex] = useState(0);
   const [pastDate, setPastDate] = useState(visitToday());
   const [chooseVisit, setChooseVisit] = useState(false);
@@ -110,6 +122,7 @@ function Dossier({ bookingId }: { bookingId: string }) {
     {pendingStep !== null && <div className="anamnesis-reminder" role="dialog" aria-modal="true" aria-label="Rappel d’enregistrement"><div><p className="font-semibold">Vous n’avez pas encore enregistré la fiche.</p><p className="text-sm">Voulez-vous enregistrer avant de continuer ?</p><div className="flex flex-wrap gap-2 mt-3"><Button variant="medical" onClick={async () => { const n = pendingStep; if (await saveNow()) { setPendingStep(null); setStep(n); window.scrollTo({ top: 0 }); } }}>Enregistrer et continuer</Button><Button variant="medicalOutline" onClick={() => { const n = pendingStep; setPendingStep(null); setStep(n); window.scrollTo({ top: 0 }); }}>Continuer sans enregistrer</Button></div></div></div>}
     <label className="flex items-center gap-3"><input type="checkbox" checked={sendAfterSave} onChange={e=>setSendAfterSave(e.target.checked)}/>Envoyer le PDF au patient après l’enregistrement · {patient.email || 'E-mail manquant'}</label>
     <div className="flex flex-wrap gap-3"><Button variant="medicalOutline" disabled={busy||dirty} onClick={async()=>{setBusy(true);try{const r=await exportPdf({data:{bookingId,email:false}});window.open(r.url,'_blank','noopener,noreferrer');}catch(e){setError(e instanceof Error?e.message:'Export impossible.');}finally{setBusy(false);}}}>Télécharger l’anamnèse PDF</Button><Button variant="medicalOutline" disabled={busy||dirty||!patient.email} onClick={async()=>{setBusy(true);try{await exportPdf({data:{bookingId,email:true}});setNotice('PDF envoyé au patient.');}catch(e){setError(e instanceof Error?e.message:'Envoi impossible.');}finally{setBusy(false);}}}>Envoyer l’anamnèse par e-mail</Button></div>
+    {isAdmin && <div className="border-t border-border pt-4"><TeamPurgePatientDossier bookingId={bookingId} patientName={`${patient.nom.toUpperCase()} ${patient.prenom}`} adminView onDone={() => void navigate({ to: "/admin" })} /></div>}
 
   </div>;
 }
@@ -126,7 +139,7 @@ function FutureAppointments({ render }: { render: (key: number, onSaved: (info?:
 
 function AppointmentHistory({ p }: { p: Patient }) {
   const [rows, setRows] = useState<{ id: string; starts_at: string; practitioner: string; status: string; location: string }[] | null>(null);
-  useEffect(() => { void supabase.from("bookings").select("id,starts_at,practitioner,status,location").ilike("last_name", p.nom).ilike("first_name", p.prenom).eq("birth_date", p.naissance).order("starts_at", { ascending: false }).then(({ data }) => setRows((data ?? []) as never)); }, [p.nom, p.prenom, p.naissance]);
+  useEffect(() => { void supabase.from("bookings").select("id,starts_at,practitioner,status,location").is("purged_at", null).ilike("last_name", p.nom).ilike("first_name", p.prenom).eq("birth_date", p.naissance).order("starts_at", { ascending: false }).then(({ data }) => setRows((data ?? []) as never)); }, [p.nom, p.prenom, p.naissance]);
   if (!rows) return <p role="status">Chargement des rendez-vous…</p>;
   const now = Date.now();
   const list = (items: typeof rows, title: string) => <section className="grid gap-2"><h3 className="text-xl font-semibold">{title} ({items.length})</h3>{items.length === 0 ? <p className="text-sm text-muted-foreground">Aucun.</p> : <ul className="grid gap-2">{items.map(r => <li key={r.id} className={`rounded-lg border p-3 ${r.status === "cancelled" ? "opacity-50" : ""}`}><Link to="/anamnese/$bookingId" params={{ bookingId: r.id }} className="font-semibold text-primary underline">{new Date(r.starts_at).toLocaleString("fr-BE", { timeZone: "Europe/Brussels", weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</Link> · {r.practitioner} · {r.location === "domicile" ? "Domicile" : "Cabinet"}{r.status === "cancelled" ? " · annulé" : ""}</li>)}</ul>}</section>;

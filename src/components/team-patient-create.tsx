@@ -8,8 +8,9 @@ import { newPatient, newVisit, type Patient, type Visit } from '@/lib/anamnesis/
 import { visitToday } from '@/lib/anamnesis/visit-details';
 import { Button } from './ui/button';
 import { TeamAppointmentEditor } from './team-appointment-editor';
-import { saveTeamPatient, deleteTeamPatient, PatientExistsError, findExistingPatient } from '@/lib/team-patients';
+import { saveTeamPatient, PatientExistsError, findExistingPatient } from '@/lib/team-patients';
 import { patientAddressError, canDeletePatient } from '@/lib/team-patient-validation';
+import { TeamPurgePatientDossier } from './team-purge-booking';
 import { storeClinicalPhotos, loadClinicalPhotos } from '@/lib/clinical-photos';
 import { useServerFn } from '@tanstack/react-start';
 import { exportStandaloneClinicalPdf } from '@/lib/team-patient-clinical.functions';
@@ -56,10 +57,6 @@ export function TeamPatientCreate({ practitioner, adminView, onSaved, initial, o
     catch (e) { if (e instanceof PatientExistsError) setMatches(e.matches); else { setError(e instanceof Error ? e.message : 'La fiche n’a pas pu être enregistrée. Réessayez.'); if (/griffe/.test(e instanceof Error ? e.message : '')) setStep(2); } }
     finally { setBusy(false); }
   };
-  const remove = async () => {
-    if (!canDeletePatient(adminView) || !recordId || !window.confirm(`Supprimer définitivement la fiche de ${patient.prenom} ${patient.nom} ?`)) return;
-    try { await deleteTeamPatient(recordId); onSaved(); onClose?.(); } catch { setError('La fiche n’a pas pu être supprimée.'); }
-  };
   const set = <K extends keyof Patient>(key: K, value: Patient[K]) => {
     setPatient(p => ({ ...p, [key]: value }));
     setSaved(false);
@@ -78,7 +75,7 @@ export function TeamPatientCreate({ practitioner, adminView, onSaved, initial, o
     {step === 2 && visit && <><ConsultStep v={visit} setV={setV} /><PodologySections v={visit} setV={setV} /></>}
     <Button variant="medical" className="action-save-patient" disabled={busy || !patient.nom.trim() || !patient.prenom.trim() || !patient.naissance} onClick={() => void save()}>{busy ? 'Enregistrement…' : saved ? 'Patient enregistré ✓' : 'Enregistrer patient'}</Button>
     {(!patient.nom.trim() || !patient.prenom.trim() || !patient.naissance) && <p className="text-sm">Nom, prénom et date de naissance sont nécessaires pour enregistrer.</p>}
-    {recordId && canDeletePatient(adminView) && <Button variant="medicalOutline" onClick={() => void remove()}>Supprimer ce patient</Button>}
+    {recordId && canDeletePatient(adminView) && <TeamPurgePatientDossier patientId={recordId} patientName={`${patient.prenom} ${patient.nom}`} adminView={adminView} onDone={() => { void qc.invalidateQueries({ queryKey: ['team-patients'] }); void qc.invalidateQueries({ queryKey: ['all-booked-patients'] }); onSaved(); onClose?.(); }} />}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {saved && <p role="status" className="text-sm">Fiche patient enregistrée dans Patients, même sans rendez-vous.</p>}
     {recordId&&<div className="grid gap-3"><div className="flex flex-wrap gap-2"><Button variant="medicalOutline" disabled={busy||!saved} onClick={async()=>{setBusy(true);try{const r=await exportPdf({data:{patientId:recordId}});window.open(r.url,'_blank','noopener,noreferrer');}catch(e){setError(e instanceof Error?e.message:'Export impossible.');}finally{setBusy(false);}}}>Télécharger l’anamnèse PDF</Button><Button variant="medicalOutline" onClick={async()=>{const r=await supabase.from('team_patient_revisions').select('record,recorded_at').eq('patient_id',recordId).order('recorded_at',{ascending:false});if(r.error)setError('Historique inaccessible.');else setHistory(await Promise.all((r.data??[]).map(async h=>({record:await loadClinicalPhotos(h.record as unknown as Patient),recorded_at:h.recorded_at}))));}}>Historique des bilans</Button></div>{history.map((h,i)=><details className="anamnesis-fold" key={`${h.recorded_at}-${i}`}><summary>{new Date(h.recorded_at).toLocaleString('fr-BE')}</summary><div className="grid gap-4">{h.record.visits.map(v=><div key={v.id} className="grid gap-3"><p className="font-semibold">Bilan du {v.date}</p><PodologyPrint v={v}/><p>{v.compteRendu}</p><PhotoGallery visits={[v]}/>{visitMarkers(v).map((m,n)=><p key={m.id}>{n+1}. {m.side} · {m.view} : {m.label}</p>)}</div>)}</div></details>)}</div>}
