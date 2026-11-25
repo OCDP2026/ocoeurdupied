@@ -96,3 +96,94 @@ export async function freeSlots(
   if (!member) return [];
   return availabilitySlots({ date, memberId: member.id, name: member.display_name, location, windows: windows ?? [], bookings: reserved ?? [], busy, duration, now: Date.now(), cabinetOpen: open, cabinetClose: close, capacity: resource?.capacity ?? 1, sector: exclude?.sector, excludeId: exclude?.bookingId });
 }
+
+/** Batched availability lookup over several dates with a single calendar & database read. */
+export async function freeSlotsBatch(
+  dates: string[],
+  ids: PractitionerId[],
+  duration: number,
+  location: BookingLocation,
+  sector?: string,
+): Promise<Record<string, { start: number; practitioner: PractitionerId }[]>> {
+  const validDates = new Set(upcomingDates(Date.now()).map((d) => d.date));
+  const targetDates = [...new Set(dates)].filter((d) => validDates.has(d)).sort();
+  const eligibleIds = ids.filter((id) => hasBookingCalendar(id));
+  const out: Record<string, { start: number; practitioner: PractitionerId }[]> = Object.fromEntries(
+    dates.map((d) => [d, []]),
+  );
+  if (!targetDates.length || !eligibleIds.length) return out;
+  const first = targetDates[0]!;
+  const last = targetDates[targetDates.length - 1]!;
+  const rangeStart = brusselsToUtc(first, 0) - 86400000;
+  const rangeEnd = brusselsToUtc(last, 24 * 60) + 86400000;
+  const { listEvents } = await import("./google-calendar.server");
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const [hours, events, reservedRes, membersRes, windowsRes, resourceRes] = await Promise.all([
+    openingHours(),
+    listEvents(new Date(rangeStart).toISOString(), new Date(rangeEnd).toISOString()),
+    supabaseAdmin
+      .from("bookings")
+      .select("id,starts_at,ends_at,practitioner,location")
+      .neq("status", "cancelled")
+      .lt("starts_at", new Date(rangeEnd).toISOString())
+      .gt("ends_at", new Date(rangeStart).toISOString()),
+    supabaseAdmin.from("team_members").select("id,display_name,is_public").eq("active", true),
+    supabaseAdmin.from("availability_windows").select("*").eq("active", true),
+    supabaseAdmin.from("cabinet_resources").select("capacity").eq("id", "cabinet").maybeSingle(),
+  ]);
+  if (reservedRes.error) throw new Error("Réservations indisponibles");
+  if (membersRes.error || windowsRes.error || resourceRes.error) throw new Error("Plages indisponibles");
+  const now = Date.now();
+  const capacity = resourceRes.data?.capacity ?? 1;
+  const windows = windowsRes.data ?? [];
+  const bookings = reservedRes.data ?? [];
+  const busyByPractitioner = new Map<PractitionerId, Interval[]>();
+  for (const practitioner of eligibleIds) {
+    busyByPractitioner.set(
+      practitioner,
+      events
+        .filter((e) => calendarEventBlocks(e, practitioner))
+        .map((e) => {
+          if (e.start.date && e.end.date)
+            return { start: brusselsToUtc(e.start.date, 0), end: brusselsToUtc(e.end.date, 0) };
+          if (!e.start.dateTime || !e.end.dateTime)
+            throw new Error("Événement incomplet dans l’agenda");
+          const pad = e.description?.includes("Lieu : À domicile") || e.summary?.includes("Domicile") ? 30 * 60000 : 0;
+          return { start: Date.parse(e.start.dateTime) - pad, end: Date.parse(e.end.dateTime) + pad };
+        }),
+    );
+  }
+  for (const date of targetDates) {
+    const [y, m, d] = parseYmd(date);
+    const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+    const h = hours.find((x) => x.weekday === weekday);
+    const open = h?.is_open ? brusselsToUtc(date, timeToMinutes(h.open_time)) : null;
+    const close = h?.is_open ? brusselsToUtc(date, timeToMinutes(h.close_time)) : null;
+    const dayChoices: { start: number; practitioner: PractitionerId }[] = [];
+    for (const practitioner of eligibleIds) {
+      const member = membersRes.data?.find(
+        (row) => row.display_name.toLowerCase() === practitioner && (row.is_public || practitioner === "sophie"),
+      );
+      if (!member) continue;
+      const slots = availabilitySlots({
+        date,
+        memberId: member.id,
+        name: member.display_name,
+        location,
+        windows,
+        bookings,
+        busy: busyByPractitioner.get(practitioner) ?? [],
+        duration,
+        now,
+        cabinetOpen: open,
+        cabinetClose: close,
+        capacity,
+        sector,
+      });
+      for (const start of slots) dayChoices.push({ start, practitioner });
+    }
+    dayChoices.sort((a, b) => a.start - b.start || a.practitioner.localeCompare(b.practitioner));
+    out[date] = dayChoices;
+  }
+  return out;
+}

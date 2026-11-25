@@ -70,11 +70,60 @@ const forced=(!!data.force||!!data.historical)&&!!admin;
   } catch(error) { console.error('Appointment email failed',error instanceof Error?error.name:'Email error'); }
   if(historical)return {ok:true,bookingId:id,driveArchived,emailSent:false,emailSkipped:true,notificationSent:false,historical:true};
   const {notifyAgendaChange}=await import('./agenda-notification.server');
-  const notification=await notifyAgendaChange(data.action==='cancel'?'annulation':old?.data?'modification':'création',operation,data.practitioner,data.starts);
+  const {patientDriveFolderUrl}=await import('./clinical-drive.server');
+  const driveFolderUrl=await patientDriveFolderUrl({nom:data.lastName,prenom:data.firstName,naissance:data.birthDate});
+  const {data:docs}=await context.supabase.from('patient_documents').select('kind,number').eq('booking_id',id);
+  const detailsParts=[
+    `Motif : ${data.changeReason}`,
+    ...(docs?.length?[`Documents liés (archivés dans le dossier patient) : ${docs.map(d=>`${d.kind==='invoice'?'Facture':'Reçu'} ${d.number}`).join(', ')}.`]:[]),
+  ];
+  const notification=await notifyAgendaChange(
+    data.action==='cancel'?'annulation':old?.data?'modification':'création',
+    operation,
+    data.practitioner,
+    data.starts,
+    {
+      patient:{lastName:data.lastName,firstName:data.firstName,birthDate:data.birthDate},
+      details:detailsParts.join('\n'),
+      driveFolderUrl,
+    },
+  );
   const oldPractitioner=(old?.data as {practitioner?:string}|null|undefined)?.practitioner;
-  if(oldPractitioner&&oldPractitioner!==data.practitioner) await notifyAgendaChange('modification',operation+'-previous',oldPractitioner);
+  if(oldPractitioner&&oldPractitioner!==data.practitioner) await notifyAgendaChange('modification',operation+'-previous',oldPractitioner,data.starts,{patient:{lastName:data.lastName,firstName:data.firstName,birthDate:data.birthDate},details:detailsParts.join('\n'),driveFolderUrl});
   return {ok:true,bookingId:id,driveArchived,emailSent,emailSkipped:skipPatientEmail,notificationSent:notification.sent};
  }catch{throw new Error('La mise à jour Google est à vérifier. Le créneau reste réservé pour éviter un doublon ; ne recommencez pas.');}
+});
+
+/** Authenticated team slot lookup supporting Peggy, Lucie and Sophie (never widens public getSlots). */
+export const getTeamLocalitySlots=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({dates:z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).min(1).max(14),practitioner:z.enum(['peggy','lucie','sophie']).nullable(),location:z.enum(['cabinet','domicile']),postalCode:z.string().max(4).optional()}).parse(d)).handler(async({data,context})=>{
+ const {data:team,error:teamError}=await context.supabase.rpc('is_team_member',{_user_id:context.userId});
+ if(teamError||!team)throw new Error('Accès équipe refusé.');
+ const {data:admin}=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});
+ const {data:member}=await context.supabase.from('team_members').select('display_name').eq('user_id',context.userId).eq('active',true).maybeSingle();
+ const own=member?.display_name?.toLowerCase();
+ const ownId=own==='peggy'||own==='lucie'||own==='sophie'?own:null;
+ const ids:('peggy'|'lucie'|'sophie')[]=admin?(data.practitioner?[data.practitioner]:['lucie','peggy','sophie']):(ownId?[ownId]:[]);
+ if(!ids.length)return {byDate:{} as Record<string,{start:number;practitioner:'peggy'|'lucie'|'sophie'}[]>,error:null as string|null};
+ try{
+  const {freeSlotsBatch}=await import('./booking-availability.server');
+  const {sectorForCode}=await import('./home-sectors');
+  const {appointmentDuration}=await import('./booking-rules');
+  const sector=data.location==='domicile'&&data.postalCode?sectorForCode(data.postalCode)?.slug:undefined;
+  const byDate=await freeSlotsBatch(data.dates,ids,appointmentDuration(data.location),data.location,sector);
+  return {byDate,error:null as string|null};
+ }catch(e){
+  console.error(e);
+  return {byDate:{} as Record<string,{start:number;practitioner:'peggy'|'lucie'|'sophie'}[]>,error:'Les disponibilités ne peuvent pas être chargées pour le moment.'};
+ }
+});
+
+/** Authenticated: ensures a private Google Drive patient folder exists right when a standalone patient fiche is saved. */
+export const ensureStandalonePatientDriveFolder=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({nom:z.string().trim().min(1).max(100),prenom:z.string().trim().min(1).max(100),naissance:z.string().regex(/^\d{4}-\d{2}-\d{2}$/)}).parse(d)).handler(async({data,context})=>{
+ const {data:team,error}=await context.supabase.rpc('is_team_member',{_user_id:context.userId});
+ if(error||!team)throw new Error('Accès équipe refusé.');
+ const {patientDriveFolderUrl}=await import('./clinical-drive.server');
+ const url=await patientDriveFolderUrl(data);
+ return {created:Boolean(url)};
 });
 // Fixed template and recipient derived from the authorized booking, never supplied by the browser.
 export const resendTeamAppointmentEmail=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({bookingId:z.string().uuid()}).parse(d)).handler(async({data,context})=>{

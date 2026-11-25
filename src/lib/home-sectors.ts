@@ -146,3 +146,9 @@ export const sectorFromAddress = (address: string) => {
 export const sectorBySlug = (slug: string) => homeSectors.find((s) => s.slug === slug);
 export const sectorForCode = (code: string) => homeSectors.find((s) => s.codes.includes(code));
 export const sectorZones = (s: HomeSector) => homeZones.filter((z) => s.codes.includes(z.code));
+export function shortSectorLabel(code: string): string | null {
+  const sector = sectorForCode(code.trim());
+  if (!sector) return null;
+  const beforeParens = sector.name.split("(")[0]?.trim() ?? sector.name;
+  return beforeParens.replace(/^Z(\d+)\s*:\s*/i, "Zone Z$1 · ");
+}

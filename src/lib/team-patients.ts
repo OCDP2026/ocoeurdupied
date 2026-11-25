@@ -30,6 +30,13 @@ export async function saveTeamPatient(patient: Patient, practitioner: string | n
     : await supabase.from('team_patients').insert(row).select('id').single();
   if (res.error?.code === '23505') throw new PatientExistsError(await findExistingPatient(patient));
   if (res.error || !res.data) throw new Error('La fiche n’a pas pu être enregistrée. Vérifiez les champs puis réessayez.');
+  if (patient.nom.trim() && patient.prenom.trim() && /^\d{4}-\d{2}-\d{2}$/.test(patient.naissance)) {
+    void import('./team-appointments.functions')
+      .then(({ ensureStandalonePatientDriveFolder }) =>
+        ensureStandalonePatientDriveFolder({ data: { nom: patient.nom.trim(), prenom: patient.prenom.trim(), naissance: patient.naissance } }),
+      )
+      .catch(() => {});
+  }
   return res.data.id;
 }
 

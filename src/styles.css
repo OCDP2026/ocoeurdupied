@@ -821,7 +821,19 @@ summary { cursor:pointer; background:var(--secondary); color:var(--secondary-for
 .team-private .tt-slot-btn.is-busy[data-tone="lucie"] { background: var(--tt-lucie-bg); color: var(--tt-lucie-ink); border-color: var(--tt-lucie-bar); }
 .team-private .tt-slot-btn.is-busy[data-tone="grey"] { background: var(--tt-grey-bg); color: var(--tt-grey-ink); }
 
+.locality-zone-badge { display: inline-flex; align-items: center; padding: 6px 10px; border-radius: var(--radius); background: var(--secondary); color: var(--foreground); font-size: 13px; font-weight: 700; border: 1px solid var(--border); }
+.locality-days-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.locality-day-card { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--background); }
+.locality-day-heading { margin: 0; font-size: 15px; font-weight: 700; text-transform: capitalize; color: var(--foreground); }
+.locality-slots-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+.team-private .slot-practitioner { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 46px; min-width: 78px; padding: 6px 12px; border-radius: var(--radius); border: 1.5px solid var(--border); font-size: 14px; font-weight: 700; line-height: 1.15; cursor: pointer; }
+.team-private .slot-practitioner small { font-size: 11px; font-weight: 600; opacity: 0.9; }
+.slot-practitioner[data-tone="lucie"] { background: var(--tt-lucie-bg); color: var(--tt-lucie-ink); border-color: var(--tt-lucie-bar); }
+.slot-practitioner[data-tone="peggy"] { background: var(--tt-peggy-bg); color: var(--tt-peggy-ink); border-color: var(--tt-peggy-bar); }
+.slot-practitioner[data-tone="sophie"] { background: var(--tt-sophie-bg); color: var(--tt-sophie-ink); border-color: var(--tt-sophie-bar); }
+
 @media (min-width: 768px) {
+  .locality-days-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .team-bottom-nav { max-width: 720px; left: 50%; transform: translateX(-50%); border-inline: 1px solid var(--border); border-top-left-radius: 12px; border-top-right-radius: 12px; }
   .team-bottom-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .team-bottom-actions .action-locality { grid-column: auto; }

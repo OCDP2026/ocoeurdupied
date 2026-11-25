@@ -1,9 +1,8 @@
-import { ChangeReasonPicker } from "@/components/change-reason-picker";
-import { PATIENT_CHANGE_REASONS } from "@/lib/change-reasons";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { getManagedBooking, changeManagedBooking, getManagedSlots } from "@/lib/booking-management.functions";
 import { formatDateLong, formatTime, upcomingDates } from "@/lib/booking-rules";
 import { canReschedule, cancellationTerms } from "@/lib/cabinet-policy";
@@ -35,14 +34,20 @@ function Manage() {
   const [slots, setSlots] = useState<number[]>([]);
   const [start, setStart] = useState<number | null>(null);
   const [accepted, setAccepted] = useState(false);
-  const [changeReason,setChangeReason]=useState("");
+  const [comment, setComment] = useState("");
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [autoOpenCancel, setAutoOpenCancel] = useState(false);
+  const [certificate, setCertificate] = useState<{ name: string; mimeType: string; base64: string } | null>(null);
+  const [certError, setCertError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const read = useServerFn(getManagedBooking);
   const change = useServerFn(changeManagedBooking);
   const fetchSlots = useServerFn(getManagedSlots);
   useEffect(() => {
-    const t = new URLSearchParams(window.location.hash.slice(1)).get("cle");
+    const params = new URLSearchParams(window.location.hash.slice(1));
+    const t = params.get("cle");
+    if (params.get("action") === "annuler") setAutoOpenCancel(true);
     if (t) {
       setToken(t);
       void read({ data: { token: t } })
@@ -51,6 +56,28 @@ function Manage() {
     }
   }, [read]);
   const b = result && "booking" in result ? result.booking : null;
+  useEffect(() => {
+    if (autoOpenCancel && b?.status === "confirmed") {
+      setCancelOpen(true);
+      setAutoOpenCancel(false);
+    }
+  }, [autoOpenCancel, b?.status]);
+  async function onPickCertificate(file: File | null) {
+    setCertError("");
+    if (!file) { setCertificate(null); return; }
+    if (file.size > 5 * 1024 * 1024) { setCertError("Le fichier dépasse 5 Mo. Choisissez un fichier plus léger."); setCertificate(null); return; }
+    const mimeType = file.type || (file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "image/jpeg");
+    if (!["application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"].includes(mimeType)) {
+      setCertError("Format accepté : PDF ou photo (JPG, PNG, WEBP, HEIC).");
+      setCertificate(null);
+      return;
+    }
+    const buffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    setCertificate({ name: file.name, mimeType, base64: btoa(bin) });
+  }
   async function loadDay(v: string) {
     setDate(v);
     setStart(null);
@@ -70,7 +97,6 @@ function Manage() {
     ? cancellationTerms(Date.parse(b.starts_at), Date.now(), b.deposit_paid_cents)
     : null;
   async function act(action: "cancel" | "reschedule") {
-    if(!changeReason.trim()){setNotice("Choisissez une raison (avec « Autre », précisez-la).");return;}
     setBusy(true);
     try {
       const r = await change({
@@ -78,11 +104,13 @@ function Manage() {
           token,
           action,
           acceptFee: accepted,
-          changeReason,
+          ...(comment.trim() ? { changeReason: comment.trim() } : {}),
           ...(action === "reschedule" && start !== null ? { date, start } : {}),
+          ...(action === "cancel" && certificate ? { certificate } : {}),
         },
       });
       setNotice("error" in r ? r.error : r.message);
+      if (!("error" in r) && action === "cancel") setCancelOpen(false);
       setResult(await read({ data: { token } }));
     } catch {
       setNotice("La demande n’a pas pu être vérifiée. Appelez le cabinet.");
@@ -120,9 +148,19 @@ function Manage() {
               Avec {b.practitioner} · {b.location === "cabinet" ? "Au cabinet" : "À domicile"}
             </p>
             <Button variant="medicalOutline" asChild><Link to="/rendez-vous">Prendre un autre rdv</Link></Button>
-            {b.status === "confirmed" && <ChangeReasonPicker label="Raison de votre demande" reasons={PATIENT_CHANGE_REASONS} onChange={setChangeReason}/>}
             {b.status === "confirmed" ? (
               <>
+                <label className="grid gap-1 text-sm">
+                  Commentaire éventuel (facultatif)
+                  <textarea
+                    className="input"
+                    rows={2}
+                    maxLength={480}
+                    value={comment}
+                    onChange={(e) => setComment(e.target.value)}
+                    placeholder="Ajoutez une précision si vous le souhaitez…"
+                  />
+                </label>
                 {canReschedule(Date.parse(b.starts_at), Date.now()) && (
                   <div className="booking-step">
                     <h3>Changer l’heure ou la date</h3>
@@ -171,42 +209,90 @@ function Manage() {
                 )}
                 <div className="booking-step">
                   <h3>Annuler mon rendez-vous</h3>
-                  {terms?.late ? (
-                    <>
+                  <Button
+                    variant="destructive"
+                    disabled={busy}
+                    onClick={() => setCancelOpen(true)}
+                  >
+                    Annuler mon RDV
+                  </Button>
+                </div>
+                <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
+                  <DialogContent className="grid gap-4">
+                    <DialogTitle>Annuler mon rendez-vous</DialogTitle>
+                    <DialogDescription>
+                      Rappel des conditions d’annulation du cabinet Ô Cœur du Pied.
+                    </DialogDescription>
+                    <div className="grid gap-2 text-sm">
                       <p>
-                        {terms.retainedDepositCents
-                          ? "Votre acompte de 20 € reste acquis au cabinet."
-                          : "Frais d’annulation tardive : 25 €, à régler au cabinet."}{" "}
-                        Un justificatif médical valide doit être envoyé à info.ocdp@gmail.com dans
-                        les 24 heures suivant l’annulation pour demander une exonération.
+                        <strong>Annulation tardive :</strong> des frais forfaitaires de{" "}
+                        <strong>25 €</strong> sont prévus pour toute annulation effectuée à moins de
+                        24 heures du rendez-vous
+                        {terms?.retainedDepositCents
+                          ? " (ou conservation de votre acompte de 20 € en cas de désistement le jour même, sans cumul)."
+                          : "."}
                       </p>
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={accepted}
-                          onChange={(e) => setAccepted(e.target.checked)}
-                        />{" "}
-                        J’accepte ces conditions d’annulation.
-                      </label>
-                    </>
-                  ) : (
-                    <label>
+                      <p>
+                        <strong>Seul un certificat médical valide</strong> justifie une annulation
+                        sans frais (à joindre ci-dessous ou à transmettre sous 24 heures à{" "}
+                        <a className="help-link" href="mailto:info.ocdp@gmail.com">
+                          info.ocdp@gmail.com
+                        </a>
+                        ).
+                      </p>
+                      <p>
+                        Une question ? Contactez le{" "}
+                        <a className="help-link font-semibold" href="tel:+32476794309">
+                          0476 79 43 09
+                        </a>{" "}
+                        pour de plus amples informations.
+                      </p>
+                    </div>
+                    <label className="grid gap-1 text-sm">
+                      Joindre un certificat médical (PDF ou photo, facultatif)
+                      <input
+                        type="file"
+                        className="input"
+                        accept="application/pdf,image/*"
+                        onChange={(e) => void onPickCertificate(e.target.files?.[0] ?? null)}
+                      />
+                      {certificate && (
+                        <span className="text-xs text-muted-foreground">
+                          Pièce jointe sélectionnée : {certificate.name}
+                        </span>
+                      )}
+                      {certError && (
+                        <span role="alert" className="text-xs text-destructive">
+                          {certError}
+                        </span>
+                      )}
+                    </label>
+                    <label className="flex items-start gap-2 text-sm">
                       <input
                         type="checkbox"
                         checked={accepted}
                         onChange={(e) => setAccepted(e.target.checked)}
-                      />{" "}
-                      Je confirme vouloir annuler mon rendez-vous, sans frais.
+                      />
+                      <span>
+                        {terms?.late
+                          ? "J’ai pris connaissance des frais de 25 € (sauf certificat médical) et je confirme vouloir annuler mon rendez-vous."
+                          : "Je confirme vouloir annuler mon rendez-vous."}
+                      </span>
                     </label>
-                  )}
-                  <Button
-                    variant="destructive"
-                    disabled={busy || !accepted}
-                    onClick={() => act("cancel")}
-                  >
-                    Confirmer l’annulation
-                  </Button>
-                </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        variant="destructive"
+                        disabled={busy || !accepted}
+                        onClick={() => void act("cancel")}
+                      >
+                        Confirmer l’annulation
+                      </Button>
+                      <Button variant="medicalOutline" onClick={() => setCancelOpen(false)}>
+                        Conserver mon rendez-vous
+                      </Button>
+                    </div>
+                  </DialogContent>
+                </Dialog>
               </>
             ) : (
               <p className="booking-hint">

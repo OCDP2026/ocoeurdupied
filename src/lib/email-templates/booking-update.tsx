@@ -35,7 +35,10 @@ const Email = ({ firstName, kind, summary, details, manageUrl }: Props) => {
                 Pour modifier à nouveau ou annuler, cliquez ici (lien personnel, ne le partagez pas) :
               </Text>
               <Button href={manageUrl} style={button}>
-                Gérer mon rendez-vous
+                Gérer &amp;/ou modifier mon RDV
+              </Button>
+              <Button href={`${manageUrl}&action=annuler`} style={cancelButton}>
+                Annuler mon RDV
               </Button>
               <Text style={small}>
                 Si le bouton ne fonctionne pas : <a href={manageUrl}>{manageUrl}</a>
@@ -68,4 +71,5 @@ const text = { color: '#3f4a3c', fontSize: '15px', lineHeight: '1.6' }
 const hr = { borderColor: '#e6e2d8', margin: '24px 0' }
 const small = { color: '#6b7466', fontSize: '13px', lineHeight: '1.5' }
 
-const button = { backgroundColor: '#5f7a5a', color: '#ffffff', padding: '12px 20px', borderRadius: '8px', textDecoration: 'none', display: 'inline-block', fontWeight: 600 }
+const button = { backgroundColor: '#5f7a5a', color: '#ffffff', padding: '12px 20px', borderRadius: '8px', textDecoration: 'none', display: 'inline-block', fontWeight: 600, marginRight: '8px', marginBottom: '8px' }
+const cancelButton = { backgroundColor: '#b91c1c', color: '#ffffff', padding: '12px 20px', borderRadius: '8px', textDecoration: 'none', display: 'inline-block', fontWeight: 600, marginBottom: '8px' }

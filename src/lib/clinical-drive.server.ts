@@ -70,6 +70,31 @@ async function uploadPdf(request: DriveRequest, parent: string, existingId: stri
   const body=new Blob([head,pdf as BlobPart,`\r\n--${boundary}--\r\n`]);
   await request(existingId?`/upload/drive/v3/files/${existingId}?uploadType=multipart&fields=id`:'/upload/drive/v3/files?uploadType=multipart&fields=id',{method:existingId?'PATCH':'POST',headers:{'Content-Type':`multipart/related; boundary=${boundary}`},body});
 }
+async function uploadBinary(request: DriveRequest, parent: string, name: string, mimeType: string, appProperties: Record<string,string>, bytes: Uint8Array) {
+  const boundary = `ocdp_${crypto.randomUUID()}`;
+  const metadata = { name, parents:[parent], mimeType, appProperties };
+  const head=`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: ${mimeType}\r\n\r\n`;
+  const body=new Blob([head,bytes as BlobPart,`\r\n--${boundary}--\r\n`]);
+  await request('/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':`multipart/related; boundary=${boundary}`},body});
+}
+export async function archiveCancellationCertificate(
+  patient: { nom: string; prenom: string; naissance: string },
+  file: { name: string; mimeType: string; bytes: Uint8Array },
+  bookingId: string,
+): Promise<{ archived: boolean; folderUrl: string | null }> {
+  const request = driveRequester();
+  if (!request) return { archived: false, folderUrl: null };
+  try {
+    const parent = await patientFolder(request, patient);
+    if (!parent) return { archived: false, folderUrl: null };
+    const day = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Brussels', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const ext = file.mimeType === 'application/pdf' ? 'pdf' : file.mimeType === 'image/png' ? 'png' : file.mimeType === 'image/webp' ? 'webp' : 'jpg';
+    await uploadBinary(request, parent, `Certificat médical — ${day}.${ext}`, file.mimeType, { booking: bookingId, source: 'ocdp-certificate' }, file.bytes);
+    return { archived: true, folderUrl: `https://drive.google.com/drive/folders/${parent}` };
+  } catch {
+    return { archived: false, folderUrl: null };
+  }
+}
 /** Copies an invoice/receipt PDF into the patient's private Drive folder; one file per document, replaced when its PDF is re-rendered. Caller must have verified access. */
 export async function archivePatientDocumentPdf(doc: {id:string;number:string;kind:string;storage_path:string|null}, patient: {nom:string;prenom:string;naissance:string}, pdf: Uint8Array): Promise<boolean> {
   const request = driveRequester();

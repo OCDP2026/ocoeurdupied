@@ -29,7 +29,10 @@ const Email = ({ firstName, summary, location, manageUrl }: Props) => (
               partagez pas.
             </Text>
             <Button href={manageUrl} style={button}>
-              Gérer mon rendez-vous
+              Gérer &amp;/ou modifier mon RDV
+            </Button>
+            <Button href={`${manageUrl}&action=annuler`} style={cancelButton}>
+              Annuler mon RDV
             </Button>
           </>
         ) : null}
@@ -69,6 +72,19 @@ const button = {
   borderRadius: '8px',
   fontSize: '15px',
   textDecoration: 'none',
+  display: 'inline-block',
+  marginRight: '8px',
+  marginBottom: '8px',
+}
+const cancelButton = {
+  backgroundColor: '#b91c1c',
+  color: '#ffffff',
+  padding: '12px 20px',
+  borderRadius: '8px',
+  fontSize: '15px',
+  textDecoration: 'none',
+  display: 'inline-block',
+  marginBottom: '8px',
 }
 const hr = { borderColor: '#e4e8e2', margin: '28px 0 16px' }
 const small = { color: '#6b766f', fontSize: '13px', lineHeight: '1.5' }

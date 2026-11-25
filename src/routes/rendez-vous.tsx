@@ -17,7 +17,7 @@ import {
   upcomingDates,
   type PractitionerId,
 } from "@/lib/booking-rules";
-import { bookingSchema } from "@/lib/booking-schema";
+import { bookingSchema, missingBookingFields } from "@/lib/booking-schema";
 import { bookingDatePage } from "@/lib/booking-date-pages";
 import { canSearchAvailability } from "@/lib/booking-flow";
 import { firstAvailable, nextAlternatives } from "@/lib/next-availability";
@@ -50,7 +50,7 @@ function Booking() {
   const book = useServerFn(createBooking);
 
   const [location, setLocation] = useState<"cabinet" | "domicile">("cabinet");
-  const [reasons, setReasons] = useState<string[]>([]);
+  const [reasons, setReasons] = useState<string[]>(["generale"]);
   const [practitioner, setPractitioner] = useState<PractitionerId | null>(null);
   const [assigned, setAssigned] = useState<PractitionerId | null>(null);
   const [choices, setChoices] = useState<{start: number; practitioner: PractitionerId}[]>([]);
@@ -79,7 +79,7 @@ function Booking() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [acceptTerms, setAcceptTerms] = useState(false);
-  const [managementToken, setManagementToken] = useState<string | null>(null);
+  const [triedSubmit, setTriedSubmit] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [searchingFirst, setSearchingFirst] = useState(false);
   const pendingStart = useRef<{ start: number; practitioner: PractitionerId } | null>(null);
@@ -207,7 +207,16 @@ function Booking() {
           : { ...previous, [k]: value },
       );
     };
-  const complete = bookingSchema.safeParse({
+  const missing = missingBookingFields({
+    ...form,
+    acceptTerms,
+    practitioner: assigned ?? practitioner,
+    location,
+    reasons,
+    date,
+    start,
+  });
+  const complete = missing.length === 0 && bookingSchema.safeParse({
     ...form,
     acceptTerms,
     practitioner: assigned ?? practitioner,
@@ -219,8 +228,16 @@ function Booking() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    setTriedSubmit(true);
     const selected = assigned ?? practitioner;
-    if (!complete || !selected || start === null || !date) return;
+    if (!complete || !selected || start === null || !date) {
+      setError(
+        missing.length
+          ? `Veuillez compléter les informations suivantes avant de valider : ${missing.join(", ")}.`
+          : "Certaines informations obligatoires sont incomplètes ou invalides.",
+      );
+      return;
+    }
     setSending(true);
     setError(null);
     try {
@@ -238,7 +255,6 @@ function Booking() {
       });
       if (r.ok) {
         setDone(r.summary);
-        setManagementToken(r.managementToken);
       } else {
         setError(r.error);
         setStep(2);
@@ -263,36 +279,17 @@ function Booking() {
             <p className="eyebrow">Rendez-vous confirmé</p>
             <h1>Merci, c’est noté.</h1>
             <p className="section-description">
-              Votre rendez-vous : <strong>{done}</strong>. En cas d’empêchement, prévenez-nous au
-              0476 79 43 09.
+              Nous vous avons envoyé un mail de confirmation pour votre rendez-vous du{" "}
+              <strong>{done}</strong>. Besoin de modifier ou d’annuler ce rendez-vous ? Veuillez
+              suivre les instructions renseignées dans le mail que nous vous avons envoyé.
             </p>
             <p className="section-description">
-              Pensez à consulter votre boîte mail (et vos courriers indésirables) : vous y
-              recevrez la confirmation de votre rendez-vous et le lien pour le modifier ou
-              l’annuler.
+              Pensez également à vérifier vos courriers indésirables. Une question ? Appelez-nous au{" "}
+              <a className="help-link" href="tel:+32476794309">
+                0476 79 43 09
+              </a>
+              .
             </p>
-            {managementToken && (
-              <div className="help-actions">
-                <Button variant="medical" asChild>
-                  <Link to="/gerer-rendez-vous" hash={`cle=${managementToken}`}>
-                    Modifier ou annuler mon rendez-vous
-                  </Link>
-                </Button>
-                <p className="booking-hint">
-                  Conservez ce lien privé : il donne accès à votre rendez-vous.
-                </p>
-                <Button
-                  variant="medicalOutline"
-                  onClick={() =>
-                    void navigator.clipboard.writeText(
-                      `${window.location.origin}/gerer-rendez-vous#cle=${managementToken}`,
-                    )
-                  }
-                >
-                  Copier mon lien privé
-                </Button>
-              </div>
-            )}
           </div>
         </section>
       </main>
@@ -309,7 +306,7 @@ function Booking() {
           <p className="section-description">Au cabinet à Meise ou à votre domicile.</p>
         </div>
       </section>
-      <form onSubmit={submit} className="site-width section-space booking-form">
+      <form noValidate onSubmit={submit} className="site-width section-space booking-form">
         {step === 1 && <fieldset className="booking-step">
           <legend>{location === 'domicile' ? '1. Adresse du patient' : '1. Lieu du rendez-vous'}</legend>
           <div className="booking-choices">
@@ -364,47 +361,6 @@ function Booking() {
               </>
             )}
 </div><Button type="button" variant="medical" disabled={!canSearchAvailability(location,form)} onClick={()=>setStep(2)}>Voir les disponibilités</Button></fieldset>}
-{step === 3 && <fieldset className="booking-step"><legend>Motifs du soin</legend>
-          <p className="booking-hint">
-            {BASE_CARE.label} —{" "}
-            <strong>
-              {appointmentDuration(location)} min
-              {location === "domicile" ? " minimum réservées" : ""}
-            </strong>
-            .
-          </p>
-          <p className="booking-hint">Motif(s) de consultation *</p>
-          <div className="booking-checks">
-            {consultationReasons.map((x) => (
-              <label key={x.id}>
-                <input
-                  type="checkbox"
-                  checked={reasons.includes(x.id)}
-                  onChange={(e) =>
-                    setReasons(
-                      e.target.checked ? [...reasons, x.id] : reasons.filter((i) => i !== x.id),
-                    )
-                  }
-                />
-                {x.label}
-              </label>
-            ))}
-          </div>
-          {reasons.includes("autre") && (
-            <div className="booking-fields">
-              <label className="wide">
-                Précisez brièvement le motif *
-                <textarea
-                  required
-                  maxLength={300}
-                  rows={2}
-                  value={form.reasonOther}
-                  onChange={set("reasonOther")}
-                />
-              </label>
-            </div>
-          )}
-        </fieldset>}
 
         {step === 2 && <fieldset className="booking-step">
           <legend>2. Votre praticienne (facultatif)</legend>
@@ -548,7 +504,48 @@ function Booking() {
               />
             </label>
           </div>
-          {error && <p className="booking-error">{error}</p>}
+          <div className="grid gap-3 border-t border-border pt-4">
+            <h3 className="font-semibold">Motif du soin *</h3>
+            <p className="booking-hint">
+              {BASE_CARE.label} —{" "}
+              <strong>
+                {appointmentDuration(location)} min
+                {location === "domicile" ? " minimum réservées" : ""}
+              </strong>
+              . « Consultation générale » est cochée par défaut ; vous pouvez cocher d’autres motifs ci-dessous.
+            </p>
+            <div className="booking-checks">
+              {consultationReasons.map((x) => (
+                <label key={x.id}>
+                  <input
+                    type="checkbox"
+                    checked={reasons.includes(x.id)}
+                    onChange={(e) =>
+                      setReasons(
+                        e.target.checked ? [...reasons, x.id] : reasons.filter((i) => i !== x.id),
+                      )
+                    }
+                  />
+                  {x.label}
+                </label>
+              ))}
+            </div>
+            {reasons.includes("autre") && (
+              <div className="booking-fields">
+                <label className="wide">
+                  Précisez brièvement le motif *
+                  <textarea
+                    required
+                    maxLength={300}
+                    rows={2}
+                    value={form.reasonOther}
+                    onChange={set("reasonOther")}
+                  />
+                </label>
+              </div>
+            )}
+          </div>
+          {error && <p role="alert" className="booking-error">{error}</p>}
           <div className="booking-policy">
             <p>
               Annulation à moins de 24 heures : <strong>25 €</strong>. Réservation à moins de 24
@@ -583,13 +580,18 @@ function Booking() {
               .
             </p>
           )}
-          <Button type="submit" variant="medical" size="medical" disabled={!complete || sending}>
+          <Button type="submit" variant="medical" size="medical" disabled={sending}>
             {sending ? <Loader2 className="animate-spin" /> : <CalendarCheck />}Confirmer le
             rendez-vous
           </Button>
-          {!complete && (
+          {triedSubmit && missing.length > 0 && (
+            <p role="alert" className="booking-error">
+              Champs à compléter avant de confirmer : {missing.join(", ")}.
+            </p>
+          )}
+          {!triedSubmit && !complete && (
             <p className="booking-hint">
-              Tous les champs marqués * sont nécessaires pour confirmer.
+              Champs obligatoires restants : {missing.join(", ")}.
             </p>
           )}
           <Button variant="medicalOutline" type="button" onClick={()=>setStep(2)}>Changer de créneau</Button>
