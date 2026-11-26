@@ -44,6 +44,7 @@ export function PatientSummary({ p }: { p: Patient }) {
       <Row label="Antécédents chirurgicaux" value={join((p.chirurgies ?? []).map(c => join([c.label, c.annee])))} />
     </section>
     {v && <section className="grid gap-1"><h4 className="font-semibold">Bilan podologique du {fr(v.date)}</h4>
+      <Row label="Praticienne de la prise en charge" value={v.praticienne} />
       <Row label="Motif" value={join([...(v.motifs ?? []), v.motif])} /><Row label="Propos du patient" value={v.anamnese} />
       <Row label="Évaluation" value={join([...bilan, ...flatten(v.pieds)])} /><Row label="Soins" value={join([...(v.actes ?? []), v.acteAutre])} />
       {!!v.aiFields?.length && <div className="grid gap-1"><h5 className="font-semibold">Analyse photo IA</h5>{v.aiFields.map(f=><p key={f.key} className="text-sm"><strong>{f.validatedAt ? 'Validé par la praticienne' : 'À valider'} :</strong> {f.text}</p>)}</div>}

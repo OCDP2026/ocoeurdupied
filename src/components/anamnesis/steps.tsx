@@ -11,10 +11,11 @@ import { AddressSuggest } from "@/components/address-suggest";
 import { citiesForPostalCode } from "@/lib/postal-codes";
 import { CARE_PHOTO_LIMIT } from "@/lib/anamnesis/podology";
 import { AFTER_PHOTO_TITLES, BEFORE_PHOTO_TITLES } from "@/lib/anamnesis/photo-policy";
+import type { ReactNode } from 'react';
 type SetP = <K extends keyof Patient>(k: K, v: Patient[K]) => void;
 type SetV = <K extends keyof Visit>(k: K, v: Visit[K]) => void;
 
-export function IdentityStep({ p, set, showAddress = true }: { p: Patient; set: SetP; showAddress?: boolean }) {
+export function IdentityStep({ p, set, showAddress = true, afterReference }: { p: Patient; set: SetP; showAddress?: boolean; afterReference?: ReactNode }) {
   return (
     <>
       <Card title="Identité & coordonnées" icon={<User size={18} />}>
@@ -30,9 +31,10 @@ export function IdentityStep({ p, set, showAddress = true }: { p: Patient; set: 
           <Field label="Mutuelle (facultatif)"><input className="input" value={p.mutuelle ?? ""} onChange={(e) => set("mutuelle", e.target.value)} /></Field>
           <Field label="Référence : comment nous a-t-il connus ? (facultatif)"><select className="input" value={p.referral ?? ""} onChange={(e) => set("referral", e.target.value)}><option value="">Non précisé</option>{referralOptions.map((o) => <option key={o} value={o}>{o === "Autre" ? "Autre (précisez)" : o}</option>)}</select></Field>
           {p.referral === "Autre" && <Field label="Précisez"><input className="input" maxLength={200} value={p.referralOther ?? ""} onChange={(e) => set("referralOther", e.target.value)} /></Field>}
+          {afterReference && <div className="grid gap-3 sm:col-span-2">{afterReference}</div>}
         </div>
       </Card>
-      <details className="anamnesis-fold" open={!!p.responsable?.nom}><summary>Personne responsable / Tiers payant <span className="text-sm font-normal">· toucher pour ouvrir</span></summary><div className="grid gap-4 py-3">
+      <details className="anamnesis-fold anamnesis-responsible" open={!!p.responsable?.nom}><summary>Personne responsable / Tiers payant</summary><div className="grid gap-4 py-3">
         <div className="grid gap-4 sm:grid-cols-2">{([['nom','Nom'],['prenom','Prénom'],['lien','Lien avec le patient'],['tel','Téléphone / GSM pour WhatsApp'],['email','Adresse e-mail']] as const).map(([key,label])=><Field key={key} label={label}><input className="input" type={key==='email'?'email':key==='tel'?'tel':'text'} value={p.responsable?.[key] ?? ''} onChange={e=>set('responsable',{nom:'',prenom:'',lien:'',tel:'',email:'',destinatairePrincipal:false,...p.responsable,[key]:e.target.value})} /></Field>)}</div>
         <label className="flex items-center gap-3"><input type="checkbox" checked={p.responsable?.destinatairePrincipal ?? false} onChange={e=>set('responsable',{nom:'',prenom:'',lien:'',tel:'',email:'',...p.responsable,destinatairePrincipal:e.target.checked})} />Destinataire principal des documents</label>
       </div></details>

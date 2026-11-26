@@ -9,6 +9,7 @@ import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
 import { GoogleUnavailabilityEditor } from './google-unavailability-editor';
 import { TeamAppointmentEditor } from './team-appointment-editor';
+import { ExternalAppointmentAssignment } from './external-appointment-assignment';
 import { supabase } from '@/integrations/supabase/client';
 import { savedFicheForEvent, type SavedFicheRef } from '@/lib/external-event-fiche';
 import { agendaTitle } from '@/lib/appointment-title';
@@ -16,12 +17,12 @@ import { patientCalendarEvents, externalCalendarEvents, withoutLiveCalendarDupli
 import type { CalendarView } from '@/lib/booking-flow';
 
 const views = { jour: 'timeGridDay', semaine: 'timeGridWeek', mois: 'dayGridMonth' };
-function SavedFicheButton({ event, onOpen }: { event: ExternalCalendarEvent; onOpen: (id: string) => void }) {
+function SavedFicheButton({ event, onOpen, adminView }: { event: ExternalCalendarEvent; onOpen: (id: string) => void; adminView:boolean }) {
   const [fiche, setFiche] = useState<SavedFicheRef | null | undefined>(undefined);
-  useEffect(() => { let active = true; void supabase.from('team_patients').select('id,last_name,first_name,practitioner,record->source->>rdv').then(({ data }) => { if (active) setFiche(savedFicheForEvent(event, (data ?? []) as unknown as SavedFicheRef[])); }); return () => { active = false; }; }, [event]);
+  useEffect(() => { let active = true; void supabase.from('team_patients').select('id,last_name,first_name,practitioner,record->source->>rdv').then(({ data }) => { if (active) setFiche(savedFicheForEvent(event, (data ?? []) as unknown as SavedFicheRef[],adminView)); }); return () => { active = false; }; }, [event,adminView]);
   if (fiche === undefined) return <p role="status" className="text-sm">Recherche de la fiche patient…</p>;
   if (!fiche) return <p className="text-sm">Aucune fiche patient enregistrée pour ce rendez-vous. Utilisez « Créer patient » pour l’encoder.</p>;
-  return <Button variant="medical" className="action-identity-edit" onClick={() => onOpen(fiche.id)}>Ouvrir et modifier la fiche · {fiche.last_name.toUpperCase()} {fiche.first_name}</Button>;
+  return <div className="grid gap-2"><p className="text-sm font-semibold">Praticienne de la fiche : {fiche.practitioner ?? 'Non renseignée'} · Agenda Google : {event.practitioner}</p><Button variant="medical" className="action-identity-edit" onClick={() => onOpen(fiche.id)}>Ouvrir et modifier la fiche · {fiche.last_name.toUpperCase()} {fiche.first_name}</Button></div>;
 }
 
 export default function PatientCalendar({ date, view, bookings, history, onSaved, onOpenPatient, onOpenSavedPatient, onOpenAvailability, focusId, externalFocusId, external = [], defaultPractitioner, adminView = true }: {
@@ -85,7 +86,8 @@ export default function PatientCalendar({ date, view, bookings, history, onSaved
         {external_?.unavailability&&external_.googleEventId&&<GoogleUnavailabilityEditor key={external_.id} event={external_} onSaved={()=>{setExternal(null);onSaved();}}/>}
         {external_?.description && <p className="whitespace-pre-line text-sm">{external_.description}</p>}
         {external_?.location && <p className="text-sm">{external_.location}</p>}
-        {external_&&!external_.bookingId&&!external_.unavailability&&onOpenSavedPatient&&<SavedFicheButton event={external_} onOpen={id=>{onOpenSavedPatient(id);setExternal(null);}}/>}
+        {adminView&&external_&&!external_.bookingId&&!external_.unavailability&&<ExternalAppointmentAssignment key={external_.id} event={external_} onSaved={()=>{setExternal(null);onSaved();}}/>}
+        {external_&&!external_.bookingId&&!external_.unavailability&&onOpenSavedPatient&&<SavedFicheButton event={external_} adminView={adminView} onOpen={id=>{onOpenSavedPatient(id);setExternal(null);}}/>}
         {external_?.bookingId&&onOpenPatient&&<Button variant="medical" onClick={()=>{if(!external_?.bookingId)return;onOpenPatient(external_.bookingId);setExternal(null);}}>Ouvrir fiche patient</Button>}
         <Button variant="medicalOutline" onClick={() => setExternal(null)}>Fermer</Button>
       </DialogContent>

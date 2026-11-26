@@ -1,5 +1,6 @@
 import { deduplicateCalendarOccurrences, isCalendarUnavailability, sameCalendarOccurrence } from "./external-calendar-policy";
 import { availabilityEventId, availabilityGoogleBody, isAvailabilityMirror, type DatedWindow } from './availability-calendar';
+import { CALENDAR_REASSIGNED_MARKER,supersededCalendarCopy } from './calendar-assignment';
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/google_calendar/calendar/v3";
 const HOLIDAYS = "fr.be#holiday@group.v.calendar.google.com";
 const TEAM_CALENDAR = "agenda.ocdp@gmail.com";
@@ -19,23 +20,31 @@ const WRITE_CALENDARS: readonly { id: string; practitioner: string }[] = PRACTIT
 const writeCalendarId = (practitioner: string) => WRITE_CALENDARS.find((c) => c.practitioner === practitioner)?.id;
 
 const MIRROR = "ocdp";
+export async function calendarMirrorId(eventId:string) {
+  if(/^[0-9a-v]{5,1020}$/.test(eventId))return eventId+MIRROR;
+  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(eventId));
+  return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')+MIRROR;
+}
 /** Sophie's bookings are mirrored into the team calendar (agenda.ocdp) so they appear there too. */
 async function syncMirror(practitioner: string, eventId: string) {
-  if (practitioner !== "sophie") return;
+  if (practitioner !== "sophie") return true;
   try {
     const src = await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent("sophielincz.ocdp@gmail.com")}/events/${encodeURIComponent(eventId)}`, { headers: headers() });
-    if (!src.ok) return;
+    if (!src.ok) return false;
     const e = (await src.json()) as Record<string, unknown>;
     const body = { summary: e["summary"], description: e["description"], location: e["location"], start: e["start"], end: e["end"], colorId: e["colorId"], transparency: e["transparency"], status: e["status"] === "cancelled" ? "cancelled" : "confirmed" };
-    const id = eventId + MIRROR;
+    const id = await calendarMirrorId(eventId);
     const base = `${GATEWAY_URL}/calendars/${encodeURIComponent(TEAM_CALENDAR)}/events`;
     const put = await fetch(`${base}/${id}`, { method: "PUT", headers: headers(), body: JSON.stringify(body) });
     if (put.status === 404) {
       const post = await fetch(base, { method: "POST", headers: headers(), body: JSON.stringify({ ...body, id }) });
       if (!post.ok) console.error(`Team mirror insert failed [${post.status}]: ${await post.text()}`);
+      return post.ok;
     } else if (!put.ok) console.error(`Team mirror update failed [${put.status}]: ${await put.text()}`);
+    return put.ok;
   } catch (error) {
     console.error("Team mirror failed", error instanceof Error ? error.message : error);
+    return false;
   }
 }
 
@@ -112,10 +121,10 @@ async function readCalendarSources(timeMin: string, timeMax: string, allowPartia
   // Sophie's calendar is personal: keep only bookings written by the site, and hide her mirrors in the team calendar.
   const flat = individual.flat();
   const others = new Set([...main, ...flat.filter((e) => e.practitioner !== "sophie")].map((e) => e.iCalUID ?? e.id));
-  const sophieIds = new Set(flat.filter((e) => e.practitioner === "sophie").map((e) => e.id));
+  const sophieMirrors = new Set(await Promise.all(flat.filter((e) => e.practitioner === "sophie").map((e) => calendarMirrorId(e.id))));
   const google = [
-    ...main.filter((e) => !(e.id.endsWith(MIRROR) && sophieIds.has(e.id.slice(0, -MIRROR.length)))),
-    ...flat.filter((e) => e.practitioner !== "sophie" || (!others.has(e.iCalUID ?? e.id) && ((e.description ?? "").includes("[Coordonnées ÔCDP]") || isAvailabilityMirror(e.id,e.iCalUID)))),
+    ...main.filter((e) => !supersededCalendarCopy(e,flat)&&!sophieMirrors.has(e.id)),
+    ...flat.filter((e) => !supersededCalendarCopy(e,flat)&&(e.practitioner !== "sophie" || ((!others.has(e.iCalUID ?? e.id)||(e.description??'').includes(CALENDAR_REASSIGNED_MARKER)) && ((e.description ?? "").includes("[Coordonnées ÔCDP]") || isAvailabilityMirror(e.id,e.iCalUID))))),
   ];
   // Prefer live API occurrences (iCal omits colors); unmatched feed events block conservatively.
   const extra = ical.filter(
@@ -132,7 +141,7 @@ async function readCalendarSources(timeMin: string, timeMax: string, allowPartia
               event.start.dateTime &&
               Date.parse(candidate.start.dateTime) === Date.parse(event.start.dateTime))),
       ),
-  );
+  ).filter(event=>!supersededCalendarCopy(event,google));
   const events = [
     ...google,
     ...extra,
@@ -227,16 +236,42 @@ export async function deleteEvent(practitioner:string,eventId:string){
   if(!calendarId)throw new Error('Sous-agenda introuvable');
   const response=await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`,{method:'DELETE',headers:headers()});
   if(!response.ok&&response.status!==404&&response.status!==410){await response.text();throw new Error(`Suppression Google impossible [${response.status}]`);}
-  if(practitioner==='sophie')await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(TEAM_CALENDAR)}/events/${encodeURIComponent(eventId+MIRROR)}`,{method:'DELETE',headers:headers()}).catch(()=>undefined);
+  if(practitioner==='sophie')await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(TEAM_CALENDAR)}/events/${encodeURIComponent(await calendarMirrorId(eventId))}`,{method:'DELETE',headers:headers()}).catch(()=>undefined);
 }
 
 /** Search existing provider reservations; never creates patient records. */
 export async function searchCalendarEvents(query: string, practitioner?: string) {
   const min = new Date(Date.now() - 366 * 86400000).toISOString();
   const max = new Date(Date.now() + 366 * 86400000).toISOString();
-  const sources = PRACTITIONER_CALENDARS.filter(c=>c.practitioner !== 'sophie' && (!practitioner || c.practitioner === practitioner));
+  const sources = PRACTITIONER_CALENDARS.filter(c=>!practitioner || c.practitioner === practitioner);
   const rows = await Promise.all(sources.map(async c=>(await list(c.id,min,max,query,true)).map(e=>({...e,practitioner:c.practitioner}))));
-  return deduplicateCalendarOccurrences(rows.flat());
+  return deduplicateCalendarOccurrences(rows.flat().filter(e=>e.practitioner!=='sophie'||(e.description??'').includes('[Coordonnées ÔCDP]')||isAvailabilityMirror(e.id,e.iCalUID)));
+}
+/** An atomic Google ownership transfer keeps the same time, notes, attendees and attachments. */
+export async function reassignCalendarEvent(source:string,target:string,eventId:string,expectedStart:string,expectedEnd:string,colorId:string) {
+  const event=await getCalendarEvent(source,eventId);
+  if(source===target||event.status==='cancelled'||isCalendarUnavailability(event.summary??'')||!event.start.dateTime||!event.end.dateTime)throw new Error('Ce rendez-vous ne peut pas être réattribué.');
+  if(Date.parse(event.start.dateTime)!==Date.parse(expectedStart)||Date.parse(event.end.dateTime)!==Date.parse(expectedEnd))throw new Error('Le rendez-vous a changé. Rechargez l’agenda.');
+  const destination=writeCalendarId(target);
+  if(!destination||!event.calendarId||!event.etag)throw new Error('Réattribution non vérifiable. Rechargez l’agenda.');
+  const response=await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(event.calendarId)}/events/${encodeURIComponent(eventId)}/move?${new URLSearchParams({destination,sendUpdates:'none'})}`,{method:'POST',headers:{...headers(),'If-Match':event.etag}});
+  if(!response.ok)throw new Error(`Le transfert Google a été refusé [${response.status}]. Le rendez-vous d’origine est conservé.`);
+  const moved=await response.json() as CalEvent;
+  const movedId=moved.id||eventId;
+  const description=[event.description,...((event.description??'').includes('[Coordonnées ÔCDP]')?[]:['[Coordonnées ÔCDP]\nRendez-vous réattribué par Admin.\n[Fin coordonnées ÔCDP]']),...((event.description??'').includes(CALENDAR_REASSIGNED_MARKER)?[]:[CALENDAR_REASSIGNED_MARKER])].filter(Boolean).join('\n\n');
+  const patch=await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(destination)}/events/${encodeURIComponent(movedId)}`,{method:'PATCH',headers:{...headers(),...(moved.etag?{'If-Match':moved.etag}:{})},body:JSON.stringify({colorId,description})});
+  if(source==='sophie')await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(TEAM_CALENDAR)}/events/${encodeURIComponent(await calendarMirrorId(eventId))}`,{method:'DELETE',headers:headers()});
+  if(!patch.ok)return repairReassignedCalendarEvent(target,movedId,colorId,expectedStart,expectedEnd);
+  const mirrorSynced=await syncMirror(target,movedId);
+  return {id:movedId,colorUpdated:patch.ok,colorStatus:patch.status,mirrorSynced,title:(event.summary??'Rendez-vous').split(/\s*\/\s*(?:Phone|Email):/i)[0]??'Rendez-vous'};
+}
+export async function repairReassignedCalendarEvent(target:string,eventId:string,colorId:string,expectedStart:string,expectedEnd:string) {
+  const event=await getCalendarEvent(target,eventId);
+  if(event.status==='cancelled'||Date.parse(event.start.dateTime??'')!==Date.parse(expectedStart)||Date.parse(event.end.dateTime??'')!==Date.parse(expectedEnd))throw new Error('Le rendez-vous transféré a changé. Rechargez l’agenda.');
+  const description=[event.description,...((event.description??'').includes('[Coordonnées ÔCDP]')?[]:['[Coordonnées ÔCDP]\nRendez-vous réattribué par Admin.\n[Fin coordonnées ÔCDP]']),...((event.description??'').includes(CALENDAR_REASSIGNED_MARKER)?[]:[CALENDAR_REASSIGNED_MARKER])].filter(Boolean).join('\n\n');
+  const response=await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(event.calendarId??'')}/events/${encodeURIComponent(event.id)}`,{method:'PATCH',headers:{...headers(),...(event.etag?{'If-Match':event.etag}:{})},body:JSON.stringify({colorId,description})});
+  const mirrorSynced=await syncMirror(target,event.id);
+  return {id:event.id,colorUpdated:response.ok,colorStatus:response.status,mirrorSynced,title:(event.summary??'Rendez-vous').split(/\s*\/\s*(?:Phone|Email):/i)[0]??'Rendez-vous'};
 }
 export async function getCalendarEvent(practitioner: string, eventId: string): Promise<CalEvent> {
   const id=writeCalendarId(practitioner);

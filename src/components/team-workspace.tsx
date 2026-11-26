@@ -10,6 +10,7 @@ import { TeamAppointmentReminders } from './team-appointment-reminders';
 import { TeamPatientCreate } from './team-patient-create';
 import { AdminPatientDossiers } from './admin-patient-dossiers';
 import { TeamPatientsWithoutBooking } from './team-patients-list';
+import { savedFicheForEvent, type SavedFicheRef } from '@/lib/external-event-fiche';
 import { TeamPurgePatientDossier } from './team-purge-booking';
 import {TeamAgendaAlerts} from './team-agenda-alerts';
 import { TimeTreeAgenda } from './timetree-agenda';
@@ -60,6 +61,7 @@ export function TeamWorkspace({userId,children}:{userId:string;children?:React.R
  const [windows,setWindows]=useState<Window[]>([]); const [billingView,setBillingView]=useState<'documents'|'prestations'>('prestations');
  useEffect(()=>{const back=()=>{setTab('agenda');setReview(false);setPatientId('');};window.addEventListener('ocdp-team-back',back);return()=>window.removeEventListener('ocdp-team-back',back);},[]);
  const calendarSearchQuery=useQuery({queryKey:['provider-patient-search',calendarSearch],queryFn:()=>searchCalendar({data:{query:calendarSearch}}),enabled:calendarSearch.length>=2&&tab==='dossiers'});
+ const assignmentsQuery=useQuery({queryKey:['patient-assignments'],queryFn:async()=>{const r=await supabase.from('team_patients').select('id,last_name,first_name,practitioner,record->source->>rdv');if(r.error)throw r.error;return (r.data??[]) as unknown as SavedFicheRef[];},enabled:tab==='dossiers'});
  const patientQuery = useQuery({queryKey:['all-booked-patients',search],queryFn:()=>searchFn({data:{query:search}}),enabled:tab==='dossiers'});
  const weekStart=new Date(`${start}T12:00:00Z`); weekStart.setUTCDate(weekStart.getUTCDate()-((weekStart.getUTCDay()+6)%7));
  const monthDays=calendarDays(start,'mois');
@@ -76,8 +78,8 @@ export function TeamWorkspace({userId,children}:{userId:string;children?:React.R
  const filteredHistory=data.history.filter(h=>!member||h.practitioner.toLowerCase()===member.display_name.toLowerCase());
  const handleLogout=async()=>{await queryClient.cancelQueries();queryClient.clear();await supabase.auth.signOut();await navigate({to:'/admin',replace:true});};
  const openExternal=(event:{id:string;start:string})=>{setStart(localDay(Date.parse(event.start)));setView('jour');setTab('agenda');setExternalFocusId(event.id);};
- const providerResults=(results:Awaited<ReturnType<typeof searchTeamCalendarEvents>>|undefined)=><ul className="grid gap-2">{(results??[]).filter(e=>adminView||e.practitioner.toLowerCase()===(member??own)?.display_name.toLowerCase()).map(e=><li key={e.id}>{e.status==='cancelled'?<p className="rounded-md border border-border bg-muted p-3">{e.title} · {dayFr(e.start)} · {time(e.start)} · {e.practitioner} · Annulé dans Google</p>:<Button variant="medicalOutline" className="h-auto w-full justify-start whitespace-normal" onClick={()=>openExternal(e)}>{e.title} · {dayFr(e.start)} · {time(e.start)} · {e.practitioner} · Agenda Google</Button>}</li>)}</ul>;
- const refresh=()=>{void loadExternal({data:{from,until:end}}).then(setExternal);void queryClient.invalidateQueries({queryKey:['all-booked-patients']});void queryClient.invalidateQueries({queryKey:['team-patients']});void load({data:{from,until:end,practitioners:[]}}).then(setData).catch(()=>setError('Actualisation interrompue.'));};
+ const providerResults=(results:Awaited<ReturnType<typeof searchTeamCalendarEvents>>|undefined)=><ul className="grid gap-2">{(results??[]).filter(e=>adminView||e.practitioner.toLowerCase()===(member??own)?.display_name.toLowerCase()).map(e=>{const fiche=savedFicheForEvent(e,assignmentsQuery.data??[],adminView);return <li key={e.id} className="grid gap-2">{e.status==='cancelled'?<p className="rounded-md border border-border bg-muted p-3">{e.title} · {dayFr(e.start)} · {time(e.start)} · Agenda Google : {e.practitioner} · Annulé dans Google</p>:<Button variant="medicalOutline" className="h-auto w-full justify-start whitespace-normal" onClick={()=>openExternal(e)}>{e.title} · {dayFr(e.start)} · {time(e.start)} · Agenda Google : {e.practitioner}</Button>}{fiche&&<p className="text-sm font-semibold">Praticienne de la fiche : {fiche.practitioner ?? 'Non renseignée'}</p>}</li>;})}</ul>;
+ const refresh=()=>{void loadExternal({data:{from,until:end}}).then(setExternal);void queryClient.invalidateQueries({queryKey:['all-booked-patients']});void queryClient.invalidateQueries({queryKey:['team-patients']});void queryClient.invalidateQueries({queryKey:['patient-assignments']});void load({data:{from,until:end,practitioners:[]}}).then(setData).catch(()=>setError('Actualisation interrompue.'));};
  const calendar=<>
   {external.error&&<p role="status" className="text-sm text-muted-foreground">{external.error}</p>}
   <TimeTreeAgenda

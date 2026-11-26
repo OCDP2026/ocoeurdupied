@@ -18,6 +18,8 @@ export function TeamPatientPanel({ bookingId, adminView, onClose, onSaved }: {
   const [edit, setEdit] = useState(false);
   const [future, setFuture] = useState(false);
   const [error, setError] = useState('');
+  const [reload,setReload]=useState(0);
+  const refresh=()=>{setReload(n=>n+1);onSaved();};
   useEffect(() => {
     let active = true;
     void supabase.from('bookings').select(appointmentFields).eq('id', bookingId).single().then(({ data, error }) => {
@@ -26,7 +28,7 @@ export function TeamPatientPanel({ bookingId, adminView, onClose, onSaved }: {
       else setPatient(appointmentDraft(data));
     });
     return () => { active = false; };
-  }, [bookingId]);
+  }, [bookingId,reload]);
   if (!patient) return <p role={error ? 'alert' : 'status'}>{error || 'Chargement du patient…'}</p>;
   const nextPatient = { ...patient, location: patient.location };
   return <section className="team-patient-focus grid gap-4">
@@ -41,9 +43,9 @@ export function TeamPatientPanel({ bookingId, adminView, onClose, onSaved }: {
       <dl className="team-patient-details"><div><dt>Adresse</dt><dd>{patient.address || 'Non renseignée'}</dd></div><div><dt>Téléphone</dt><dd><a href={`tel:${patient.phone}`}><Phone className="inline size-4 mr-2" />{patient.phone}</a></dd></div><div><dt>E-mail</dt><dd><a href={`mailto:${patient.email}`}><Mail className="inline size-4 mr-2" />{patient.email || 'Non renseigné'}</a></dd></div>{patient.accessNotes && <div><dt>Précisions d’accès</dt><dd>{patient.accessNotes}</dd></div>}<div><dt>Référence</dt><dd>{patient.referral || 'Non renseignée'}{patient.referralOther ? ` · ${patient.referralOther}` : ''}</dd></div></dl>
       {patient.address && <div className="flex flex-wrap gap-2"><Button variant="medical" asChild><a href={navigationLinks(patient.address).googleMaps} target="_blank" rel="noopener noreferrer"><MapPin />Google Maps</a></Button><Button variant="medical" asChild><a href={navigationLinks(patient.address).waze} target="_blank" rel="noopener noreferrer"><MapPin />Waze</a></Button></div>}
       <Button variant="medicalOutline" onClick={() => setEdit(v => !v)}>Modifier les informations</Button>
-      {edit && <TeamAppointmentEditor bookingId={bookingId} adminView={adminView} onSaved={onSaved} />}
+      {edit && <TeamAppointmentEditor bookingId={bookingId} adminView={adminView} onSaved={refresh} />}
     </>}
-    {tab === 'rdv' && <><div className="flex flex-wrap gap-2"><Button variant="medicalOutline" onClick={() => setFuture(false)}>Déplacer · annuler · confirmer</Button><Button variant="medical" onClick={() => setFuture(true)}><CalendarPlus />Programmer un nouveau RDV</Button></div>{future ? <TeamAppointmentEditor patient={nextPatient} initialPractitioner={patient.practitioner} {...(!adminView ? {onlyPractitioner: patient.practitioner.toLowerCase() as 'peggy' | 'lucie' | 'sophie'} : {})} adminView={adminView} onSaved={onSaved} /> : <TeamAppointmentEditor bookingId={bookingId} adminView={adminView} onSaved={onSaved} />}<BookingHistory bookingId={bookingId} /></>}
+    {tab === 'rdv' && <><div className="flex flex-wrap gap-2"><Button variant="medicalOutline" onClick={() => setFuture(false)}>Déplacer · annuler · confirmer</Button><Button variant="medical" onClick={() => setFuture(true)}><CalendarPlus />Programmer un nouveau RDV</Button></div>{future ? <TeamAppointmentEditor patient={nextPatient} initialPractitioner={patient.practitioner} {...(!adminView ? {onlyPractitioner: patient.practitioner.toLowerCase() as 'peggy' | 'lucie' | 'sophie'} : {})} adminView={adminView} onSaved={refresh} /> : <TeamAppointmentEditor bookingId={bookingId} adminView={adminView} onSaved={refresh} />}<BookingHistory bookingId={bookingId} /></>}
     {tab === 'facturation' && <PatientCheckout bookingId={bookingId} practitioner={patient.practitioner} location={patient.location} />}
     {tab === 'anamnese' && <Button asChild variant="medical"><Link to="/anamnese/$bookingId" params={{ bookingId }}><Search />Ouvrir l’anamnèse · historique et soins</Link></Button>}
     {tab === 'avis' && <TeamReview onClose={() => setTab('infos')} />}

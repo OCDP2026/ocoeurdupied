@@ -16,4 +16,12 @@ describe('savedFicheForEvent', () => {
   it('falls back to the full name written in the event title', () => {
     expect(savedFicheForEvent({ start: '2026-11-30T10:00:00Z', title: 'DUPONT Marie - domicile', practitioner: 'Lucie' }, fiches)?.id).toBe('b');
   });
+  it('Admin retrouve la fiche Moulaert chez Sophie malgré son rendez-vous Google chez Lucie', () => {
+    const event = { start:'2026-11-26T11:00:00Z', title:'Benoit Moulaert / Phone: numéro', practitioner:'Lucie' };
+    expect(savedFicheForEvent(event,[{id:'moulaert',last_name:'Moulaert',first_name:'Benoit',practitioner:'Sophie'}],true)?.practitioner).toBe('Sophie');
+  });
+  it('ne choisit pas une identité réattribuée ambiguë', () => {
+    const event = { start:'2026-11-26T11:00:00Z', title:'Benoit Moulaert', practitioner:'Lucie' };
+    expect(savedFicheForEvent(event,[{id:'a',last_name:'Moulaert',first_name:'Benoit',practitioner:'Sophie'},{id:'b',last_name:'Moulaert',first_name:'Benoit',practitioner:'Peggy'}],true)).toBeNull();
+  });
 });

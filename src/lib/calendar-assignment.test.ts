@@ -1,0 +1,9 @@
+import {describe,it,expect} from 'vitest';
+import {CALENDAR_ASSIGNMENT_AUDIT,CALENDAR_REASSIGNED_MARKER,calendarAssignmentSchema,readCalendarAssignment,supersededCalendarCopy} from './calendar-assignment';
+describe('Réattribution des rendez-vous Google',()=>{
+  const input={eventId:'event',source:'lucie',target:'sophie',expectedStart:'2026-11-26T11:00:00Z',expectedEnd:'2026-11-26T11:45:00Z',reason:'Prise en charge par Sophie'};
+  it('accepte Lucie vers Sophie à la même heure avec une raison',()=>{expect(calendarAssignmentSchema.parse(input)).toMatchObject({source:'lucie',target:'sophie',expectedStart:'2026-11-26T11:00:00Z'});});
+  it('exige une raison et une autre praticienne',()=>{expect(calendarAssignmentSchema.safeParse({...input,reason:''}).success).toBe(false);expect(calendarAssignmentSchema.safeParse({...input,target:'lucie'}).success).toBe(false);});
+  it('préserve l’attribution d’origine Lucie dans l’historique',()=>{const entry={eventId:'event',source:'lucie',target:'sophie',start:input.expectedStart,end:input.expectedEnd,title:'Moulaert Benoit',reason:input.reason,state:'completed'};expect(readCalendarAssignment(CALENDAR_ASSIGNMENT_AUDIT+JSON.stringify(entry))).toMatchObject({source:'lucie',target:'sophie',title:'Moulaert Benoit'});});
+  it('la copie iCal Lucie ne masque ni ne double le rendez-vous transféré chez Sophie',()=>{const copy={iCalUID:'same-event',practitioner:'lucie',start:{dateTime:input.expectedStart},end:{dateTime:input.expectedEnd}};const live={...copy,practitioner:'sophie',description:CALENDAR_REASSIGNED_MARKER};expect(supersededCalendarCopy(copy,[live])).toBe(true);expect(supersededCalendarCopy({...copy,iCalUID:'other-event'},[live])).toBe(false);});
+});
