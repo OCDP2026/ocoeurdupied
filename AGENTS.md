@@ -10,6 +10,7 @@
 <!-- LOVABLE:END -->
 
 ## Application rules
+- Keep dated attendance separate from booking assignment.
 - Store podology markers and AI validation metadata in each clinical visit; analyze anonymized photos through authenticated server-only Responses calls and preserve manual findings, because clinical review and historical exports must remain reproducible.
 - Reuse Care Compass clinical form steps and field model under anamnesis modules; persist booking-linked records through authenticated RLS with optimistic version checks, never through source IndexedDB or public Drive access.
 - Monthly accounts are linked to bookings, explicitly marked performed, and editable only by active assigned practitioners or admins; CSV export neutralizes spreadsheet formulas.

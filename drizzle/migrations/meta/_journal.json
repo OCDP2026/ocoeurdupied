@@ -344,6 +344,13 @@
       "when": 1795687270603,
       "tag": "0048_enforce_slot_intervals_and_halfday_zone",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1795701049452,
+      "tag": "0049_admin_practitioner_assignment_guards",
+      "breakpoints": true
     }
   ]
 }

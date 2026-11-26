@@ -1,4 +1,5 @@
 import { googleEventTitle } from './appointment-title';
+import { assertPractitionerChange } from './practitioner-assignment';
 import { createServerFn } from '@tanstack/react-start';
 import { appointmentFields, appointmentDraft } from './team-appointment-fields';
 
@@ -15,6 +16,7 @@ export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([req
  if(!admin&&member.display_name!==data.practitioner)throw new Error('Vous pouvez gérer uniquement vos rendez-vous.');
  const old=data.bookingId?await context.supabase.from('bookings').select('id,calendar_event_id,practitioner,status,operation_id,starts_at,ends_at,reschedule_count').eq('id',data.bookingId).single():null;
  if(old&&(old.error||!old.data))throw new Error('Rendez-vous inaccessible.');
+ if(old?.data)assertPractitionerChange(!!admin,old.data.practitioner,data.practitioner);
  if(data.bookingId){const allowed=await context.supabase.rpc('can_access_booking',{_booking_id:data.bookingId});if(allowed.error||!allowed.data)throw new Error('Modification refusée.');}
  if(old?.data&&(old.data.status!=='confirmed'||old.data.operation_id))throw new Error('La praticienne ne peut pas être changée ici, ou une opération est en cours.');
  if(data.location==='domicile')data.sector=sectorFromAddress(data.address)?.slug??data.sector;
@@ -22,14 +24,15 @@ export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([req
  const start=Date.parse(data.starts);const end=start+duration*60000;
  const key=data.practitioner.toLowerCase();
  const {hasBookingCalendar}=await import('./google-calendar.server');
- const historical=!!data.historical&&!!admin;
+ const historicalEdit=!!admin&&!!old?.data&&!old.data.calendar_event_id&&Date.parse(old.data.starts_at)<Date.now()&&start<Date.now()&&data.action==='save';
+ const historical=(!!data.historical&&!!admin)||historicalEdit;
  if(data.historical&&!admin)throw new Error('L’encodage des prises en charge passées est réservé à l’administration.');
- if(historical&&(Date.parse(data.starts)>=Date.now()||data.action!=='save'||data.bookingId))throw new Error('Une prise en charge passée doit avoir une date antérieure à aujourd’hui.');
+ if(historical&&!historicalEdit&&(Date.parse(data.starts)>=Date.now()||data.action!=='save'||data.bookingId))throw new Error('Une prise en charge passée doit avoir une date antérieure à aujourd’hui.');
  if(historical&&Date.parse(data.starts)<Date.parse('2025-01-01T00:00:00Z'))throw new Error('Les prises en charge passées remontent au plus tard au 01.01.2025.');
  if(!historical&&data.action==='save'&&!hasBookingCalendar(key==='lucie'?'lucie':key==='peggy'?'peggy':'sophie'))throw new Error('L’agenda Google de cette praticienne doit être connecté avant de modifier ses rendez-vous.');
  const {freeSlots}=await import('./booking-availability.server');
  const {insertEvent,patchEvent}=await import('./google-calendar.server');
-const forced=(!!data.force||!!data.historical)&&!!admin;
+const forced=(!!data.force||!!data.historical||historicalEdit)&&!!admin;
  if(data.skipPatientEmail&&!admin)throw new Error('Cette option est réservée à l’administration.');
  const skipPatientEmail=!!data.skipPatientEmail&&!!admin;
  if(data.force&&!admin)throw new Error('Le forçage est réservé à l’administration.');
