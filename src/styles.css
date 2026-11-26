@@ -72,6 +72,8 @@
   --identity-soft: oklch(.92 .045 255);
   --save: oklch(0.6 0.16 48);
   --save-foreground: oklch(0.99 0.01 60);
+  --save-appointment: oklch(0.47 0.19 258);
+  --save-appointment-foreground: oklch(0.99 0.005 255);
   --background: oklch(1 0 0);
   --foreground: oklch(0.31 0.035 155);
   --card: oklch(1 0 0);
@@ -130,6 +132,8 @@
   --identity-soft: oklch(.32 .05 255);
   --save: oklch(0.7 0.15 55);
   --save-foreground: oklch(0.2 0.03 50);
+  --save-appointment: oklch(0.62 0.18 258);
+  --save-appointment-foreground: oklch(0.99 0.005 255);
   --podology-anatomy: oklch(.3 .035 155);
   --podology-dermatology: oklch(.3 .035 240);
   --podology-morphology: oklch(.3 .06 90);
@@ -610,7 +614,8 @@
 .anamnesis-fold > :not(summary) { padding: 1rem; }
 .anamnesis-fold-small { background: var(--muted); max-width: 40rem; }
 .anamnesis-fold-small > summary { font-size: 0.95rem; padding: 0.6rem 0.9rem; }
-.anamnesis-responsible > summary { min-height:48px; padding:0.65rem 0.9rem; font-size:0.9rem; }
+.anamnesis-responsible { border-color: color-mix(in oklab, var(--border) 80%, transparent); }
+.anamnesis-responsible > summary { min-height: 32px; padding: 0.3rem 0.75rem; font-size: 0.82rem; font-weight: 500; line-height: 1.25; }
 .anamnesis-fold-small section { border-top: 0; padding-top: 0; }
 .anamnesis-savebar { position: sticky; bottom: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 0.75rem 0; background: var(--background); border-top: 1px solid var(--border); }
 
@@ -717,9 +722,10 @@ summary { cursor:pointer; background:var(--secondary); color:var(--secondary-for
 .patient-quick-actions .action-maps { background:var(--podology-dermatology); color:var(--foreground); }
 .patient-quick-actions .action-waze { background:var(--podology-morphology); color:var(--foreground); }
 .patient-quick-actions .action-identity { background:var(--identity-soft); color:var(--foreground); border-color:var(--identity); }
-.action-save-patient,.action-save-patient:hover,.action-save-appointment,.action-save-appointment:hover { background:var(--save); color:var(--save-foreground); border-color:var(--save); }
-.action-save-patient:hover,.action-save-appointment:hover { filter:brightness(1.05); }
-.action-save-appointment { width:100%; min-height:52px; font-weight:700; margin-top:0.75rem; }
+.action-save-patient,.action-save-patient:hover { background:var(--save); color:var(--save-foreground); border-color:var(--save); }
+.action-save-appointment,.action-save-appointment:hover { background:var(--save-appointment); color:var(--save-appointment-foreground); border-color:var(--save-appointment); }
+.action-save-patient:hover,.action-save-appointment:hover { filter:brightness(1.06); }
+.action-save-appointment { width:100%; min-height:52px; font-weight:700; margin-top:0.75rem; box-shadow:0 4px 12px color-mix(in oklab, var(--save-appointment) 30%, transparent); }
 .action-identity-edit { background:var(--identity); color:var(--primary-foreground); }
 .team-tabs [data-tab][aria-pressed="true"] { background:var(--primary); color:var(--primary-foreground); }
 @media(max-width:640px) { .team-patient-search .action-locality { grid-column:1/-1; } .patient-quick-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } }
