@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarCheck, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { PRIVACY_NOTICE, pageMeta } from "@/lib/site-content";
 import { createBooking, getOpenWeekdays, getSlots } from "@/lib/booking.functions";
 import {
@@ -13,6 +14,7 @@ import {
   formatTime,
   parseYmd,
   patientPractitioners,
+  practitioners,
   referralOptions,
   upcomingDates,
   type PractitionerId,
@@ -79,8 +81,11 @@ function Booking() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [acceptTerms, setAcceptTerms] = useState(false);
+  const [termsOpen, setTermsOpen] = useState(false);
   const [triedSubmit, setTriedSubmit] = useState(false);
   const [done, setDone] = useState<string | null>(null);
+  const stepTopRef = useRef<HTMLFieldSetElement | null>(null);
+  const didMount = useRef(false);
   const [searchingFirst, setSearchingFirst] = useState(false);
   const pendingStart = useRef<{ start: number; practitioner: PractitionerId } | null>(null);
   const [firstMessage, setFirstMessage] = useState<string | null>(null);
@@ -91,6 +96,38 @@ function Booking() {
 
   const searchGeneration = useRef(0);
   const detectedSector = location === 'domicile' ? sectorForCode(form.postalCode) : undefined;
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const loc = params.get("location");
+    const cp = params.get("postalCode") ?? "";
+    const cityParam = params.get("city") ?? "";
+    const dayParam = params.get("date");
+    const startParam = Number(params.get("start") ?? "");
+    const pracParam = params.get("practitioner");
+    if (loc === "domicile") {
+      setLocation("domicile");
+      if (cp) {
+        setForm((p) => ({ ...p, postalCode: cp.slice(0, 4), city: cityParam || citiesForPostalCode(cp.slice(0, 4))[0] || p.city }));
+      }
+    }
+    if (dayParam && Number.isFinite(startParam) && startParam > 0 && (pracParam === "lucie" || pracParam === "peggy")) {
+      pendingStart.current = { start: startParam, practitioner: pracParam };
+      setDate(dayParam);
+      setStart(startParam);
+      setAssigned(pracParam);
+      setPractitioner(pracParam);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!didMount.current) {
+      didMount.current = true;
+      return;
+    }
+    window.scrollTo({ top: 0, behavior: "auto" });
+    stepTopRef.current?.scrollIntoView({ block: "start", behavior: "auto" });
+  }, [step, done]);
   async function findFirstAvailable(after = Date.now()) {
     const generation = ++searchGeneration.current;
     setSearchingFirst(true); setFirstMessage(null);
@@ -209,7 +246,7 @@ function Booking() {
     };
   const missing = missingBookingFields({
     ...form,
-    acceptTerms,
+    acceptTerms: true,
     practitioner: assigned ?? practitioner,
     location,
     reasons,
@@ -218,7 +255,7 @@ function Booking() {
   });
   const complete = missing.length === 0 && bookingSchema.safeParse({
     ...form,
-    acceptTerms,
+    acceptTerms: true,
     practitioner: assigned ?? practitioner,
     location,
     reasons,
@@ -226,7 +263,7 @@ function Booking() {
     start,
   }).success;
 
-  async function submit(e: React.FormEvent) {
+  function handleOpenTerms(e: React.FormEvent) {
     e.preventDefault();
     setTriedSubmit(true);
     const selected = assigned ?? practitioner;
@@ -238,6 +275,13 @@ function Booking() {
       );
       return;
     }
+    setError(null);
+    setTermsOpen(true);
+  }
+
+  async function confirmBooking() {
+    const selected = assigned ?? practitioner;
+    if (!acceptTerms || !complete || !selected || start === null || !date) return;
     setSending(true);
     setError(null);
     try {
@@ -254,8 +298,10 @@ function Booking() {
         },
       });
       if (r.ok) {
+        setTermsOpen(false);
         setDone(r.summary);
       } else {
+        setTermsOpen(false);
         setError(r.error);
         setStep(2);
         setStart(null);
@@ -266,6 +312,7 @@ function Booking() {
         if (/créneau|horaire/.test(r.error)) setUnavailableAfter(start);
       }
     } catch {
+      setTermsOpen(false);
       setError("Le rendez-vous n’a pas pu être confirmé. Réessayez ou contactez le cabinet.");
     }
     setSending(false);
@@ -306,8 +353,8 @@ function Booking() {
           <p className="section-description">Au cabinet à Meise ou à votre domicile.</p>
         </div>
       </section>
-      <form noValidate onSubmit={submit} className="site-width section-space booking-form">
-        {step === 1 && <fieldset className="booking-step">
+      <form noValidate onSubmit={handleOpenTerms} className="site-width section-space booking-form">
+        {step === 1 && <fieldset ref={stepTopRef} className="booking-step scroll-mt-24">
           <legend>{location === 'domicile' ? '1. Adresse du patient' : '1. Lieu du rendez-vous'}</legend>
           <div className="booking-choices">
             {(["cabinet", "domicile"] as const).map((l) => (
@@ -362,21 +409,21 @@ function Booking() {
             )}
 </div><Button type="button" variant="medical" disabled={!canSearchAvailability(location,form)} onClick={()=>setStep(2)}>Voir les disponibilités</Button></fieldset>}
 
-        {step === 2 && <fieldset className="booking-step">
+        {step === 2 && <fieldset ref={stepTopRef} className="booking-step scroll-mt-24">
           <legend>2. Votre praticienne (facultatif)</legend>
           <div className="booking-choices">
             <Button variant="medicalOutline" type="button" className="booking-chip" aria-pressed={practitioner === null} onClick={() => { setPractitioner(null); setAssigned(null); }}>Sans préférence</Button>
             {patientPractitioners.map((p) => (
-              <Button
-                variant="medicalOutline"
+              <button
                 type="button"
                 key={p.id}
-                className="booking-chip"
+                className="slot-practitioner"
+                data-tone={p.id}
                 aria-pressed={practitioner === p.id}
                 onClick={() => setPractitioner(p.id)}
               >
                 {p.name}
-              </Button>
+              </button>
             ))}
           </div>
         </fieldset>}
@@ -398,6 +445,11 @@ function Booking() {
             </div>
             {detectedSector && <p className="booking-hint">{detectedSector.name}</p>}
             {firstMessage && <p className="booking-hint">{firstMessage}</p>}
+            <div className="tt-legend" aria-label="Couleurs des praticiennes">
+              <span className="tt-legend-item" data-tone="lucie">Lucie</span>
+              <span className="tt-legend-item" data-tone="peggy">Peggy</span>
+              <span className="tt-legend-item" data-tone="sophie">Sophie</span>
+            </div>
             <div className="grid gap-4" aria-label="Dates et heures disponibles">
               <h3 className="font-semibold">{datePage === 0 ? 'Disponibilités des 7 prochains jours' : 'Autres disponibilités'}</h3>
               {visibleDates.map(d => {
@@ -405,10 +457,10 @@ function Booking() {
                 const result = dayChoices[d.date];
                 return <section key={d.date} className="grid gap-2 border-b border-border pb-4">
                   <h4 className="font-semibold">{dayFmt.format(new Date(Date.UTC(y,m-1,dd)))}</h4>
-                  {!result ? <p role="status" className="booking-hint">Recherche des heures disponibles…</p> : result.error ? <p role="alert" className="booking-error">{result.error}</p> : !result.choices.length ? <p className="booking-hint">Aucun créneau disponible.</p> : <div className="flex flex-wrap gap-2">{result.choices.map(choice => <Button key={`${choice.start}-${choice.practitioner}`} type="button" variant="medicalOutline" className="booking-chip" aria-pressed={start===choice.start && assigned===choice.practitioner} onClick={() => {
+                  {!result ? <p role="status" className="booking-hint">Recherche des heures disponibles…</p> : result.error ? <p role="alert" className="booking-error">{result.error}</p> : !result.choices.length ? <p className="booking-hint">Aucun créneau disponible.</p> : <div className="flex flex-wrap gap-2">{result.choices.map(choice => <button key={`${choice.start}-${choice.practitioner}`} type="button" className="slot-practitioner" data-tone={choice.practitioner} aria-pressed={start===choice.start && assigned===choice.practitioner} onClick={() => {
                     pendingStart.current = date===d.date ? null : choice;
                     setDate(d.date);setStart(choice.start);setAssigned(choice.practitioner);setUnavailableAfter(null);setError(null);
-                  }}>{formatTime(choice.start)} · {patientPractitioners.find(p=>p.id===choice.practitioner)?.name}</Button>)}</div>}
+                  }}><span>{formatTime(choice.start)}</span><small>{practitioners.find(p=>p.id===choice.practitioner)?.name}</small></button>)}</div>}
                 </section>;
               })}
               {!visibleDates.length && <p className="booking-hint">Aucune date ouverte sur cette période.</p>}
@@ -422,13 +474,13 @@ function Booking() {
               {searchingAlternatives && <p role="status"><Loader2 className="inline animate-spin" size={16} /> Recherche des prochaines disponibilités…</p>}
               {alternativeError && <p role="alert">{alternativeError}</p>}
               {!searchingAlternatives && !alternativeError && alternatives.length === 0 && <p>Aucune prochaine disponibilité vérifiée. Vous pouvez choisir une autre date ou praticienne.</p>}
-              <div className="booking-slots">{alternatives.map(choice => <Button type="button" variant="medicalOutline" key={`${choice.start}-${choice.practitioner}`} onClick={() => {
+              <div className="booking-slots">{alternatives.map(choice => <button type="button" className="slot-practitioner" data-tone={choice.practitioner} key={`${choice.start}-${choice.practitioner}`} onClick={() => {
                 const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Brussels', year: 'numeric', month: '2-digit', day: '2-digit' }).format(choice.start);
                 pendingStart.current = day === date ? null : choice;
                 setDate(day); setStart(choice.start); setAssigned(choice.practitioner); setUnavailableAfter(null); setError(null);
-              }}>{new Date(choice.start).toLocaleString('fr-BE', { timeZone: 'Europe/Brussels', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })} · {patientPractitioners.find(p => p.id === choice.practitioner)?.name}</Button>)}</div>
+              }}><span>{new Date(choice.start).toLocaleString('fr-BE', { timeZone: 'Europe/Brussels', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</span><small>{practitioners.find(p => p.id === choice.practitioner)?.name}</small></button>)}</div>
             </div>}
-            {start !== null && assigned && <p className="booking-hint">Votre soin sera assuré par <strong>{patientPractitioners.find(p => p.id === assigned)?.name}</strong>.</p>}
+            {start !== null && assigned && <p className="booking-hint">Votre soin sera assuré par <strong>{practitioners.find(p => p.id === assigned)?.name}</strong>.</p>}
             <p className="booking-hint">
               Vous ne trouvez pas de créneau correspondant à vos souhaits ?{" "}
               <a className="help-link" href="tel:+32476794309">
@@ -446,7 +498,7 @@ function Booking() {
           <div className="flex gap-3"><Button variant="medicalOutline" type="button" onClick={()=>setStep(1)}>{location==='domicile'?'Adresse':'Lieu'}</Button><Button variant="medical" type="button" disabled={start===null || !assigned} onClick={()=>setStep(3)}>Continuer avec ce créneau</Button></div>
         </fieldset>}
 
-        {step === 3 && <fieldset className="booking-step">
+        {step === 3 && <fieldset ref={stepTopRef} className="booking-step scroll-mt-24">
           <legend>3. Vos coordonnées</legend>
           <p className="booking-hint">
             {PRIVACY_NOTICE}{" "}
@@ -509,8 +561,8 @@ function Booking() {
             <p className="booking-hint">
               {BASE_CARE.label} —{" "}
               <strong>
-                {appointmentDuration(location)} min
-                {location === "domicile" ? " minimum réservées" : ""}
+                {location === "cabinet" ? "1 h 00" : "1 h 15"} réservée
+                {location === "domicile" ? " (déplacement compris)" : ""}
               </strong>
               . « Consultation générale » est cochée par défaut ; vous pouvez cocher d’autres motifs ci-dessous.
             </p>
@@ -545,32 +597,6 @@ function Booking() {
               </div>
             )}
           </div>
-          {error && <p role="alert" className="booking-error">{error}</p>}
-          <div className="booking-policy">
-            <p>
-              Annulation à moins de 24 heures : <strong>25 €</strong>. Réservation à moins de 24
-              heures : acompte obligatoire de <strong>20 €</strong>, conservé en cas de désistement
-              le jour même, sans cumul avec les 25 €.
-            </p>
-            <p>
-              Exonération possible sur justificatif médical valide envoyé à{" "}
-              <a href="mailto:info.ocdp@gmail.com">info.ocdp@gmail.com</a> dans les 24 heures
-              suivant l’annulation. À moins de 24 heures, appelez le cabinet pour modifier votre
-              rendez-vous.
-            </p>
-            <label>
-              <input
-                type="checkbox"
-                checked={acceptTerms}
-                onChange={(e) => setAcceptTerms(e.target.checked)}
-              />{" "}
-              J’ai lu et j’accepte le{" "}
-              <Link className="help-link" to="/reglement">
-                Règlement du cabinet & CGV
-              </Link>
-              . *
-            </label>
-          </div>
           {start !== null && requiresDeposit(start, Date.now()) && (
             <p className="booking-hint">
               L’acompte réel n’est pas encore activé : appelez le 0476 79 43 09 pour ce créneau.{" "}
@@ -584,19 +610,72 @@ function Booking() {
             {sending ? <Loader2 className="animate-spin" /> : <CalendarCheck />}Confirmer le
             rendez-vous
           </Button>
-          {triedSubmit && missing.length > 0 && (
+          {error ? (
+            <p role="alert" className="booking-error">
+              {error}
+            </p>
+          ) : triedSubmit && missing.length > 0 ? (
             <p role="alert" className="booking-error">
               Champs à compléter avant de confirmer : {missing.join(", ")}.
             </p>
-          )}
-          {!triedSubmit && !complete && (
+          ) : !triedSubmit && !complete ? (
             <p className="booking-hint">
               Champs obligatoires restants : {missing.join(", ")}.
             </p>
-          )}
+          ) : null}
           <Button variant="medicalOutline" type="button" onClick={()=>setStep(2)}>Changer de créneau</Button>
         </fieldset>}
       </form>
+      <Dialog open={termsOpen} onOpenChange={setTermsOpen}>
+        <DialogContent className="grid gap-4">
+          <DialogTitle>Conditions d’annulation et règlement du cabinet</DialogTitle>
+          <DialogDescription>
+            Merci de lire et d’accepter nos conditions avant de valider définitivement votre rendez-vous.
+          </DialogDescription>
+          <div className="grid gap-2 text-sm">
+            <p>
+              Annulation à moins de 24 heures : <strong>25 €</strong>. Réservation à moins de 24
+              heures : acompte obligatoire de <strong>20 €</strong>, conservé en cas de désistement
+              le jour même, sans cumul avec les 25 €.
+            </p>
+            <p>
+              Exonération possible sur justificatif médical valide envoyé à{" "}
+              <a className="help-link" href="mailto:info.ocdp@gmail.com">info.ocdp@gmail.com</a> dans les 24 heures
+              suivant l’annulation. À moins de 24 heures, appelez le cabinet au{" "}
+              <a className="help-link" href="tel:+32476794309">0476 79 43 09</a> pour modifier votre
+              rendez-vous.
+            </p>
+          </div>
+          <label className="flex items-start gap-2 text-sm font-medium">
+            <input
+              type="checkbox"
+              checked={acceptTerms}
+              onChange={(e) => setAcceptTerms(e.target.checked)}
+            />
+            <span>
+              J’ai lu et j’accepte le{" "}
+              <Link className="help-link" to="/reglement" target="_blank" rel="noopener noreferrer">
+                Règlement du cabinet &amp; CGV
+              </Link>
+              . *
+            </span>
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="medical"
+              disabled={!acceptTerms || sending}
+              onClick={() => void confirmBooking()}
+            >
+              {sending ? <Loader2 className="animate-spin" /> : <CalendarCheck />}
+              Valider et confirmer mon rendez-vous
+            </Button>
+            <Button type="button" variant="medicalOutline" disabled={sending} onClick={() => setTermsOpen(false)}>
+              Retour
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <CoverageMap />
     </main>
   );

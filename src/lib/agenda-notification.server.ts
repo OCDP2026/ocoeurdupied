@@ -9,16 +9,17 @@ export type AgendaChangeMeta = {
   patient?: { lastName: string; firstName: string; birthDate: string };
   details?: string;
   driveFolderUrl?: string | null;
+  customSubject?: string;
 };
 export async function notifyAgendaChange(action:'création'|'modification'|'annulation',operation:string,practitioner?:string|null,startsAt?:string|null,meta?:AgendaChangeMeta) {
   const lastMinute=!!startsAt&&isLastMinute(startsAt);
-  const subject=agendaChangeSubject(action,meta?.patient,lastMinute);
+  const subject=meta?.customSubject?.trim()||agendaChangeSubject(action,meta?.patient,lastMinute);
   try {
     const {sendTemplateEmail}=await import('./email-templates/send-email');
     let sent=false;
     for(const to of agendaAlertRecipients(practitioner)){
       const isCentral=to==='agenda.ocdp@gmail.com';
-      const usePatientSubject=(action==='modification'||action==='annulation')&&meta?.patient;
+      const usePatientSubject=Boolean(meta?.customSubject?.trim())||((action==='modification'||action==='annulation')&&Boolean(meta?.patient));
       try{const r=await sendTemplateEmail('agenda-change',to,{templateData:{notice:agendaNotice(action,lastMinute),lastMinute,...(usePatientSubject?{subject}:{}),...(isCentral&&meta?.details?{details:meta.details}:{}),...(isCentral&&meta?.driveFolderUrl?{driveFolderUrl:meta.driveFolderUrl}:{})},idempotencyKey:`agenda-change-${operation}-${to}`});sent=sent||r.sent;}catch{}
     }
     return {sent};

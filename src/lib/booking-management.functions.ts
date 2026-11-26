@@ -2,7 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { dateSchema } from "./booking-schema";
-import { practitioners } from "./booking-rules";
+import { appointmentDuration, formatDateLong, formatTime, practitioners } from "./booking-rules";
+import { formatBirthDateFr } from "./agenda-policy";
 import { canReschedule, cancellationTerms, requiresDeposit } from "./cabinet-policy";
 const tokenSchema = z.string().regex(/^[a-f0-9]{64}$/);
 const ALLOWED_CERT_MIME = new Set([
@@ -52,7 +53,7 @@ export const changeManagedBooking = createServerFn({ method: "POST" })
     z
       .object({
         token: tokenSchema,
-        action: z.enum(["cancel", "reschedule"]),
+        action: z.enum(["cancel", "reschedule", "keep_both"]),
         date: dateSchema.optional(),
         start: z.number().int().optional(),
         acceptFee: z.boolean().default(false),
@@ -92,7 +93,11 @@ export const changeManagedBooking = createServerFn({ method: "POST" })
         return { error: e instanceof Error ? e.message : "Le certificat médical n’est pas lisible." };
       }
     }
-    if (data.action === "reschedule") {
+    const loc = b.location === "domicile" ? "domicile" : "cabinet";
+    const minDuration = appointmentDuration(loc);
+    const existingDuration = Math.round((Date.parse(b.ends_at) - Date.parse(b.starts_at)) / 60000);
+    const moveDuration = Math.max(existingDuration, minDuration);
+    if (data.action === "reschedule" || data.action === "keep_both") {
       if (!canReschedule(Date.parse(b.starts_at), Date.now()))
         return {
           error: "À moins de 24 heures, une modification nécessite un appel au 0476 79 43 09.",
@@ -105,14 +110,149 @@ export const changeManagedBooking = createServerFn({ method: "POST" })
             "Pour déplacer votre rendez-vous à moins de 24 heures, appelez le cabinet : un acompte de 20 € est requis.",
         };
       const { freeSlots } = await import("./booking-availability.server");
-      const slots = await freeSlots(
-        data.date,
-        practitioner,
-        (Date.parse(b.ends_at) - Date.parse(b.starts_at)) / 60000,
-        b.location === "domicile" ? "domicile" : "cabinet",
-        { bookingId: b.id, eventId: b.calendar_event_id, ...(b.sector ? { sector: b.sector } : {}) },
-      );
-      if (!slots.includes(data.start)) return { error: "Ce créneau n’est plus disponible." };
+      if (data.action === "keep_both") {
+        const slotsKeepingOld = await freeSlots(
+          data.date,
+          practitioner,
+          moveDuration,
+          loc,
+          b.sector ? { sector: b.sector } : undefined,
+        );
+        if (!slotsKeepingOld.includes(data.start)) {
+          return {
+            error:
+              "Ces deux créneaux sont trop proches ou indisponibles pour être conservés ensemble. Choisissez de remplacer l’ancien créneau ou sélectionnez un autre horaire.",
+          };
+        }
+      } else {
+        const slots = await freeSlots(
+          data.date,
+          practitioner,
+          moveDuration,
+          loc,
+          { bookingId: b.id, eventId: b.calendar_event_id, ...(b.sector ? { sector: b.sector } : {}) },
+        );
+        if (!slots.includes(data.start)) return { error: "Ce créneau n’est plus disponible." };
+      }
+    }
+    if (data.action === "keep_both" && data.start !== undefined) {
+      const newEnd = data.start + moveDuration * 60000;
+      const newToken = Array.from(crypto.getRandomValues(new Uint8Array(32)))
+        .map((v) => v.toString(16).padStart(2, "0"))
+        .join("");
+      const newHash = await hashToken(newToken);
+      const { data: created, error: createError } = await supabaseAdmin
+        .from("bookings")
+        .insert({
+          last_actor_name: "Patient (lien personnel)",
+          change_reason: data.changeReason?.trim() || "Nouveau rendez-vous ajouté (ancien conservé)",
+          management_token_hash: newHash,
+          terms_accepted_at: b.terms_accepted_at ?? new Date().toISOString(),
+          practitioner: b.practitioner,
+          location: b.location,
+          care: b.care,
+          sector: b.sector,
+          starts_at: new Date(data.start).toISOString(),
+          ends_at: new Date(newEnd).toISOString(),
+          first_name: b.first_name,
+          last_name: b.last_name,
+          birth_date: b.birth_date,
+          address: b.address,
+          phone: b.phone,
+          email: b.email,
+          referral: b.referral,
+          referral_other: b.referral_other,
+          notes: b.notes,
+        })
+        .select("id")
+        .single();
+      if (createError || !created) {
+        return { error: "Ce créneau ne peut plus être réservé en plus de votre rendez-vous actuel." };
+      }
+      try {
+        const { googleEventTitle } = await import("./appointment-title");
+        const { calendarDossierFields } = await import("./calendar-dossier.server");
+        const { insertEvent } = await import("./google-calendar.server");
+        const event = await insertEvent(practitioner, {
+          id: created.id.replaceAll("-", ""),
+          summary: googleEventTitle({
+            firstName: b.first_name,
+            lastName: b.last_name,
+            birthDate: b.birth_date,
+            location: loc,
+            address: b.address,
+            sector: b.sector ?? undefined,
+          }),
+          colorId: practitioners.find((p) => p.id === practitioner)?.bookingColorId,
+          ...(await calendarDossierFields(created.id, {
+            firstName: b.first_name,
+            lastName: b.last_name,
+            birthDate: b.birth_date,
+            phone: b.phone,
+            email: b.email ?? "",
+            address: b.address,
+            sector: b.sector,
+          })),
+          start: { dateTime: new Date(data.start).toISOString(), timeZone: "Europe/Brussels" },
+          end: { dateTime: new Date(newEnd).toISOString(), timeZone: "Europe/Brussels" },
+        });
+        await supabaseAdmin.from("bookings").update({ calendar_event_id: event.id }).eq("id", created.id);
+        const { archiveNewBooking, patientDriveFolderUrl } = await import("./clinical-drive.server");
+        await archiveNewBooking(created.id, {
+          firstName: b.first_name,
+          lastName: b.last_name,
+          birthDate: b.birth_date,
+          address: b.address,
+          phone: b.phone,
+          email: b.email ?? "",
+          starts: new Date(data.start).toISOString(),
+          practitioner: b.practitioner,
+          location: loc,
+        });
+        const oldSummary = `${formatDateLong(Date.parse(b.starts_at))} à ${formatTime(Date.parse(b.starts_at))}`;
+        const newSummary = `${formatDateLong(data.start)} à ${formatTime(data.start)}`;
+        if (b.email) {
+          try {
+            const { sendTemplateEmail } = await import("@/lib/email-templates/send-email");
+            await sendTemplateEmail("booking-confirmation", b.email, {
+              templateData: {
+                firstName: b.first_name,
+                summary: `${newSummary} avec ${b.practitioner}`,
+                location: loc === "cabinet" ? "Cabinet, Eeuwfeestlaan 6, 1860 Meise" : `À domicile, ${b.address}`,
+                manageUrl: `https://ocoeurdupied.be/gerer-rendez-vous#cle=${newToken}`,
+              },
+              idempotencyKey: `booking-keep-both-${created.id}`,
+            });
+          } catch (mailError) {
+            console.error("Keep-both confirmation email failed", mailError);
+          }
+        }
+        const driveFolderUrl = await patientDriveFolderUrl({
+          nom: b.last_name,
+          prenom: b.first_name,
+          naissance: b.birth_date,
+        });
+        const { notifyAgendaChange } = await import("./agenda-notification.server");
+        const details = [
+          `Nouveau rendez-vous ajouté : ${newSummary} avec ${b.practitioner} (${loc === "cabinet" ? "Au cabinet" : `À domicile : ${b.address}`}).`,
+          `Le rendez-vous précédent du ${oldSummary} a été conservé actif à la demande du patient.`,
+          ...(data.changeReason?.trim() ? [`Commentaire patient : ${data.changeReason.trim()}`] : []),
+        ].join("\n");
+        await notifyAgendaChange("création", created.id, practitioner, new Date(data.start).toISOString(), {
+          patient: { lastName: b.last_name, firstName: b.first_name, birthDate: b.birth_date },
+          customSubject: `${b.last_name.trim().toUpperCase()} ${b.first_name.trim()} - ${formatBirthDateFr(b.birth_date)} - Nouveau RDV confirmé`,
+          details,
+          driveFolderUrl,
+        });
+        return {
+          ok: true,
+          message: `Vos deux rendez-vous sont confirmés : le ${oldSummary} est conservé et votre nouveau rendez-vous du ${newSummary} est enregistré.`,
+        };
+      } catch {
+        return {
+          error: "La confirmation du second rendez-vous n’a pas pu être vérifiée. Appelez le 0476 79 43 09.",
+        };
+      }
     }
     const operation = crypto.randomUUID();
     const { data: locked, error: lockError } = await supabaseAdmin
@@ -127,9 +267,7 @@ export const changeManagedBooking = createServerFn({ method: "POST" })
         ...(data.action === "reschedule" && data.start !== undefined
           ? {
               starts_at: new Date(data.start).toISOString(),
-              ends_at: new Date(
-                data.start + Date.parse(b.ends_at) - Date.parse(b.starts_at),
-              ).toISOString(),
+              ends_at: new Date(data.start + moveDuration * 60000).toISOString(),
             }
           : {}),
       })
@@ -146,7 +284,7 @@ export const changeManagedBooking = createServerFn({ method: "POST" })
       let eventId=b.calendar_event_id;
       if(data.action==='reschedule') {
         await patchEvent(practitioner,b.calendar_event_id,{transparency:'transparent',colorId:'8'});
-        eventId=await copyMovedEvent(practitioner,b.calendar_event_id,practitioner,{id:operation.replaceAll('-',''),colorId:practitioners.find(p=>p.id===practitioner)?.bookingColorId,...await calendarDossierFields(b.id,{firstName:b.first_name,lastName:b.last_name,birthDate:b.birth_date,phone:b.phone,email:b.email??'',address:b.address,sector:b.sector}),start:{dateTime:new Date(data.start??0).toISOString(),timeZone:'Europe/Brussels'},end:{dateTime:new Date((data.start??0)+Date.parse(b.ends_at)-Date.parse(b.starts_at)).toISOString(),timeZone:'Europe/Brussels'}});
+        eventId=await copyMovedEvent(practitioner,b.calendar_event_id,practitioner,{id:operation.replaceAll('-',''),colorId:practitioners.find(p=>p.id===practitioner)?.bookingColorId,...await calendarDossierFields(b.id,{firstName:b.first_name,lastName:b.last_name,birthDate:b.birth_date,phone:b.phone,email:b.email??'',address:b.address,sector:b.sector}),start:{dateTime:new Date(data.start??0).toISOString(),timeZone:'Europe/Brussels'},end:{dateTime:new Date((data.start??0)+moveDuration*60000).toISOString(),timeZone:'Europe/Brussels'}});
       }
       if(data.action==='cancel')
       await patchEvent(
@@ -192,27 +330,46 @@ export const changeManagedBooking = createServerFn({ method: "POST" })
         .eq("id", b.id)
         .eq("operation_id", operation);
       if (error) throw error;
+      const oldWhen = Date.parse(b.starts_at);
+      const newWhen = data.start ?? 0;
+      const oldSummary = `${formatDateLong(oldWhen)} à ${formatTime(oldWhen)} avec ${b.practitioner}`;
+      const newSummary = `${formatDateLong(newWhen)} à ${formatTime(newWhen)} avec ${b.practitioner}`;
       if (b.email) {
         try {
           const { sendTemplateEmail } = await import("@/lib/email-templates/send-email");
-          const { formatDateLong, formatTime } = await import("./booking-rules");
-          const when = data.action === "cancel" ? Date.parse(b.starts_at) : (data.start ?? 0);
-          await sendTemplateEmail("booking-update", b.email, {
-            templateData: {
-              firstName: b.first_name,
-              kind: data.action === "cancel" ? "annulation" : "modification",
-              summary: `${formatDateLong(when)} à ${formatTime(when)} avec ${b.practitioner}`,
-              manageUrl:
-                data.action === "cancel"
-                  ? undefined
-                  : `https://ocoeurdupied.be/gerer-rendez-vous#cle=${data.token}`,
-              details:
-                data.action === "cancel" && terms.feeCents
+          if (data.action === "reschedule") {
+            // Two distinct emails: 1) cancellation of previous slot, 2) confirmation of new slot.
+            await sendTemplateEmail("booking-update", b.email, {
+              templateData: {
+                firstName: b.first_name,
+                kind: "annulation",
+                summary: oldSummary,
+                details: `Cet ancien créneau a été annulé et libéré suite à votre nouveau rendez-vous du ${newSummary}.`,
+              },
+              idempotencyKey: `booking-replace-cancel-${operation}`,
+            });
+            await sendTemplateEmail("booking-confirmation", b.email, {
+              templateData: {
+                firstName: b.first_name,
+                summary: newSummary,
+                location: loc === "cabinet" ? "Cabinet, Eeuwfeestlaan 6, 1860 Meise" : `À domicile, ${b.address}`,
+                manageUrl: `https://ocoeurdupied.be/gerer-rendez-vous#cle=${data.token}`,
+              },
+              idempotencyKey: `booking-replace-confirm-${operation}`,
+            });
+          } else {
+            await sendTemplateEmail("booking-update", b.email, {
+              templateData: {
+                firstName: b.first_name,
+                kind: "annulation",
+                summary: oldSummary,
+                details: terms.feeCents
                   ? "Annulation à moins de 24 heures : des frais de 25 € sont dus, sauf justificatif médical envoyé à info.ocdp@gmail.com sous 24 heures."
                   : undefined,
-            },
-            idempotencyKey: `booking-update-${operation}`,
-          });
+              },
+              idempotencyKey: `booking-update-${operation}`,
+            });
+          }
         } catch (mailError) {
           console.error("Update email failed", mailError);
         }
@@ -247,23 +404,48 @@ export const changeManagedBooking = createServerFn({ method: "POST" })
       if (docs?.length) {
         detailLines.push(`Documents liés au rendez-vous (archivés dans le dossier patient) : ${docs.map((d) => `${d.kind === 'invoice' ? 'Facture' : 'Reçu'} ${d.number}`).join(', ')}.`);
       }
-      await notifyAgendaChange(
-        data.action==='cancel'?'annulation':'modification',
-        operation,
-        practitioner,
-        data.action==='cancel'||data.start===undefined?null:new Date(data.start).toISOString(),
-        {
-          patient: { lastName: b.last_name, firstName: b.first_name, birthDate: b.birth_date },
-          ...(detailLines.length ? { details: detailLines.join('\n') } : {}),
+      const patientMeta = { lastName: b.last_name, firstName: b.first_name, birthDate: b.birth_date };
+      if (data.action === "reschedule") {
+        const cancelLines = [
+          `Ancien créneau annulé et libéré : ${oldSummary}.`,
+          `Remplacé par le nouveau rendez-vous du ${newSummary}.`,
+          ...detailLines,
+        ];
+        await notifyAgendaChange("annulation", `${operation}-cancel`, practitioner, null, {
+          patient: patientMeta,
+          details: cancelLines.join("\n"),
           driveFolderUrl,
-        },
-      );
+        });
+        const confirmLines = [
+          `Nouveau rendez-vous confirmé : ${newSummary} (${loc === "cabinet" ? "Au cabinet à Meise" : `À domicile : ${b.address}`}).`,
+          `Suite à l’annulation du créneau précédent du ${oldSummary}.`,
+          ...detailLines,
+        ];
+        await notifyAgendaChange(
+          "création",
+          `${operation}-confirm`,
+          practitioner,
+          new Date(newWhen).toISOString(),
+          {
+            patient: patientMeta,
+            customSubject: `${b.last_name.trim().toUpperCase()} ${b.first_name.trim()} - ${formatBirthDateFr(b.birth_date)} - Nouveau RDV confirmé`,
+            details: confirmLines.join("\n"),
+            driveFolderUrl,
+          },
+        );
+      } else {
+        await notifyAgendaChange("annulation", operation, practitioner, null, {
+          patient: patientMeta,
+          ...(detailLines.length ? { details: detailLines.join("\n") } : {}),
+          driveFolderUrl,
+        });
+      }
       return {
         ok: true,
         message:
           data.action === "cancel"
             ? `Votre rendez-vous est annulé.${certificateArchived ? " Votre certificat médical a bien été enregistré dans votre dossier." : ""}${terms.feeCents ? " Frais à régler au cabinet : 25 € (sauf certificat médical valide)." : terms.retainedDepositCents ? " Votre acompte de 20 € reste acquis au cabinet." : ""}${terms.late && !certificateArchived ? " Pour une exonération, envoyez votre certificat médical à info.ocdp@gmail.com sous 24 heures." : ""}`
-            : "La date et l’heure de votre rendez-vous ont été mises à jour.",
+            : `Votre ancien créneau du ${oldSummary} a été annulé et votre nouveau rendez-vous du ${newSummary} est confirmé. Deux e-mails distincts vous ont été envoyés.`,
       };
     } catch {
       return {
@@ -293,7 +475,10 @@ export const getManagedSlots = createServerFn({ method: "POST" })
       const slots = await freeSlots(
         data.date,
         b.practitioner === "Lucie" ? "lucie" : b.practitioner === "Sophie" ? "sophie" : "peggy",
-        (Date.parse(b.ends_at) - Date.parse(b.starts_at)) / 60000,
+        Math.max(
+          Math.round((Date.parse(b.ends_at) - Date.parse(b.starts_at)) / 60000),
+          appointmentDuration(b.location === "domicile" ? "domicile" : "cabinet"),
+        ),
         b.location === "domicile" ? "domicile" : "cabinet",
         { bookingId: b.id, eventId: b.calendar_event_id, ...(b.sector ? { sector: b.sector } : {}) },
       );

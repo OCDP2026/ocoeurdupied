@@ -47,7 +47,9 @@ export function referralChoice(value: string | null | undefined): (typeof referr
   return (referralOptions as readonly string[]).includes(value ?? "") ? (value as (typeof referralOptions)[number]) : "";
 }
 
-export const SLOT_STEP_MIN = 45;
+export const CABINET_BLOCK_MINUTES = 60;
+export const DOMICILE_BLOCK_MINUTES = 75;
+export const SLOT_STEP_MIN = CABINET_BLOCK_MINUTES;
 export const MIN_LEAD_MIN = 120;
 export const BOOKING_WINDOW_DAYS = 42;
 
@@ -56,7 +58,7 @@ export function careDuration(_reasonIds: readonly string[] = []) {
 }
 
 export function appointmentDuration(location: BookingLocation) {
-  return location === "cabinet" ? 45 : 60;
+  return location === "cabinet" ? CABINET_BLOCK_MINUTES : DOMICILE_BLOCK_MINUTES;
 }
 
 /** Does a calendar event with this color block the given practitioner? */

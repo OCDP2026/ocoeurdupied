@@ -337,6 +337,13 @@
       "when": 1795615215982,
       "tag": "0047_admin_permanent_deletion_and_history_purge",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1795687270603,
+      "tag": "0048_enforce_slot_intervals_and_halfday_zone",
+      "breakpoints": true
     }
   ]
 }

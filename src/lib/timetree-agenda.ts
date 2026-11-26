@@ -1,3 +1,4 @@
+import { CABINET_BLOCK_MINUTES, DOMICILE_BLOCK_MINUTES, timeToMinutes } from './booking-rules';
 import { agendaTitle } from './appointment-title';
 import { withoutLiveCalendarDuplicates, type CalendarBooking, type CalendarHistory, type ExternalCalendarEvent } from './patient-calendar';
 
@@ -17,6 +18,7 @@ export type AgendaItem = {
   kind: 'booking' | 'history' | 'external';
   archived: boolean;
   statusLabel: string;
+  location?: 'cabinet' | 'domicile';
   bookingId?: string;
   historyId?: string;
   external?: ExternalCalendarEvent;
@@ -86,10 +88,10 @@ export function buildAgendaItems(
       kind: 'booking',
       archived: cancelled,
       statusLabel: cancelled ? 'Annulé' : '',
+      location: b.location === 'domicile' ? 'domicile' : 'cabinet',
       bookingId: b.id,
     });
   }
-
   const dedupHistory = history.filter(
     (h, i, all) =>
       h.old_start &&
@@ -161,6 +163,7 @@ export function buildAgendaItems(
         kind: 'external',
         archived: false,
         statusLabel: e.localWindowId ? 'Indisponibilité enregistrée' : 'Agenda Google',
+        location: externalIsHome(e) ? 'domicile' : 'cabinet',
         ...(e.bookingId ? { bookingId: e.bookingId } : {}),
         external: e,
       });
@@ -214,4 +217,26 @@ export function formatDayDetailHeading(isoDate: string): string {
   const month = d.toLocaleDateString('fr-BE', { timeZone: 'UTC', month: 'long' });
   const weekday = d.toLocaleDateString('fr-BE', { timeZone: 'UTC', weekday: 'long' });
   return `${day} ${month} ${weekday}`;
+}
+
+function externalIsHome(e: ExternalCalendarEvent): boolean {
+  const text = `${e.title} ${e.description} ${e.location}`.toLowerCase();
+  if (text.includes('domicile') || /\bz[1-8]\b/i.test(e.title)) return true;
+  const loc = e.location.toLowerCase();
+  return Boolean(loc && !loc.includes('eeuwfeestlaan') && !loc.includes('cabinet') && /\b[1-9]\d{3}\b/.test(loc));
+}
+
+/** Finds an active (non-cancelled, non-moved) item covering this HH:MM slot in the Day view. */
+export function slotOccupant(slot: string, dayItems: AgendaItem[]): AgendaItem | undefined {
+  const slotMin = timeToMinutes(slot);
+  for (const item of dayItems) {
+    if (item.archived) continue;
+    if (item.allDay) return item;
+    const startMin = timeToMinutes(item.startTime);
+    const rawEndMin = timeToMinutes(item.endTime);
+    const minBlock = item.tone === 'off' ? 0 : item.location === 'domicile' ? DOMICILE_BLOCK_MINUTES : CABINET_BLOCK_MINUTES;
+    const effectiveEndMin = Math.max(rawEndMin, startMin + minBlock);
+    if (slotMin >= startMin && slotMin < effectiveEndMin) return item;
+  }
+  return undefined;
 }

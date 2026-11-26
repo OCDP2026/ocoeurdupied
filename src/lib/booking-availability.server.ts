@@ -1,20 +1,57 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { availabilitySlots } from './availability';
-import { hasBookingCalendar } from './google-calendar.server';
+import { availabilitySlots, CABINET_BLOCK_MINUTES, DOMICILE_BLOCK_MINUTES, type BusyBlock } from './availability';
+import { isCalendarUnavailability } from './external-calendar-policy';
+import { hasBookingCalendar, type CalEvent } from './google-calendar.server';
+import { sectorFromAddress } from './home-sectors';
 
 import {
   brusselsToUtc,
   parseYmd,
-  computeSlots,
   calendarEventBlocks,
-  practitioners,
   upcomingDates,
   timeToMinutes,
   type BookingLocation,
-  type Interval,
   type PractitionerId,
 } from "./booking-rules";
+
+function isHomeCalendarEvent(e: CalEvent): boolean {
+  const desc = (e.description ?? "").toLowerCase();
+  const sum = (e.summary ?? "").toLowerCase();
+  const loc = (e.location ?? "").toLowerCase();
+  if (desc.includes("lieu : à domicile") || desc.includes("à domicile") || sum.includes("domicile") || /\bz[1-8]\b/i.test(e.summary ?? "")) {
+    return true;
+  }
+  if (loc && !loc.includes("eeuwfeestlaan") && !loc.includes("cabinet") && /\b[1-9]\d{3}\b/.test(loc)) {
+    return true;
+  }
+  return false;
+}
+
+function calendarBusyBlocks(events: CalEvent[], practitioner: PractitionerId, excludeEventId?: string | null): BusyBlock[] {
+  return events
+    .filter((e) => calendarEventBlocks(e, practitioner))
+    .filter((e) => !excludeEventId || e.id !== excludeEventId)
+    .map((e) => {
+      if (e.start.date && e.end.date) {
+        return { start: brusselsToUtc(e.start.date, 0), end: brusselsToUtc(e.end.date, 0) };
+      }
+      if (!e.start.dateTime || !e.end.dateTime) {
+        throw new Error("Événement incomplet dans l’agenda");
+      }
+      const start = Date.parse(e.start.dateTime);
+      const rawEnd = Date.parse(e.end.dateTime);
+      if (isCalendarUnavailability(e.summary ?? "")) {
+        return { start, end: rawEnd };
+      }
+      const isHome = isHomeCalendarEvent(e);
+      const minBlock = (isHome ? DOMICILE_BLOCK_MINUTES : CABINET_BLOCK_MINUTES) * 60000;
+      const sector = isHome
+        ? (sectorFromAddress(e.location ?? "") ?? sectorFromAddress(e.description ?? "") ?? sectorFromAddress(e.summary ?? ""))?.slug ?? null
+        : null;
+      return { start, end: Math.max(rawEnd, start + minBlock), isHome, sector };
+    });
+}
 
 function publicClient() {
   const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
@@ -66,22 +103,11 @@ export async function freeSlots(
     new Date(dayStart - 86400000).toISOString(),
     new Date(dayEnd + 86400000).toISOString(),
   );
-  const busy: Interval[] = events
-    .filter((e) => calendarEventBlocks(e, practitioner))
-    .filter((e) => !exclude?.eventId || e.id !== exclude.eventId)
-    .map((e) => {
-      if (e.start.date && e.end.date)
-        return { start: brusselsToUtc(e.start.date, 0), end: brusselsToUtc(e.end.date, 0) };
-      if (!e.start.dateTime || !e.end.dateTime)
-        throw new Error("Événement incomplet dans l’agenda");
-      // Fixed travel allowance around existing appointments for home visits.
-      const pad = e.description?.includes("Lieu : À domicile") || e.summary?.includes('Domicile') ? 30 * 60000 : 0;
-      return { start: Date.parse(e.start.dateTime) - pad, end: Date.parse(e.end.dateTime) + pad };
-    });
+  const busy = calendarBusyBlocks(events, practitioner, exclude?.eventId);
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: reserved, error } = await supabaseAdmin
     .from("bookings")
-    .select("id,starts_at,ends_at,practitioner,location")
+    .select("id,starts_at,ends_at,practitioner,location,sector,address")
     .neq("status", "cancelled")
     .lt("starts_at", new Date(dayEnd + 86400000).toISOString())
     .gt("ends_at", new Date(dayStart - 86400000).toISOString());
@@ -123,7 +149,7 @@ export async function freeSlotsBatch(
     listEvents(new Date(rangeStart).toISOString(), new Date(rangeEnd).toISOString()),
     supabaseAdmin
       .from("bookings")
-      .select("id,starts_at,ends_at,practitioner,location")
+      .select("id,starts_at,ends_at,practitioner,location,sector,address")
       .neq("status", "cancelled")
       .lt("starts_at", new Date(rangeEnd).toISOString())
       .gt("ends_at", new Date(rangeStart).toISOString()),
@@ -137,21 +163,9 @@ export async function freeSlotsBatch(
   const capacity = resourceRes.data?.capacity ?? 1;
   const windows = windowsRes.data ?? [];
   const bookings = reservedRes.data ?? [];
-  const busyByPractitioner = new Map<PractitionerId, Interval[]>();
+  const busyByPractitioner = new Map<PractitionerId, BusyBlock[]>();
   for (const practitioner of eligibleIds) {
-    busyByPractitioner.set(
-      practitioner,
-      events
-        .filter((e) => calendarEventBlocks(e, practitioner))
-        .map((e) => {
-          if (e.start.date && e.end.date)
-            return { start: brusselsToUtc(e.start.date, 0), end: brusselsToUtc(e.end.date, 0) };
-          if (!e.start.dateTime || !e.end.dateTime)
-            throw new Error("Événement incomplet dans l’agenda");
-          const pad = e.description?.includes("Lieu : À domicile") || e.summary?.includes("Domicile") ? 30 * 60000 : 0;
-          return { start: Date.parse(e.start.dateTime) - pad, end: Date.parse(e.end.dateTime) + pad };
-        }),
-    );
+    busyByPractitioner.set(practitioner, calendarBusyBlocks(events, practitioner));
   }
   for (const date of targetDates) {
     const [y, m, d] = parseYmd(date);

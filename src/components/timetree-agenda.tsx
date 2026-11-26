@@ -15,6 +15,7 @@ import {
   formatDayDetailHeading,
   formatMonthHeading,
   monthGridDays,
+  slotOccupant,
   weekDaysList,
   type AgendaItem,
 } from '@/lib/timetree-agenda';
@@ -290,7 +291,7 @@ export function TimeTreeAgenda({
             {showSlots && (
               <div className="tt-slots-grid">
                 {DAY_SLOTS.map((slot) => {
-                  const hit = dayItems.find((i) => !i.allDay && i.startTime === slot);
+                  const hit = slotOccupant(slot, dayItems);
                   return (
                     <button
                       key={slot}

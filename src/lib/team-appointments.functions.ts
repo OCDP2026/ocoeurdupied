@@ -4,7 +4,7 @@ import { appointmentFields, appointmentDraft } from './team-appointment-fields';
 
 import { firstAvailable } from './next-availability';
 import { hashToken } from './booking-management.functions';
-import { upcomingDates, practitioners, referralOptions } from './booking-rules';
+import { appointmentDuration, upcomingDates, practitioners, referralOptions } from './booking-rules';
 import { sectorFromAddress } from './home-sectors';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
@@ -18,7 +18,8 @@ export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([req
  if(data.bookingId){const allowed=await context.supabase.rpc('can_access_booking',{_booking_id:data.bookingId});if(allowed.error||!allowed.data)throw new Error('Modification refusée.');}
  if(old?.data&&(old.data.status!=='confirmed'||old.data.operation_id))throw new Error('La praticienne ne peut pas être changée ici, ou une opération est en cours.');
  if(data.location==='domicile')data.sector=sectorFromAddress(data.address)?.slug??data.sector;
- const start=Date.parse(data.starts);const end=start+(data.location==='cabinet'?45:60)*60000;
+ const duration=appointmentDuration(data.location);
+ const start=Date.parse(data.starts);const end=start+duration*60000;
  const key=data.practitioner.toLowerCase();
  const {hasBookingCalendar}=await import('./google-calendar.server');
  const historical=!!data.historical&&!!admin;
@@ -34,9 +35,9 @@ const forced=(!!data.force||!!data.historical)&&!!admin;
  if(data.force&&!admin)throw new Error('Le forçage est réservé à l’administration.');
  if(data.action==='save'&&!forced){
   const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Brussels'}).format(new Date(start));
-  const available=await freeSlots(day,key==='lucie'?'lucie':key==='peggy'?'peggy':'sophie',data.location==='cabinet'?45:60,data.location,{...(old?.data?{bookingId:old.data.id,eventId:old.data.calendar_event_id}:{}),...(data.sector?{sector:data.sector}:{})});
+  const available=await freeSlots(day,key==='lucie'?'lucie':key==='peggy'?'peggy':'sophie',duration,data.location,{...(old?.data?{bookingId:old.data.id,eventId:old.data.calendar_event_id}:{}),...(data.sector?{sector:data.sector}:{})});
   if(!available.includes(start)) {
-    const next = await firstAvailable(upcomingDates(Math.max(Date.now(),start),90).map(d=>d.date),start,async day => (await freeSlots(day,key==='lucie'?'lucie':key==='peggy'?'peggy':'sophie',data.location==='cabinet'?45:60,data.location,{...(old?.data?{bookingId:old.data.id,eventId:old.data.calendar_event_id}:{}),...(data.sector?{sector:data.sector}:{})})).map(start=>({start})));
+    const next = await firstAvailable(upcomingDates(Math.max(Date.now(),start),90).map(d=>d.date),start,async day => (await freeSlots(day,key==='lucie'?'lucie':key==='peggy'?'peggy':'sophie',duration,data.location,{...(old?.data?{bookingId:old.data.id,eventId:old.data.calendar_event_id}:{}),...(data.sector?{sector:data.sector}:{})})).map(start=>({start})));
     return {ok:false,nextStart:next?.choice.start??null,error:next?'Créneau indisponible. Une prochaine disponibilité est proposée.':'Aucune disponibilité vérifiée sur les 90 prochains jours.'};
   }
  }
@@ -197,7 +198,8 @@ export const purgePatientDossierAdmin=createServerFn({method:'POST'}).middleware
 });
 
 function refusalMessage(db:string,forced:boolean){
- if(/déjà occupée|bookings_no_overlap|travel_no_overlap/i.test(db))return forced?'Réservation refusée : conflit avec un autre rendez-vous.':'Réservation refusée : la praticienne a déjà un rendez-vous à cette heure (ou la marge de trajet de 30 min n’est pas respectée). Cochez « Encodage forcé (admin) » pour ignorer la marge.';
+ if(/Zone géographique déjà engagée/i.test(db))return 'Réservation refusée : la praticienne est déjà engagée dans une autre zone géographique sur cette demi-journée. Cochez « Encodage forcé (admin) » si nécessaire.';
+ if(/déjà occupée|intervalle minimum|bookings_no_overlap|travel_no_overlap/i.test(db))return forced?'Réservation refusée : conflit avec un autre rendez-vous.':'Réservation refusée : la praticienne a déjà un rendez-vous sur cette plage (intervalle minimum d’1 h 00 au cabinet ou d’1 h 15 à domicile). Cochez « Encodage forcé (admin) » pour passer outre.';
  if(/Capacité du cabinet/i.test(db))return 'Réservation refusée : le fauteuil du cabinet est déjà occupé à cette heure.';
  if(/Jour off|Aucune plage|Cabinet fermé|Tournée domicile|flexible/i.test(db))return 'Réservation refusée : hors des horaires de la praticienne. Cochez « Encodage forcé (admin) » pour l’encoder quand même.';
  return 'Réservation refusée : ce créneau est occupé ou vos horaires ne le permettent pas.';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildAgendaItems, monthGridDays, practitionerTone } from './timetree-agenda';
+import { buildAgendaItems, monthGridDays, practitionerTone, slotOccupant } from './timetree-agenda';
 
 describe('timetree agenda rules', () => {
   it('assigns Sophie blue, Peggy yellow, Lucie mauve and grey for moved or cancelled items', () => {
@@ -49,5 +49,57 @@ describe('timetree agenda rules', () => {
     expect(items[1]?.tone).toBe('grey');
     expect(items[1]?.historyId).toBe('h-1');
     expect(items[1]?.archived).toBe(true);
+  });
+
+  it('blocks 1h00 for cabinet, 1h15 for domicile, and immediately frees cancelled slots while keeping them grey', () => {
+    const items = buildAgendaItems(
+      [
+        {
+          id: 'lucie-14',
+          starts_at: '2026-11-27T13:00:00Z',
+          ends_at: '2026-11-27T13:45:00Z',
+          last_name: 'Martin',
+          first_name: 'Claire',
+          practitioner: 'Lucie',
+          location: 'cabinet',
+          status: 'confirmed',
+        },
+        {
+          id: 'peggy-11',
+          starts_at: '2026-11-27T10:00:00Z',
+          ends_at: '2026-11-27T11:00:00Z',
+          last_name: 'Peeters',
+          first_name: 'Jean',
+          practitioner: 'Peggy',
+          location: 'domicile',
+          status: 'confirmed',
+        },
+        {
+          id: 'cancelled-09',
+          starts_at: '2026-11-27T08:00:00Z',
+          ends_at: '2026-11-27T09:00:00Z',
+          last_name: 'Annule',
+          first_name: 'Paul',
+          practitioner: 'Lucie',
+          location: 'cabinet',
+          status: 'cancelled',
+        },
+      ],
+      [],
+      [],
+    );
+    const lucieItems = items.filter((i) => i.practitioner === 'Lucie');
+    expect(slotOccupant('14:00', lucieItems)?.bookingId).toBe('lucie-14');
+    expect(slotOccupant('14:30', lucieItems)?.bookingId).toBe('lucie-14');
+    expect(slotOccupant('15:00', lucieItems)).toBeUndefined();
+    expect(lucieItems.find((i) => i.bookingId === 'cancelled-09')?.tone).toBe('grey');
+    expect(slotOccupant('09:00', lucieItems)).toBeUndefined();
+    expect(slotOccupant('09:30', lucieItems)).toBeUndefined();
+
+    const peggyItems = items.filter((i) => i.practitioner === 'Peggy');
+    expect(slotOccupant('11:00', peggyItems)?.bookingId).toBe('peggy-11');
+    expect(slotOccupant('11:30', peggyItems)?.bookingId).toBe('peggy-11');
+    expect(slotOccupant('12:00', peggyItems)?.bookingId).toBe('peggy-11');
+    expect(slotOccupant('12:30', peggyItems)).toBeUndefined();
   });
 });

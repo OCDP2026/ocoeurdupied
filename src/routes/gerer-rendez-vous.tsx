@@ -37,6 +37,7 @@ function Manage() {
   const [comment, setComment] = useState("");
   const [cancelOpen, setCancelOpen] = useState(false);
   const [autoOpenCancel, setAutoOpenCancel] = useState(false);
+  const [rescheduleStep, setRescheduleStep] = useState<"closed" | "ask_keep" | "ask_which">("closed");
   const [certificate, setCertificate] = useState<{ name: string; mimeType: string; base64: string } | null>(null);
   const [certError, setCertError] = useState("");
   const [notice, setNotice] = useState("");
@@ -96,7 +97,7 @@ function Manage() {
   const terms = b
     ? cancellationTerms(Date.parse(b.starts_at), Date.now(), b.deposit_paid_cents)
     : null;
-  async function act(action: "cancel" | "reschedule") {
+  async function act(action: "cancel" | "reschedule" | "keep_both") {
     setBusy(true);
     try {
       const r = await change({
@@ -105,12 +106,16 @@ function Manage() {
           action,
           acceptFee: accepted,
           ...(comment.trim() ? { changeReason: comment.trim() } : {}),
-          ...(action === "reschedule" && start !== null ? { date, start } : {}),
+          ...((action === "reschedule" || action === "keep_both") && start !== null ? { date, start } : {}),
           ...(action === "cancel" && certificate ? { certificate } : {}),
         },
       });
       setNotice("error" in r ? r.error : r.message);
       if (!("error" in r) && action === "cancel") setCancelOpen(false);
+      if (!("error" in r) && (action === "reschedule" || action === "keep_both")) {
+        setRescheduleStep("closed");
+        setStart(null);
+      }
       setResult(await read({ data: { token } }));
     } catch {
       setNotice("La demande n’a pas pu être vérifiée. Appelez le cabinet.");
@@ -176,25 +181,85 @@ function Manage() {
                     />
                     <div className="booking-slots">
                       {slots.map((s) => (
-                        <Button
+                        <button
                           key={s}
-                          variant="medicalOutline"
+                          type="button"
+                          className="slot-practitioner"
+                          data-tone={b.practitioner.toLowerCase()}
                           aria-pressed={s === start}
                           onClick={() => setStart(s)}
                         >
                           {formatTime(s)}
-                        </Button>
+                        </button>
                       ))}
                     </div>
                     <Button
                       variant="medical"
                       disabled={busy || start === null}
-                      onClick={() => act("reschedule")}
+                      onClick={() => setRescheduleStep("ask_keep")}
                     >
                       Confirmer la modification
                     </Button>
                   </div>
                 )}
+                <Dialog open={rescheduleStep !== "closed"} onOpenChange={(open) => { if (!open) setRescheduleStep("closed"); }}>
+                  <DialogContent className="grid gap-4">
+                    <DialogTitle>
+                      {rescheduleStep === "ask_keep"
+                        ? "Conserver également votre créneau précédent ?"
+                        : "Quel rendez-vous souhaitez-vous garder ?"}
+                    </DialogTitle>
+                    <DialogDescription>
+                      {start !== null
+                        ? `Nouveau créneau sélectionné : ${formatDateLong(start)} à ${formatTime(start)}.`
+                        : "Choisissez comment enregistrer cette modification."}
+                    </DialogDescription>
+                    {rescheduleStep === "ask_keep" && start !== null && (
+                      <>
+                        <p className="text-sm">
+                          Souhaitez-vous conserver également votre créneau précédent du{" "}
+                          <strong>
+                            {formatDateLong(Date.parse(b.starts_at))} à {formatTime(Date.parse(b.starts_at))}
+                          </strong>{" "}
+                          ?
+                        </p>
+                        <div className="grid gap-2">
+                          <Button variant="medical" disabled={busy} onClick={() => void act("keep_both")}>
+                            Oui, conserver les deux rendez-vous
+                          </Button>
+                          <Button variant="medicalOutline" disabled={busy} onClick={() => setRescheduleStep("ask_which")}>
+                            Non, ne garder qu’un seul rendez-vous
+                          </Button>
+                        </div>
+                      </>
+                    )}
+                    {rescheduleStep === "ask_which" && start !== null && (
+                      <>
+                        <p className="text-sm">
+                          Quel rendez-vous souhaitez-vous garder ? Le créneau non retenu sera immédiatement libéré.
+                        </p>
+                        <div className="grid gap-2">
+                          <Button variant="medical" disabled={busy} onClick={() => void act("reschedule")}>
+                            Garder le nouveau : {formatDateLong(start)} à {formatTime(start)}
+                          </Button>
+                          <Button
+                            variant="medicalOutline"
+                            disabled={busy}
+                            onClick={() => {
+                              setRescheduleStep("closed");
+                              setStart(null);
+                              setNotice(
+                                `Votre rendez-vous du ${formatDateLong(Date.parse(b.starts_at))} à ${formatTime(Date.parse(b.starts_at))} est conservé sans changement.`,
+                              );
+                            }}
+                          >
+                            Garder l’ancien : {formatDateLong(Date.parse(b.starts_at))} à {formatTime(Date.parse(b.starts_at))}
+                          </Button>
+                        </div>
+                      </>
+                    )}
+                  </DialogContent>
+                </Dialog>
                 {!canReschedule(Date.parse(b.starts_at), Date.now()) && (
                   <div className="booking-step">
                     <h3>Changer l’heure ou la date</h3>

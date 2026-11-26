@@ -63,24 +63,24 @@ describe("Conditions de réservation", () => {
     expect(practitioners.find((p) => p.id === "sophie")?.bookingColorId).toBe("7");
     expect(eventBlocks("7", "sophie")).toBe(true);
   });
-  it("offers strict 45-minute cabinet blocks with no five-minute starts", () => {
+  it("offers strict 1-hour cabinet blocks with no overlapping starts", () => {
     const m = 60000;
     const slots = computeSlots(9 * 60 * m, 18 * 60 * m, appointmentDuration("cabinet"), [], 0);
-    expect(appointmentDuration("cabinet")).toBe(45);
-    expect(slots.slice(0, 3)).toEqual([540 * m, 585 * m, 630 * m]);
-    expect(slots).toHaveLength(12);
+    expect(appointmentDuration("cabinet")).toBe(60);
+    expect(slots.slice(0, 3)).toEqual([540 * m, 600 * m, 660 * m]);
+    expect(slots).toHaveLength(9);
     expect(slots).not.toContain(545 * m);
-    expect(computeSlots(540 * m, 720 * m, 45, [{ start: 585 * m, end: 630 * m }], 0)).toEqual([
+    expect(computeSlots(540 * m, 780 * m, 60, [{ start: 600 * m, end: 660 * m }], 0)).toEqual([
       540 * m,
-      630 * m,
-      675 * m,
+      660 * m,
+      720 * m,
     ]);
   });
-  it("reserves at least 60 minutes at home without five-minute starts", () => {
+  it("reserves at least 75 minutes (1h15) at home without overlapping starts", () => {
     const m = 60000;
-    expect(appointmentDuration("domicile")).toBe(60);
+    expect(appointmentDuration("domicile")).toBe(75);
     const slots = computeSlots(540 * m, 1080 * m, appointmentDuration("domicile"), [], 0);
-    expect(slots).toEqual([540, 600, 660, 720, 780, 840, 900, 960, 1020].map((t) => t * m));
+    expect(slots).toEqual([540, 615, 690, 765, 840, 915, 990].map((t) => t * m));
   });
   it("enables online confirmation on the verified professional calendar", () => {
     expect(ONLINE_CONFIRMATION_READY).toBe(true);
