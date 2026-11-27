@@ -27,14 +27,14 @@ export const searchTeamAppointments = createServerFn({ method: 'POST' })
     ];
     let request = context.supabase
       .from('bookings')
-      .select('id,starts_at,practitioner,first_name,last_name,birth_date,status,phone,address')
+      .select('id,starts_at,ends_at,practitioner,location,first_name,last_name,birth_date,status,phone,email,address,access_notes')
       .is('purged_at', null)
       .order('starts_at', { ascending: false })
       .limit(500);
     if (filters.length) request = request.or(filters.join(','));
     const [{ data: rows, error }, patients] = await Promise.all([request,context.supabase.from('team_patients').select('id,last_name,first_name,record,practitioner,updated_at')]);
     if (error || patients.error) throw new Error('La recherche ne peut pas être effectuée.');
-    const saved=(patients.data??[]).map(p=>{const r=p.record as unknown as Patient;return {id:`patient-${p.id}`,last_name:p.last_name,first_name:p.first_name,birth_date:r.naissance,practitioner:p.practitioner??'',starts_at:p.updated_at,status:'saved',phone:r.tel,address:[r.adresse,r.cp,r.commune].filter(Boolean).join(', ')};});
+    const saved=(patients.data??[]).map(p=>{const r=p.record as unknown as Patient;return {id:`patient-${p.id}`,last_name:p.last_name,first_name:p.first_name,birth_date:r.naissance,practitioner:p.practitioner??'',location:'cabinet',starts_at:p.updated_at,ends_at:null as string|null,status:'saved',phone:r.tel,email:r.email||null,address:[r.adresse,r.cp,r.commune].filter(Boolean).join(', '),access_notes:r.adresseInfo||null};});
     return [...(rows ?? []),...saved].filter((b) => names.includes(b.practitioner.toLowerCase()) && patientMatchesSearch(b.last_name,b.first_name,b.birth_date,data.query));
   });
 

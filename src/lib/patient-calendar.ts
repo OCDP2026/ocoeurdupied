@@ -3,6 +3,7 @@ export type CalendarBooking = {
   id: string; starts_at: string; ends_at: string; practitioner: string;
   first_name: string; last_name: string; location: string; status: string;
   birth_date?: string | null; address?: string | null; sector?: string | null;
+  phone?: string | null; email?: string | null; access_notes?: string | null;
 };
 export type CalendarHistory = {
   id: string; booking_id: string; old_start: string | null;

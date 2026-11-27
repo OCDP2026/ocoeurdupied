@@ -735,8 +735,8 @@ summary { cursor:pointer; background:var(--secondary); color:var(--secondary-for
 .team-view-switcher { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .team-private .team-view-switcher button { min-height: 36px; min-width: 0; height: auto; padding: 6px 6px; font-size: 12px; font-weight: 600; line-height: 1.2; white-space: normal; }
 .team-top-search { display: flex; gap: 6px; align-items: stretch; }
-.team-top-search input { min-width: 0; flex: 1; min-height: 44px; font-size: 15px; background: var(--podology-dermatology); border-color: color-mix(in oklab, var(--tt-sophie-bar) 40%, var(--border)); }
-.team-private .team-top-search button { min-height: 44px; min-width: 44px; padding: 0; background: var(--podology-dermatology); border-color: color-mix(in oklab, var(--tt-sophie-bar) 40%, var(--border)); }
+.team-private .team-top-search input { min-width: 0; flex: 1; min-height: 34px; height: 34px; padding: 4px 10px; font-size: 13px; background: var(--podology-dermatology); border-color: color-mix(in oklab, var(--tt-sophie-bar) 40%, var(--border)); }
+.team-private .team-top-search button { min-height: 34px; height: 34px; min-width: 34px; width: 34px; padding: 0; background: var(--podology-dermatology); border-color: color-mix(in oklab, var(--tt-sophie-bar) 40%, var(--border)); }
 
 .team-bottom-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-top: 8px; }
 .team-private .team-bottom-actions button { min-height: 46px; height: auto; padding: 10px 12px; font-size: 14px; font-weight: 600; white-space: normal; }
@@ -841,6 +841,73 @@ summary { cursor:pointer; background:var(--secondary); color:var(--secondary-for
 .slot-practitioner[data-tone="sophie"] { background: var(--tt-sophie-bg); color: var(--tt-sophie-ink); border-color: var(--tt-sophie-bar); }
 .slot-practitioner[aria-pressed="true"] { outline: 2.5px solid var(--foreground); outline-offset: 2px; box-shadow: 0 2px 8px color-mix(in oklab, var(--foreground) 18%, transparent); }
 .slot-practitioner:hover { filter: brightness(0.97); }
+
+/* Vue P3 : fiche rendez-vous détaillée (style TimeTree) */
+.p3-card { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--foreground); min-width: 0; }
+.p3-card.is-archived { background: var(--tt-grey-bg); border-color: var(--tt-grey-bar); }
+.p3-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.team-private .p3-patient-btn { min-height: 34px; height: auto; padding: 5px 10px; font-size: 12px; font-weight: 700; background: var(--identity-soft); color: var(--foreground); border-color: var(--identity); }
+.p3-prac-pill { display: inline-flex; align-items: center; justify-content: center; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.p3-prac-pill[data-tone="peggy"] { background: var(--tt-peggy-bg); color: var(--tt-peggy-ink); border: 1px solid var(--tt-peggy-bar); }
+.p3-prac-pill[data-tone="lucie"] { background: var(--tt-lucie-bg); color: var(--tt-lucie-ink); border: 1px solid var(--tt-lucie-bar); }
+.p3-prac-pill[data-tone="sophie"] { background: var(--tt-sophie-bg); color: var(--tt-sophie-ink); border: 1px solid var(--tt-sophie-bar); }
+.p3-prac-pill[data-tone="grey"], .p3-prac-pill[data-tone="central"] { background: var(--tt-grey-bg); color: var(--tt-grey-ink); border: 1px solid var(--tt-grey-bar); }
+.team-private .p3-menu-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; min-width: 34px; padding: 0; border: 1px solid var(--border); border-radius: 999px; background: var(--background); color: var(--foreground); cursor: pointer; }
+.p3-menu-popover { width: 230px; padding: 6px; display: grid; gap: 2px; background: var(--background); color: var(--foreground); border: 1px solid var(--border); box-shadow: 0 10px 28px color-mix(in oklab, var(--foreground) 16%, transparent); z-index: 60; }
+.p3-menu-item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+.p3-menu-item:hover { background: var(--muted); }
+.p3-menu-item.is-danger { color: var(--destructive); }
+
+.p3-identity { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.team-private .p3-name-trigger { border: 0; background: transparent; padding: 0; min-height: 0; min-width: 0; color: var(--foreground); font-size: 16px; line-height: 1.3; text-align: left; cursor: pointer; word-break: break-word; }
+.p3-birth { font-size: 13px; font-weight: 500; color: var(--muted-foreground); }
+.p3-tag-grey { padding: 2px 8px; border-radius: 999px; background: var(--tt-grey-bar); color: var(--primary-foreground); font-size: 11px; font-weight: 700; }
+.p3-tag-accent { padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--accent-foreground); font-size: 11px; font-weight: 700; }
+
+.p3-schedule { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; font-size: 14px; }
+.p3-day { font-weight: 700; color: var(--foreground); }
+.p3-time { font-weight: 700; color: var(--primary); }
+
+.p3-actions-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.p3-act { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 54px; min-width: 0; padding: 5px 1px; border: 1px solid var(--border); border-radius: var(--radius); font-size: 9.5px; letter-spacing: -0.02em; font-weight: 700; line-height: 1.15; text-align: center; text-decoration: none; color: var(--foreground); background: var(--background); cursor: pointer; }
+.p3-act span { white-space: normal; max-width: 100%; }
+.p3-act:disabled { opacity: 0.45; cursor: not-allowed; }
+.p3-act-phone { background: var(--podology-anatomy); }
+.p3-act-maps { background: var(--podology-dermatology); }
+.p3-act-waze { background: var(--podology-morphology); }
+.p3-act-photo { background: var(--podology-photos); border-color: color-mix(in oklab, var(--podology-photos), var(--foreground) 22%); }
+.p3-act-comment { background: var(--podology-acts); }
+.p3-act-comment.has-note { outline: 2px solid var(--primary); outline-offset: -2px; }
+
+.p3-address { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: 13px; color: var(--muted-foreground); line-height: 1.35; }
+.p3-comment-box { display: grid; gap: 8px; padding: 10px; border-radius: var(--radius); background: var(--secondary); border: 1px solid var(--border); }
+
+.p3-photo-title { display: flex; align-items: center; gap: 8px; background: var(--podology-photos); padding: 8px 12px; border-radius: var(--radius); }
+
+/* Calendrier de copie sur plusieurs dates (P3 b) */
+.p3-copy-cal { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--background); }
+.p3-copy-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.p3-copy-month { font-size: 15px; font-weight: 700; }
+.p3-copy-weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; font-size: 11px; font-weight: 700; color: var(--muted-foreground); }
+.p3-copy-weekdays .is-sunday { color: var(--tt-sunday); }
+.p3-copy-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.p3-copy-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 44px; min-width: 0; padding: 4px 2px; border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--foreground); font-size: 13px; font-weight: 600; cursor: pointer; }
+.p3-copy-cell.is-outside { opacity: 0.4; }
+.p3-copy-cell.is-sunday { color: var(--tt-sunday); }
+.p3-copy-cell.is-today { background: var(--tt-peggy-bg); border-color: var(--tt-peggy-bar); }
+.p3-copy-cell.is-picked .p3-copy-num { background: var(--save); color: var(--save-foreground); border-radius: 999px; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; }
+.p3-copy-num { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; line-height: 1; }
+.p3-copy-dots { display: flex; align-items: center; justify-content: center; gap: 3px; min-height: 6px; }
+.p3-dot { display: inline-block; width: 6px; height: 6px; border-radius: 999px; }
+.p3-dot[data-tone="peggy"] { background: var(--tt-peggy-bar); }
+.p3-dot[data-tone="lucie"] { background: var(--tt-lucie-bar); }
+.p3-dot[data-tone="sophie"] { background: var(--tt-sophie-bar); }
+.p3-dot[data-tone="grey"] { background: var(--tt-grey-bar); }
+.p3-copy-legend { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 6px; border-top: 1px solid var(--border); font-size: 11px; color: var(--muted-foreground); }
+.p3-copy-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.p3-legend-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 999px; }
+.p3-legend-swatch.is-today { background: var(--tt-peggy-bg); border: 1px solid var(--tt-peggy-bar); }
+.p3-legend-swatch.is-picked { background: var(--save); }
 
 @media (min-width: 768px) {
   .locality-days-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

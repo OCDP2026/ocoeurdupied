@@ -6,6 +6,7 @@ import { GoogleUnavailabilityEditor } from './google-unavailability-editor';
 import { TeamAppointmentEditor } from './team-appointment-editor';
 import { ExternalAppointmentAssignment } from './external-appointment-assignment';
 import { TeamPurgeBooking } from './team-purge-booking';
+import { TeamAppointmentP3 } from './team-appointment-p3';
 import { supabase } from '@/integrations/supabase/client';
 import { savedFicheForEvent, type SavedFicheRef } from '@/lib/external-event-fiche';
 import type { CalendarBooking, CalendarHistory, ExternalCalendarEvent } from '@/lib/patient-calendar';
@@ -128,6 +129,9 @@ export function TimeTreeAgenda({
     adminView &&
     Boolean(selected?.external?.googleEventId) &&
     (externalPractitioner === 'peggy' || externalPractitioner === 'lucie' || externalPractitioner === 'sophie');
+  const selectedBooking = selected?.kind === 'booking' && selected.bookingId
+    ? bookings.find((b) => b.id === selected.bookingId) ?? null
+    : null;
 
   return (
     <section className="tt-agenda" aria-label="Agenda principal">
@@ -321,18 +325,44 @@ export function TimeTreeAgenda({
           </DialogDescription>
 
           {selected?.kind === 'booking' && selected.bookingId && (
-            <>
-              <Button variant="medical" onClick={() => { onOpenPatient(selected.bookingId!); setSelected(null); }}>
-                Dossier patient · informations, RDV, facturation, anamnèse
-              </Button>
-              <TeamAppointmentEditor
-                key={selected.bookingId}
-                bookingId={selected.bookingId}
-                readOnly={selected.archived}
-                onSaved={() => { setSelected(null); onSaved(); }}
+            selectedBooking ? (
+              <TeamAppointmentP3
+                key={selectedBooking.id}
+                data={{
+                  kind: 'booking',
+                  bookingId: selectedBooking.id,
+                  firstName: selectedBooking.first_name,
+                  lastName: selectedBooking.last_name,
+                  birthDate: selectedBooking.birth_date ?? null,
+                  practitioner: selectedBooking.practitioner,
+                  startsAt: selectedBooking.starts_at,
+                  endsAt: selectedBooking.ends_at,
+                  location: selectedBooking.location === 'domicile' ? 'domicile' : 'cabinet',
+                  address: selectedBooking.address ?? null,
+                  phone: selectedBooking.phone ?? null,
+                  email: selectedBooking.email ?? null,
+                  comment: selectedBooking.access_notes ?? null,
+                  archived: selected.archived,
+                }}
                 adminView={adminView}
+                onOpenPatient={() => { onOpenPatient(selectedBooking.id); setSelected(null); }}
+                onSaved={onSaved}
+                onClose={() => setSelected(null)}
               />
-            </>
+            ) : (
+              <>
+                <Button variant="medical" onClick={() => { onOpenPatient(selected.bookingId!); setSelected(null); }}>
+                  Dossier patient · informations, RDV, facturation, anamnèse
+                </Button>
+                <TeamAppointmentEditor
+                  key={selected.bookingId}
+                  bookingId={selected.bookingId}
+                  readOnly={selected.archived}
+                  onSaved={() => { setSelected(null); onSaved(); }}
+                  adminView={adminView}
+                />
+              </>
+            )
           )}
 
           {selected?.kind === 'history' && (

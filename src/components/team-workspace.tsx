@@ -4,14 +4,13 @@ import { useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft,CalendarDays,Clock,Sun,Receipt,FolderHeart,Users,LogOut,Download,MapPin,Search,Plus } from 'lucide-react';
 import { initialAgendaView,practitionerViewRows } from '@/lib/agenda-policy';
-import { PatientQuickActions } from './patient-quick-actions';
+import { TeamAppointmentP3 } from './team-appointment-p3';
 import { TeamLocalityAvailability, type LocalitySlotPick } from './team-locality-availability';
 import { TeamAppointmentReminders } from './team-appointment-reminders';
 import { TeamPatientCreate } from './team-patient-create';
 import { AdminPatientDossiers } from './admin-patient-dossiers';
 import { TeamPatientsWithoutBooking } from './team-patients-list';
 import { savedFicheForEvent, type SavedFicheRef } from '@/lib/external-event-fiche';
-import { TeamPurgePatientDossier } from './team-purge-booking';
 import {TeamAgendaAlerts} from './team-agenda-alerts';
 import { TimeTreeAgenda } from './timetree-agenda';
 import { calendarDays, type CalendarView } from '@/lib/booking-flow';
@@ -106,7 +105,7 @@ export function TeamWorkspace({userId,children}:{userId:string;children?:React.R
   <Button className="action-locality" variant="medicalOutline" onClick={()=>{setTab('localites');setPatientId('');}}><MapPin />Disponibilités par commune</Button>
  </div>;
  const patientRows=(patientQuery.data??[]).filter(b=>b.status!=='saved').filter(b=>!(!adminView&&(member??own)?.display_name&&b.practitioner.toLowerCase()!==(member??own)?.display_name.toLowerCase())).filter((b,i,all)=>all.findIndex(r=>r.last_name.toLowerCase()===b.last_name.toLowerCase()&&r.first_name.toLowerCase()===b.first_name.toLowerCase()&&r.birth_date===b.birth_date)===i);
- const dossiers=<>{calendarSearchQuery.isFetching&&<p>Recherche des réservations Google…</p>}{calendarSearchQuery.error&&<p role="alert">La recherche Google est momentanément indisponible.</p>}{providerResults(calendarSearchQuery.data)}{patientQuery.isLoading&&<p role="status">Chargement des patients…</p>}{patientQuery.error&&<p role="alert">Recherche indisponible.</p>}<ul className="grid gap-3">{patientRows.map(b=><li key={b.id} className="grid gap-2 border-b border-border py-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong>{b.last_name.toUpperCase()} {b.first_name} · {dayFr(b.birth_date)}</strong>{adminView&&<TeamPurgePatientDossier bookingId={b.id} patientName={`${b.last_name.toUpperCase()} ${b.first_name}`} adminView={adminView} onDone={refresh}/>}</div><PatientQuickActions phone={b.phone} address={b.address} bookingId={b.id}/></li>)}</ul><TeamPatientsWithoutBooking initialOpenId={savedPatientId} search={search} adminView={adminView} practitioner={adminView?undefined:member?.display_name??own?.display_name}/></>;
+ const dossiers=<>{calendarSearchQuery.isFetching&&<p>Recherche des réservations Google…</p>}{calendarSearchQuery.error&&<p role="alert">La recherche Google est momentanément indisponible.</p>}{providerResults(calendarSearchQuery.data)}{patientQuery.isLoading&&<p role="status">Chargement des patients…</p>}{patientQuery.error&&<p role="alert">Recherche indisponible.</p>}<ul className="grid gap-3">{patientRows.map(b=><li key={b.id}><TeamAppointmentP3 data={{kind:'booking',bookingId:b.id,firstName:b.first_name,lastName:b.last_name,birthDate:b.birth_date,practitioner:b.practitioner,startsAt:b.starts_at,endsAt:b.ends_at,location:b.location==='domicile'?'domicile':'cabinet',address:b.address,phone:b.phone,email:b.email,comment:b.access_notes,archived:b.status==='cancelled'}} adminView={adminView} onOpenPatient={()=>setPatientId(b.id)} onSaved={refresh}/></li>)}</ul><TeamPatientsWithoutBooking initialOpenId={savedPatientId} search={search} adminView={adminView} practitioner={adminView?undefined:member?.display_name??own?.display_name}/></>;
  const backToAgenda=tab!=='agenda'&&<Button variant="medicalOutline" className="w-fit" onClick={()=>{setPresetSlot(null);setTab('agenda');setPatientId('');}}><ArrowLeft className="size-4"/>Retour à l’agenda</Button>;
  const formatBrusselsInput=(ms:number)=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Brussels',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(ms)).replace(' ','T');
  return <div className="team-workspace grid gap-4">

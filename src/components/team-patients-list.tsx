@@ -2,13 +2,11 @@ import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { migratePatient, newPatient, type Patient } from '@/lib/anamnesis/model';
-import { PatientQuickActions } from './patient-quick-actions';
+import { TeamAppointmentP3 } from './team-appointment-p3';
 import { TeamPatientCreate } from './team-patient-create';
 import { loadClinicalPhotos } from '@/lib/clinical-photos';
 import { patientMatchesSearch } from '@/lib/appointment-search';
 import { PatientBilanDates } from './patient-bilan-dates';
-import { TeamPurgePatientDossier } from './team-purge-booking';
-import { canDeletePatient } from '@/lib/team-patient-validation';
 
 const fr = (d?: string) => d ? new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString('fr-BE') : '';
 const join = (xs: (string | undefined | null | false)[]) => xs.filter(Boolean).join(' · ');
@@ -73,11 +71,26 @@ export function TeamPatientsWithoutBooking({ search, adminView, practitioner, in
     <ul className="grid gap-3">{rows.map(r => <li key={r.id} id={`fiche-${r.id}`} className="grid gap-3 rounded-lg border border-border bg-card p-3">
       {openId === r.id
         ? <TeamPatientCreate initial={{ id: r.id, record: r.patient }} practitioner={(r.practitioner ?? undefined) as 'Peggy' | 'Lucie' | 'Sophie' | undefined} adminView={adminView} onSaved={refresh} onClose={() => setOpenId('')} />
-        : <><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">{r.last_name.toUpperCase()} {r.first_name}{r.practitioner ? ` · ${r.practitioner}` : ''}{r.patient.ficheACompleter ? <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">Fiche à compléter</span> : null}</p></div>
-          <p className="text-xs">Mise à jour le {new Date(r.updated_at).toLocaleDateString('fr-BE')}</p>
-          <PatientQuickActions phone={r.patient.tel} address={[r.patient.adresse,r.patient.cp,r.patient.commune].filter(Boolean).join(', ')} onIdentity={()=>setOpenId(r.id)}/>
-          {canDeletePatient(adminView) && <TeamPurgePatientDossier patientId={r.id} patientName={`${r.last_name.toUpperCase()} ${r.first_name}`} adminView={adminView} onDone={() => { refresh(); void qc.invalidateQueries({ queryKey: ['all-booked-patients'] }); }} />}
-          <PatientSummary p={r.patient} /><PatientBilanDates patient={r.patient}/></>}
+        : <><TeamAppointmentP3
+            data={{
+              kind: 'patient',
+              patientId: r.id,
+              firstName: r.first_name,
+              lastName: r.last_name,
+              birthDate: r.patient.naissance || null,
+              practitioner: r.practitioner ?? '',
+              location: r.patient.adresse ? 'domicile' : 'cabinet',
+              address: [r.patient.adresse, r.patient.cp, r.patient.commune].filter(Boolean).join(', '),
+              phone: r.patient.tel,
+              email: r.patient.email,
+              comment: r.patient.adresseInfo ?? '',
+              ficheACompleter: Boolean(r.patient.ficheACompleter),
+            }}
+            adminView={adminView}
+            onOpenPatient={() => setOpenId(r.id)}
+            onSaved={() => { refresh(); void qc.invalidateQueries({ queryKey: ['all-booked-patients'] }); }}
+          />
+          <details className="anamnesis-fold"><summary className="px-3 py-1.5 text-xs font-semibold">Résumé de la fiche · mise à jour le {new Date(r.updated_at).toLocaleDateString('fr-BE')}</summary><div className="grid gap-3 pt-2"><PatientSummary p={r.patient} /><PatientBilanDates patient={r.patient}/></div></details></>}
     </li>)}</ul>
   </section>;
 }
