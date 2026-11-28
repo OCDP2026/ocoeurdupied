@@ -21,6 +21,7 @@ import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { TeamAppointmentEditor } from './team-appointment-editor';
 import { TeamCopyDatesDialog } from './team-copy-dates-dialog';
 import { TeamPhotoModal } from './team-photo-modal';
+import { PatientActionHistory } from './patient-action-history';
 import { TeamPurgeBooking, TeamPurgePatientDossier } from './team-purge-booking';
 import { ChangeReasonPicker } from './change-reason-picker';
 import { TEAM_CHANGE_REASONS } from '@/lib/change-reasons';
@@ -81,6 +82,7 @@ export function TeamAppointmentP3({
   const [shareOpen, setShareOpen] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
   const [commentOpen, setCommentOpen] = useState(false);
+  const [historyRevision, setHistoryRevision] = useState(0);
 
   const [comment, setComment] = useState(data.comment ?? '');
   const [cancelReason, setCancelReason] = useState('');
@@ -106,6 +108,7 @@ export function TeamAppointmentP3({
         const res = await saveCommentFn({ data: { bookingId: data.bookingId, comment } });
         setComment(res.comment);
         setStatusMsg('Commentaire enregistré sur le rendez-vous.');
+        setHistoryRevision(v => v + 1);
         onSaved();
       } else if (data.patientId) {
         const { data: row, error } = await supabase.from('team_patients').select('record').eq('id', data.patientId).single();
@@ -115,6 +118,7 @@ export function TeamAppointmentP3({
         const res = await supabase.from('team_patients').update({ record: JSON.parse(JSON.stringify(updated)) }).eq('id', data.patientId);
         if (res.error) throw new Error('Le commentaire n’a pas pu être enregistré.');
         setStatusMsg('Commentaire enregistré.');
+        setHistoryRevision(v => v + 1);
         onSaved();
       }
     } catch (e) {
@@ -307,6 +311,7 @@ export function TeamAppointmentP3({
             </Button>
             <Button type="button" variant="medicalOutline" size="sm" onClick={() => setCommentOpen(false)}>Fermer</Button>
           </div>
+          <PatientActionHistory bookingId={data.bookingId} patientId={data.patientId} revision={historyRevision}/>
         </div>
       )}
 

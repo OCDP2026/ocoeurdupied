@@ -16,7 +16,7 @@ export const validatePodologyPhoto = createServerFn({method:'POST'}).middleware(
   });
 
 export const analyzePodologyPhotos = createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
-  .inputValidator(d => z.object({ bookingId:z.string().uuid().optional(), before:z.array(z.string().max(2500000)).min(1).max(8), after:z.array(z.string().max(2500000)).max(8) }).parse(d))
+  .inputValidator(d => z.object({ bookingId:z.string().uuid().optional(), before:z.array(z.string().max(2500000)).min(1).max(8), after:z.array(z.string().max(2500000)).max(8), beforeViews:z.array(z.string().max(120)).max(8).optional(), afterViews:z.array(z.string().max(120)).max(8).optional() }).parse(d))
   .handler(async ({data,context}) => {
     if (data.bookingId) {
       const r = await context.supabase.rpc('read_clinical_dossier',{_booking_id:data.bookingId});
@@ -28,5 +28,5 @@ export const analyzePodologyPhotos = createServerFn({method:'POST'}).middleware(
       if(roles.error||!roles.data?.some(r=>['admin','praticienne','renfort'].includes(r.role)))throw new Error('Analyse réservée aux praticiennes autorisées.');
     }
     const { analyzePhotos } = await import('./podology-photo.server');
-    return analyzePhotos(data.before,data.after,getRequest().signal);
+    return analyzePhotos(data.before,data.after,getRequest().signal,data.beforeViews,data.afterViews);
   });

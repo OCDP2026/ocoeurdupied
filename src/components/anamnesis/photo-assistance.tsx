@@ -7,6 +7,7 @@ import { analyzePodologyPhotos } from '@/lib/podology-photo.functions';
 import { applyPhotoAnalysis } from '@/lib/anamnesis/photo-analysis';
 import { CARE_PHOTO_LIMIT } from '@/lib/anamnesis/podology';
 import type { Photo, Visit } from '@/lib/anamnesis/model';
+import { photoViewLabel } from './photo-view-guide';
 import { AFTER_PHOTO_TITLES, BEFORE_PHOTO_TITLES } from '@/lib/anamnesis/photo-policy';
 
 export function PhotoAssistance({v,setV,bookingId}:{v:Visit;setV:<K extends keyof Visit>(k:K,value:Visit[K])=>void;bookingId?:string | undefined}) {
@@ -28,12 +29,12 @@ export function PhotoAssistance({v,setV,bookingId}:{v:Visit;setV:<K extends keyo
     const visitId=current.current.id;
     try {
       const before=await images(current.current.photosAvant);const after=compare?await images(current.current.photosApres):[];
-      const result=await analyze({data:{before,after,...(bookingId?{bookingId}:{})}});
+      const result=await analyze({data:{before,after,beforeViews:current.current.photosAvant.map((p,i)=>photoViewLabel(p.slot??i)),afterViews:compare?current.current.photosApres.map((p,i)=>photoViewLabel(p.slot??i)):[],...(bookingId?{bookingId}:{})}});
       if(!mounted.current || current.current.id!==visitId || current.current.photosAvant.map(p=>p.id).join(',')+'|'+current.current.photosApres.map(p=>p.id).join(',')!==photoKey)return;
       const latest=current.current;
       if(compare){setV('aiReport',{text:result.report,validatedAt:null,photoKey});if(!latest.compteRendu?.trim())setV('compteRendu',result.report);}
       else {const applied=applyPhotoAnalysis(latest,result);setV('pieds',applied.pieds);setV('aiFields',applied.fields);}
-      setV('aiWarnings',result.warnings);
+      setV('aiWarnings',[...result.warnings,...(result.photoIssues??[]).map(issue=>{const photos=issue.stage==='AVANT'?latest.photosAvant:latest.photosApres;const p=photos[issue.index-1];return `${issue.stage} — photo ${issue.index} (${photoViewLabel(p?.slot??issue.index-1)}) : ${issue.defect} ${issue.guidance}`;})]);
     }catch(e){setError(e instanceof Error?e.message:'Analyse interrompue.');}
     finally{pending.current=false;setBusy(false);}
   };

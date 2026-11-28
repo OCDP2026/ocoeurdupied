@@ -1,0 +1,10 @@
+const labels = ['Vue antérieure — avant-pied', 'Vue postérieure — talons', 'Vue dorsale — dessus', 'Vue plantaire — dessous', 'Profil médial', 'Profil latéral', 'Vue complémentaire 1', 'Vue complémentaire 2'];
+export function photoViewLabel(slot: number) { return labels[slot] ?? 'Vue complémentaire'; }
+
+export function PhotoViewGuide({ slot }: { slot: number }) {
+  const outline = 'M33 112 Q21 112 23 96 L29 65 Q23 49 23 35 Q22 28 27 27 Q25 18 31 18 Q29 10 35 11 Q34 3 41 5 Q45 2 48 10 Q53 2 59 9 Q64 5 66 14 L68 31 Q70 48 61 62 L59 85 Q64 105 51 111 Z';
+  const paired = slot < 4;
+  return <><span className="photo-guide-title">{photoViewLabel(slot)}</span><svg className="photo-view-guide" viewBox="0 0 160 126" aria-label={photoViewLabel(slot)} role="img">
+    {slot === 1 ? <><path d="M32 7 L30 71 Q18 107 38 115 Q58 123 65 104 L61 7 M95 7 L94 71 Q81 107 102 115 Q122 123 129 104 L126 7"/><path className="photo-guide-detail" d="M30 95 Q44 84 62 95 M94 95 Q108 84 126 95"/></> : slot === 4 || slot === 5 ? <><path d="M77 6 L72 66 Q61 79 39 84 L21 89 Q13 94 20 103 Q57 113 112 105 Q129 101 127 89 L116 62 L116 6"/><path className="photo-guide-detail" d="M28 91 Q51 95 69 84 M91 90 Q105 79 116 81"/></> : <><path d={outline} transform="translate(8 0)"/><path d={outline} transform="translate(149 0) scale(-1 1)"/>{slot === 3 ? <path className="photo-guide-detail" d="M50 46 Q65 62 49 84 M111 46 Q97 62 112 84"/> : <path className="photo-guide-detail" d="M47 31 L43 65 M53 31 L53 66 M113 31 L117 65 M107 31 L107 66"/>}{slot === 0 && <><ellipse className="photo-guide-focus" cx="53" cy="30" rx="27" ry="25"/><ellipse className="photo-guide-focus" cx="108" cy="30" rx="27" ry="25"/></>}</>}
+  </svg>{paired && <span className="photo-guide-sides">Pied G + Pied D</span>}{slot >= 6 && <span className="text-xs text-muted-foreground">Titre au choix</span>}</>;
+}

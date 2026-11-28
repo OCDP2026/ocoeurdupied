@@ -3,6 +3,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { useServerFn } from '@tanstack/react-start';
 import { validatePodologyPhoto } from '@/lib/podology-photo.functions';
 import { BEFORE_PHOTO_TITLES } from '@/lib/anamnesis/photo-policy';
+import { PhotoViewGuide, photoViewLabel } from './photo-view-guide';
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogAction } from '@/components/ui/alert-dialog';
 import { Camera, X } from "lucide-react";
 import { compressImage, uid, type Photo } from "@/lib/anamnesis/model";
@@ -90,9 +91,10 @@ export function PhotoPicker({ label, photos, onChange, max = 4, titles }: { labe
   const photoCard = (p: Photo, i: number, view: string) => (
     <div key={p.id} className="relative space-y-2 rounded-md border p-1">
       {view
-        ? <span className="block text-xs font-bold uppercase tracking-wide text-foreground">{view}</span>
+        ? <span className="block text-xs font-bold uppercase tracking-wide text-foreground">{photoViewLabel(i)}</span>
         : <label className="block text-xs font-semibold">Titre libre<input aria-label={`Titre de la photo ${i + 1}`} className="input" value={p.title ?? ''} onChange={(e) => patch(p.id, { title: e.target.value })} /></label>}
-      <img src={p.data} alt={`Photo ${view || 'libre'}`} className="aspect-square w-full object-cover" />
+      {titles && <details className="text-xs"><summary className="min-h-12 cursor-pointer py-3">Vue attendue</summary><div className="grid justify-items-center"><PhotoViewGuide slot={i}/></div></details>}
+      <img src={p.data} alt={`Photo ${view || 'libre'}`} className="aspect-square w-full object-contain" />
       <label className="block text-xs">Date et heure de prise<input aria-label="Date et heure de prise" required={!p.storagePath} className="input" type="datetime-local" value={p.takenAt ?? ''} onChange={(e) => patch(p.id, { takenAt: e.target.value })} /></label>
       {!p.takenAt && <p className="text-xs">Prise non renseignée</p>}
       {p.recordedAt && <p className="text-xs">Ajout : {new Date(p.recordedAt).toLocaleString('fr-BE')}</p>}
@@ -119,9 +121,8 @@ export function PhotoPicker({ label, photos, onChange, max = 4, titles }: { labe
             if (p) return photoCard(p, i, t);
             return (
               <label key={`vide-${i}`} className="no-print flex min-h-28 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-primary/30 bg-secondary/50 p-2 text-center text-primary">
-                <Camera size={18} />
-                <span className="text-xs font-semibold">{t || 'Photo libre'}</span>
-                <span className="text-[11px] text-muted-foreground">{t ? 'Cliquer pour ajouter' : 'Titre au choix'}</span>
+                <PhotoViewGuide slot={i}/>
+                <span className="inline-flex items-center gap-1 text-xs"><Camera size={14}/>Ajouter une photo</span>
                 <input type="file" accept="image/*" capture="environment" disabled={checking} className="hidden" onChange={(e) => { void add(e.target.files, i); e.target.value = ''; }} />
               </label>
             );

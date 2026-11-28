@@ -1,4 +1,5 @@
 import { z } from 'zod';
+export const DEFAULT_DOCUMENT_KIND = 'none' as const;
 export const issuerDefaults: Record<string,{name:string;address:string;bce:string;iban:string;tax:string}> = {
   Peggy: {name:'Peggy Tshiamala',address:'Rue du Papillon, 21, Rhode-Saint-Genèse',bce:'',iban:'BE13 0689 5579 0739',tax:''},
   Lucie: {name:'La-Morte, Liusia',address:'',bce:'1031822157',iban:'BE02 9735 3998 9940',tax:''},

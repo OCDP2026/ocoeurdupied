@@ -556,7 +556,12 @@
 .team-appointment-editor fieldset { display:grid; gap:12px; min-width:0; }
 @media(max-width:640px) { .patient-calendar-toolbar { gap:8px; } .patient-calendar .fc { font-size:11px; } .patient-event-content { font-size:10px; padding:3px; } .patient-event-time { font-size:10px; } .patient-calendar .fc-daygrid-day-number { padding:4px; } .patient-calendar .fc-col-header-cell { padding:8px 0; } }
 
-.billing-filters {display:flex;flex-wrap:wrap;align-items:end;gap:16px;padding-block:16px;border-block:1px solid var(--border);}
+.billing-filters {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-items:end;gap:8px;padding-block:12px;border-block:1px solid var(--border);}
+.billing-filters > div:nth-child(-n+2) {grid-column:span 3;}
+.billing-filters > fieldset,.billing-filters > label,.billing-filters > div:nth-last-child(1):not(:nth-child(2)) {grid-column:1/-1;}
+.billing-filters > .billing-export {grid-column:span 2;width:100%;min-width:0;min-height:48px;padding:6px 10px;font-size:12px;gap:5px;}
+.billing-filters > .billing-export svg {width:14px;height:14px;}
+.billing-filters input[type=date] {width:100%;min-width:0;padding-inline:6px;font-size:14px;}
 .billing-filters > * {min-width:0;}
 .billing-totals {padding:18px 0;font-size:16px;border-bottom:1px solid var(--border);line-height:2;}
 .billing-list {min-width:0;}
@@ -579,7 +584,25 @@
  .billing-list tr.billing-expanded,.billing-list tr:has([colspan]) {display:block;}
  .billing-list td[colspan] {display:block;width:100%;}
 }
-@media(max-width:640px){.billing-filters>div,.billing-filters>label {width:100%;}.billing-list tr.planning-account {gap:16px;}.billing-list .planning-account td:nth-child(5){grid-column:1/-1;}.billing-workspace {font-size:15px;}}
+@media(max-width:640px){.billing-list tr.planning-account {gap:12px;}.billing-workspace {font-size:15px;}}
+
+.patient-action-history {border-top:1px solid var(--border);padding-top:10px;font-size:12px;}
+.patient-action-history ol {display:grid;gap:8px;margin-top:10px;max-height:320px;overflow:auto;}
+.patient-action-history li {display:grid;grid-template-columns:32px minmax(0,1fr);gap:8px;border-bottom:1px solid var(--border);padding-bottom:8px;overflow-wrap:anywhere;}
+.patient-action-history time {color:var(--muted-foreground);font-size:11px;}
+.history-actor {width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:var(--identity-soft);color:var(--foreground);font-weight:700;font-size:10px;}
+.history-actor[data-person*=peggy] {background:var(--tt-peggy-bg);color:var(--tt-peggy-ink);}
+.history-actor[data-person*=lucie] {background:var(--tt-lucie-bg);color:var(--tt-lucie-ink);}
+.team-agenda-alerts {border-top:1px solid var(--border);padding-top:8px;font-size:12px;}
+.team-agenda-alerts summary {font-weight:600;min-height:48px;cursor:pointer;}
+.team-agenda-alerts ol {display:grid;gap:8px;max-height:320px;overflow:auto;}
+.team-agenda-alerts li {border-bottom:1px solid var(--border);padding:6px 0;}
+.team-agenda-alerts a {display:block;font-weight:600;color:var(--identity);min-height:48px;padding-block:8px;overflow-wrap:anywhere;}
+.photo-guide-title {font-weight:600;font-size:12px;line-height:1.3;min-height:32px;}
+.photo-view-guide {width:100%;max-width:125px;height:100px;fill:var(--podology-anatomy);stroke:var(--primary);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.photo-guide-detail {fill:none;stroke:var(--primary);}
+.photo-guide-focus {fill:none;stroke:var(--save);stroke-width:2;stroke-dasharray:4 3;}
+.photo-guide-sides {font-size:11px;font-weight:600;color:var(--foreground);}
 
 /* Facturation : liste des factures et reçus, lisible sur téléphone et ordinateur */
 .billing-search { position: relative; max-width: 36rem; }

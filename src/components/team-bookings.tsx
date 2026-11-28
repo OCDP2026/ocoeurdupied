@@ -1,18 +1,18 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { PatientQuickActions } from "./patient-quick-actions";
-import { Download, History, Save } from "lucide-react";
+import { Download, Save } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { getMonthlyBookings, saveBookingAccount } from "@/lib/team-accounts.functions";
+import { saveBookingAccount } from "@/lib/team-accounts.functions";
 import { chargeCents, csvCell, defaultAccount, type AccountValues } from "@/lib/accounting";
 import { getTeamPeriod } from '@/lib/team-workspace.functions';
 import { downloadTeamBlob, exportTeamPdf, exportTeamExcel } from '@/lib/team-exports';
 import { PatientCheckout } from './patient-checkout';
 
-type Booking = Awaited<ReturnType<typeof getMonthlyBookings>>[number];
+type Booking = Awaited<ReturnType<typeof getTeamPeriod>>['bookings'][number];
 type Audit = { id: string; action: string; actor_name: string; created_at: string; old_start: string | null; new_start: string | null;change_reason:string|null };
 const date = new Intl.DateTimeFormat("fr-BE", { timeZone: "Europe/Brussels", dateStyle: "short", timeStyle: "short" });
 const euros = (cents: number) => (cents / 100).toLocaleString("fr-BE", { style: "currency", currency: "EUR" });
@@ -89,9 +89,9 @@ export function TeamBookings({ selectedName }: { selectedName?: string | undefin
       <div className="grid gap-1"><Label htmlFor="account-from">Du</Label><Input id="account-from" type="date" value={from} onChange={e=>setFrom(e.target.value)} /></div>
       <div className="grid gap-1"><Label htmlFor="account-until">Au (inclus)</Label><Input id="account-until" type="date" min={from} value={until} onChange={e=>setUntil(e.target.value)} /></div>
       {!selectedName && <fieldset className="flex flex-wrap gap-3"><legend>Praticiennes</legend>{['Peggy','Lucie','Sophie'].map(n=><label key={n} className="planning-person flex items-center gap-2" data-person={n.toLowerCase()}><input type="checkbox" checked={selected.includes(n)} onChange={e=>setSelected(e.target.checked?[...selected,n]:selected.filter(p=>p!==n))} />{n}</label>)}</fieldset>}
-      <Button variant="medicalOutline" onClick={download} disabled={loading || !!error || !shown.length}><Download />CSV</Button>
-      <Button variant="medicalOutline" disabled={exporting||loading||!!error||!shown.length} onClick={async()=>{setExporting(true);try{await exportTeamExcel(headers,exportRows(),`prestations-${from}-${until}.xlsx`);}catch{setError('Le téléchargement Excel a échoué.');}finally{setExporting(false);}}}><Download />Excel</Button>
-      <Button variant="medicalOutline" disabled={exporting||loading||!!error||!shown.length} onClick={async()=>{setExporting(true);try{await exportTeamPdf(`Facturation · ${from} au ${until}`,headers.filter((_,i)=>i!==0),exportRows().map(r=>r.slice(1)),`prestations-${from}-${until}.pdf`);}catch{setError('Le téléchargement PDF a échoué.');}finally{setExporting(false);}}}><Download />PDF</Button>
+      <Button size="sm" className="billing-export" variant="medicalOutline" onClick={download} disabled={loading || !!error || !shown.length}><Download />CSV</Button>
+      <Button size="sm" className="billing-export" variant="medicalOutline" disabled={exporting||loading||!!error||!shown.length} onClick={async()=>{setExporting(true);try{await exportTeamExcel(headers,exportRows(),`prestations-${from}-${until}.xlsx`);}catch{setError('Le téléchargement Excel a échoué.');}finally{setExporting(false);}}}><Download />Excel</Button>
+      <Button size="sm" className="billing-export" variant="medicalOutline" disabled={exporting||loading||!!error||!shown.length} onClick={async()=>{setExporting(true);try{await exportTeamPdf(`Facturation · ${from} au ${until}`,headers.filter((_,i)=>i!==0),exportRows().map(r=>r.slice(1)),`prestations-${from}-${until}.pdf`);}catch{setError('Le téléchargement PDF a échoué.');}finally{setExporting(false);}}}><Download />PDF</Button>
       <Label className="grid gap-2">Importer un tableau CSV ou Excel<Input type="file" accept=".csv,.xlsx" onChange={async e=>{
         const file=e.target.files?.[0];if(!file)return;setError('');setImportRows([]);
         try{
@@ -109,8 +109,8 @@ export function TeamBookings({ selectedName }: { selectedName?: string | undefin
     {error && <p role="alert" className="text-destructive">{error}</p>}
     {loading ? <p>Chargement…</p> : <>
       <p className="billing-totals">Soins réalisés : <strong>{euros(total)}</strong> · Commissions / loyer : <strong>{euros(charges)}</strong> · Solde : <strong>{euros(total - charges)}</strong></p>
-      <div className="billing-list"><table className="w-full text-left text-sm"><thead className="bg-muted"><tr>{["Rendez-vous", "Patient", "Praticienne", "Montant du soin", "Commission / loyer", "Charge", "Réalisé", "Actions"].map(h => <th key={h} className="p-3">{h}</th>)}</tr></thead><tbody>
-        {!shown.length && <tr><td className="p-3" colSpan={8}>Aucun rendez-vous accessible pour ce mois.</td></tr>}
+      <div className="billing-list"><table className="w-full text-left text-sm"><thead className="bg-muted"><tr>{["Rendez-vous", "Patient", "Montant du soin", "Commission / loyer", "Charge", "Réalisé", "Actions"].map(h => <th key={h} className="p-3">{h}</th>)}</tr></thead><tbody>
+        {!shown.length && <tr><td className="p-3" colSpan={7}>Aucun rendez-vous accessible pour ce mois.</td></tr>}
         {shown.map(b => <AccountRow key={`${month}-${b.id}`} booking={b} value={accounts[b.id] ?? defaultAccount(b.location)} onSaved={a => setAccounts(prev => ({ ...prev, [b.id]: a }))} />)}
       </tbody></table></div>
     </>}
@@ -120,27 +120,24 @@ export function TeamBookings({ selectedName }: { selectedName?: string | undefin
 function AccountRow({ booking: b, value, onSaved }: { booking: Booking; value: AccountValues; onSaved: (a: AccountValues) => void }) {
   const save = useServerFn(saveBookingAccount);
   const [draft, setDraft] = useState(value);
-  const [history, setHistory] = useState(false);
   const [checkout,setCheckout]=useState(false);
-  const [version, setVersion] = useState(0);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   return <>
     <tr className="planning-account border-b border-border align-top" data-person={b.practitioner.toLowerCase()}>
       <td data-label="Rendez-vous" className="p-3">{date.format(new Date(b.starts_at))}<span className="block capitalize">{b.location}</span>{b.status === "cancelled" && <strong>Annulé</strong>}</td>
-      <td data-label="Patient" className="p-3">{b.last_name} {b.first_name}<PatientQuickActions phone={b.phone} address={b.address} bookingId={b.id}/><Button variant="medicalOutline" onClick={()=>setCheckout(!checkout)} aria-expanded={checkout}>Encaissement / Documents</Button></td><td data-label="Praticienne" className="p-3">{b.practitioner}</td>
+      <td data-label="Patient" className="p-3">{b.last_name} {b.first_name} · {new Date(`${b.birth_date}T12:00:00`).toLocaleDateString("fr-BE")}<Button variant="medicalOutline" size="sm" asChild><Link to="/anamnese/$bookingId" params={{bookingId:b.id}}>1 Identité</Link></Button><Button variant="medicalOutline" onClick={()=>setCheckout(!checkout)} aria-expanded={checkout}>Encaissement / Documents</Button></td>
       <td data-label="Montant du soin" className="p-3"><Input aria-label={`Montant pour ${b.last_name}`} type="number" min="0" step="0.01" className="w-28" value={draft.amount_cents / 100} onChange={e => setDraft({ ...draft, amount_cents: Math.round(Number(e.target.value) * 100) })} />€</td>
       <td data-label="Commission / loyer" className="grid gap-2 p-3"><select aria-label={`Commission ou loyer pour ${b.last_name}`} className="rounded-md border border-input bg-background p-2 text-foreground" value={draft.charge_mode} onChange={e => setDraft({ ...draft, charge_mode: e.target.value === "fixed" ? "fixed" : "percentage" })}><option value="percentage">Commission (%)</option><option value="fixed">Loyer fixe (€)</option></select><Input aria-label={`Taux ou loyer pour ${b.last_name}`} type="number" min="0" max={draft.charge_mode === "percentage" ? 100 : undefined} step="0.01" value={draft.charge_mode === "percentage" ? draft.commission_percent : draft.rent_cents / 100} onChange={e => setDraft({ ...draft, ...(draft.charge_mode === "percentage" ? { commission_percent: Number(e.target.value) } : { rent_cents: Math.round(Number(e.target.value) * 100) }) })} /></td>
       <td data-label="Charge" className="p-3 whitespace-nowrap">{euros(chargeCents(draft))}</td>
       <td data-label="Soin réalisé" className="p-3"><input aria-label={`Soin réalisé pour ${b.last_name}`} type="checkbox" disabled={b.status === "cancelled"} checked={draft.performed} onChange={e => setDraft({ ...draft, performed: e.target.checked })} /></td>
       <td data-label="Actions" className="p-3"><div className="flex gap-2"><Button size="icon" variant="medical" title="Enregistrer les montants" aria-label={`Enregistrer pour ${b.last_name}`} disabled={busy} onClick={async () => {
         setBusy(true); setMessage("");
-        try { await save({ data: { booking_id: b.id, ...draft } }); onSaved(draft); setVersion(v => v + 1); setMessage("Enregistré."); }
+        try { await save({ data: { booking_id: b.id, ...draft } }); onSaved(draft); setMessage("Enregistré."); }
         catch (e) { setMessage(e instanceof Error ? e.message : "Enregistrement impossible."); }
         finally { setBusy(false); }
-      }}><Save /></Button><Button size="icon" variant="medicalOutline" title="Historique" aria-label={`Historique pour ${b.last_name}`} aria-expanded={history} onClick={() => setHistory(!history)}><History /></Button></div>{message && <p role="status" className="mt-2">{message}</p>}</td>
+      }}><Save /></Button></div>{message && <p role="status" className="mt-2">{message}</p>}</td>
     </tr>
-    {checkout&&<tr className="billing-expanded"><td colSpan={8} className="p-3"><PatientCheckout bookingId={b.id} location={b.location} practitioner={b.practitioner}/></td></tr>}
-    {history && <tr><td colSpan={8} className="p-3"><BookingHistory key={version} bookingId={b.id} /></td></tr>}
+    {checkout&&<tr className="billing-expanded"><td colSpan={7} className="p-3"><PatientCheckout bookingId={b.id} location={b.location} practitioner={b.practitioner}/></td></tr>}
   </>;
 }

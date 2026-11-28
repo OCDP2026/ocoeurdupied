@@ -1,8 +1,9 @@
 import { describe,it,expect } from 'vitest';
 import { defaultAccount } from './accounting';
-import { documentSchema,documentTotal,documentRecipient,issuerDefaults } from './patient-document';
+import { DEFAULT_DOCUMENT_KIND,documentSchema,documentTotal,documentRecipient,issuerDefaults } from './patient-document';
 import { renderPatientDocument } from './patient-document.server';
 describe('Encaissement et documents',()=>{
+  it('ne crée aucun reçu ou facture par défaut',()=>expect(DEFAULT_DOCUMENT_KIND).toBe('none'));
   it('préremplit 50 euros au cabinet',()=>expect(defaultAccount('cabinet').amount_cents).toBe(5000));
   it('préremplit 60 euros à domicile',()=>expect(defaultAccount('domicile').amount_cents).toBe(6000));
   it('ajoute le parking au montant libre',()=>expect(documentTotal(6750,350)).toBe(7100));

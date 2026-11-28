@@ -351,6 +351,13 @@
       "when": 1795701049452,
       "tag": "0049_admin_practitioner_assignment_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1795867168976,
+      "tag": "0050_booking_comment_history",
+      "breakpoints": true
     }
   ]
 }

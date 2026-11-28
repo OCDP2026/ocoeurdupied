@@ -1,3 +1,12 @@
+## Corrections du 28 novembre — dix images
+- [x] Facturation compacte, naissance, actions nettoyées et document volontaire.
+- [x] Vues praticiennes filtrées et changements compacts identifiés.
+- [x] Historique réel sous les commentaires.
+- [x] Guides de vues photo avant/après et défauts par cliché lors de l’analyse IA.
+- [x] Vérifier sur PC/GSM sans modifier de dossier réel.
+
+- Vérifié connecté sur GSM (390 px), écran intermédiaire (703 px) et PC (1280 px) : vues Peggy/Lucie filtrées, exports CSV/Excel/PDF téléchargés et PDF inspecté, case document décochée, historique lu et commentaire Jules enregistré puis restauré. Analyse réelle des huit photos avant : défauts identifiés par cliché, image hors sujet refusée ; aucune sauvegarde clinique, facture ou e-mail créé. 45 tests réussis. Non publié.
+
 # Corrections du 23 novembre à 12 h 14 UTC
 ## Demande du 27 novembre (croquis P1–P3)
 - [x] Barre de recherche patient plus compacte (34 px), nouvelle vue P3 dans la liste Patients et à l’ouverture d’un rendez-vous de l’agenda (en-tête Patient/praticienne/menu 3 points, identité + naissance + âge, date et horaire, 5 boutons Téléphone/Google Maps/Waze/Photo/Commentaire, adresse du lieu du RDV du jour).

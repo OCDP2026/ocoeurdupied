@@ -3,7 +3,7 @@ import { newVisit } from './model';
 import { AFTER_PHOTO_TITLES, BEFORE_PHOTO_TITLES, photoAcceptanceError, photoConsentError } from './photo-policy';
 describe('photos de soins',()=>{
   it('prévoit six vues et deux titres libres',()=>expect([...BEFORE_PHOTO_TITLES]).toEqual(['Avant','Arrière','Voûte plantaire (dessus)','Dessous','Gauche','Droit','','']));
-  it('laisse les huit vues après libres',()=>expect([...AFTER_PHOTO_TITLES]).toEqual(['','','','','','','','']));
+  it('guide six vues après et garde deux vues complémentaires libres',()=>{expect(AFTER_PHOTO_TITLES).toEqual(BEFORE_PHOTO_TITLES);expect(AFTER_PHOTO_TITLES.length).toBe(8);expect(AFTER_PHOTO_TITLES.slice(6)).toEqual(['','']);});
   it.each(['pattes de chat','bureau','plafond'])('refuse une photo de %s sans pied humain',()=>expect(photoAcceptanceError({humanFoot:false,matchesView:true,usable:true,reason:''})).not.toBeNull());
   it('refuse une vue différente du titre',()=>expect(photoAcceptanceError({humanFoot:true,matchesView:false,usable:true,reason:'Talon absent.'})).not.toBeNull());
   it('refuse une photo impossible à vérifier',()=>expect(photoAcceptanceError({humanFoot:true,matchesView:true,usable:false,reason:'Floue.'})).not.toBeNull());

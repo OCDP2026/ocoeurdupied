@@ -12,3 +12,5 @@ it('formate l’objet des notifications vers agenda.ocdp@gmail.com',()=>{
   expect(agendaChangeSubject('modification',{lastName:'Dupont',firstName:'Marie',birthDate:'1982-03-15'})).toBe('DUPONT Marie - 15/03/1982 - RDV Reporté');
   expect(agendaChangeSubject('annulation',{lastName:'Dupont',firstName:'Marie',birthDate:'1982-03-15'})).toBe('DUPONT Marie - 15/03/1982 - RDV Annulé');
 });
+
+it('limite aussi la vue Sophie à ses propres rendez-vous',()=>{expect(practitionerViewRows([{practitioner:'Sophie'},{practitioner:'Peggy'},{practitioner:'Lucie'}],'Sophie')).toEqual([{practitioner:'Sophie'}]);});
