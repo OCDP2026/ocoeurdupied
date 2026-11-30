@@ -397,7 +397,7 @@ export function TimeTreeAgenda({
               )}
               {selected.external.description && <p className="whitespace-pre-line text-sm">{selected.external.description}</p>}
               {selected.external.location && <p className="text-sm">{selected.external.location}</p>}
-              {adminView&&!selected.external.bookingId&&!selected.external.unavailability&&<ExternalAppointmentAssignment key={selected.external.id} event={selected.external} onSaved={()=>{setSelected(null);onSaved();}}/>}
+              {!selected.external.bookingId&&!selected.external.unavailability&&<ExternalAppointmentAssignment key={selected.external.id} event={selected.external} onSaved={()=>{setSelected(null);onSaved();}}/>}
               {!selected.external.bookingId && !selected.external.unavailability && (
                 <SavedFicheButton event={selected.external} adminView={adminView} onOpen={(id) => { onOpenSavedPatient(id); setSelected(null); }} />
               )}

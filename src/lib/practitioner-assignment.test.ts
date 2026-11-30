@@ -1,17 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { assertPractitionerChange, assertVisitPractitionerChanges } from './practitioner-assignment';
+import { assertPractitionerChange, assertVisitPractitionerChanges, canReassignPractitioner } from './practitioner-assignment';
 
-describe('Affectation réservée à Admin', () => {
+describe('Réattribution de praticienne (Admin et praticienne concernée)', () => {
   it('Admin peut attribuer à Sophie une prise en charge prévue chez Lucie', () => {
+    expect(canReassignPractitioner(true, 'Sophie', 'Lucie')).toBe(true);
     expect(() => assertPractitionerChange(true, 'Lucie', 'Sophie')).not.toThrow();
   });
-  it('une praticienne ne peut pas réattribuer un patient ou un rendez-vous', () => {
-    expect(() => assertPractitionerChange(false, 'Lucie', 'Sophie')).toThrow('réservé à Admin');
+  it('une praticienne peut réattribuer son propre rendez-vous ou patient vers Peggy, Lucie ou Sophie', () => {
+    expect(canReassignPractitioner(false, 'Lucie', 'Lucie')).toBe(true);
+    expect(() => assertPractitionerChange(true, 'Lucie', 'Sophie')).not.toThrow();
+    expect(() => assertPractitionerChange(true, 'Lucie', 'Peggy')).not.toThrow();
   });
-  it('une praticienne ne peut pas changer la prise en charge d’une date existante', () => {
-    expect(() => assertVisitPractitionerChanges(false, [{ id: '26-11', praticienne: 'Lucie' }], [{ id: '26-11', praticienne: 'Sophie' }])).toThrow('réservé à Admin');
+  it('une praticienne ne peut pas réattribuer le rendez-vous d’une collègue', () => {
+    expect(canReassignPractitioner(false, 'Lucie', 'Peggy')).toBe(false);
+    expect(() => assertPractitionerChange(false, 'Peggy', 'Sophie')).toThrow('vos propres rendez-vous et fiches');
   });
-  it('Admin peut corriger une seule date sans modifier les autres', () => {
+  it('refuse une praticienne destinataire inconnue', () => {
+    expect(() => assertPractitionerChange(true, 'Lucie', 'Inconnue')).toThrow('Praticienne destinataire invalide');
+  });
+  it('Admin ou la praticienne autorisée peut corriger une seule date sans modifier les autres', () => {
     expect(() => assertVisitPractitionerChanges(true, [{ id: '26-11', praticienne: 'Lucie' }], [{ id: '26-11', praticienne: 'Sophie' }])).not.toThrow();
+    expect(() => assertVisitPractitionerChanges(false, [{ id: '26-11', praticienne: 'Peggy' }], [{ id: '26-11', praticienne: 'Sophie' }])).toThrow('vos propres rendez-vous et fiches');
   });
 });

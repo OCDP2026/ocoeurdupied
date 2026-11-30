@@ -25,11 +25,17 @@ export async function saveTeamPatient(patient: Patient, practitioner: string | n
   const consentError = photoConsentError(patient.visits);
   if (consentError) throw new Error(consentError);
   const row = { record: JSON.parse(JSON.stringify({ ...patient, ficheACompleter: false })), last_name: patient.nom.trim(), first_name: patient.prenom.trim(), practitioner: practitioner ?? null };
-  const res = id
-    ? await supabase.from('team_patients').update(row).eq('id', id).select('id').single()
-    : await supabase.from('team_patients').insert(row).select('id').single();
-  if (res.error?.code === '23505') throw new PatientExistsError(await findExistingPatient(patient));
-  if (res.error || !res.data) throw new Error('La fiche n’a pas pu être enregistrée. Vérifiez les champs puis réessayez.');
+  let savedId = id ?? '';
+  if (id) {
+    const res = await supabase.from('team_patients').update(row, { count: 'exact' }).eq('id', id);
+    if (res.error?.code === '23505') throw new PatientExistsError(await findExistingPatient(patient));
+    if (res.error || !res.count) throw new Error('La fiche n’a pas pu être enregistrée. Vérifiez les champs puis réessayez.');
+  } else {
+    const res = await supabase.from('team_patients').insert(row).select('id').single();
+    if (res.error?.code === '23505') throw new PatientExistsError(await findExistingPatient(patient));
+    if (res.error || !res.data) throw new Error('La fiche n’a pas pu être enregistrée. Vérifiez les champs puis réessayez.');
+    savedId = res.data.id;
+  }
   if (patient.nom.trim() && patient.prenom.trim() && /^\d{4}-\d{2}-\d{2}$/.test(patient.naissance)) {
     void import('./team-appointments.functions')
       .then(({ ensureStandalonePatientDriveFolder }) =>
@@ -37,7 +43,7 @@ export async function saveTeamPatient(patient: Patient, practitioner: string | n
       )
       .catch(() => {});
   }
-  return res.data.id;
+  return savedId;
 }
 
 export async function deleteTeamPatient(id: string) {

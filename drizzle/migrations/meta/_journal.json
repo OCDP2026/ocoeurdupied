@@ -372,6 +372,13 @@
       "when": 1796032696473,
       "tag": "0052_allow_unrestricted_dates_for_forgotten_care",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1796034569344,
+      "tag": "0053_allow_practitioner_reassignment",
+      "breakpoints": true
     }
   ]
 }

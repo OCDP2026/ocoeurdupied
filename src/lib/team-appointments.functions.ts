@@ -1,5 +1,5 @@
 import { googleEventTitle } from './appointment-title';
-import { assertPractitionerChange } from './practitioner-assignment';
+import { assertPractitionerChange, canReassignPractitioner } from './practitioner-assignment';
 import { createServerFn } from '@tanstack/react-start';
 import { appointmentFields, appointmentDraft } from './team-appointment-fields';
 
@@ -112,8 +112,8 @@ export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([req
        accessNotes: rawData.accessNotes ?? old.data.access_notes ?? undefined,
      }
    : (rawData as z.infer<typeof saveAppointmentSchema>);
- if(!admin&&member.display_name.trim().toLowerCase()!==data.practitioner.toLowerCase())throw new Error('Vous pouvez gérer uniquement vos rendez-vous.');
- if(old?.data)assertPractitionerChange(!!admin,old.data.practitioner,data.practitioner);
+ if(!old?.data&&!admin&&member.display_name.trim().toLowerCase()!==data.practitioner.toLowerCase())throw new Error('Vous pouvez créer uniquement vos propres rendez-vous.');
+ if(old?.data){const canChange=canReassignPractitioner(!!admin,member.display_name,old.data.practitioner);assertPractitionerChange(canChange,old.data.practitioner,data.practitioner);}
  if(data.bookingId){const allowed=await context.supabase.rpc('can_access_booking',{_booking_id:data.bookingId});if(allowed.error||!allowed.data)throw new Error('Modification refusée.');}
  if (old?.data?.status === 'cancelled' && data.action === 'save') {
   const changed = await context.supabase.from('bookings').update({
@@ -152,13 +152,14 @@ const forced=(!!data.force||!!data.historical||historicalEdit)&&!!admin;
     return {ok:false,nextStart:next?.choice.start??null,error:next?'Créneau indisponible. Une prochaine disponibilité est proposée.':'Aucune disponibilité vérifiée sur les 90 prochains jours.'};
   }
  }
+ const existingDocs=old?.data?(await context.supabase.from('patient_documents').select('kind,number').eq('booking_id',old.data.id)).data:null;
  // Authenticated RLS and transaction-locked booking triggers are the reservation boundary.
  const operation=crypto.randomUUID();
  const managementToken=Array.from(crypto.getRandomValues(new Uint8Array(32))).map(v=>v.toString(16).padStart(2,'0')).join('');
  const managementHash=await hashToken(managementToken);
  const moved=!!old?.data && data.action==='save' && (Date.parse(old.data.starts_at)!==start || old.data.practitioner!==data.practitioner);
  const patch={practitioner:data.practitioner,first_name:data.firstName,last_name:data.lastName,birth_date:data.birthDate,phone:data.phone,email:data.email,address:data.address,location:data.location,starts_at:data.starts,ends_at:new Date(end).toISOString(),sector:data.location==='domicile'?data.sector||null:null,access_notes:data.accessNotes?.trim()||null,extra_emails:data.extraEmails.filter(e=>e!==data.email.toLowerCase()),admin_override:forced,...(data.referral?{referral:data.referral,referral_other:data.referral==='Autre'?data.referralOther||null:null}:{})};
- const reserved=old?.data?await context.supabase.from('bookings').update({...(data.action==='save'?patch:{}),status:'changing',operation_id:operation,change_original_start:old.data.starts_at,change_reason:data.changeReason}).eq('id',old.data.id).eq('status','confirmed').is('operation_id',null).select('id').single():await context.supabase.from('bookings').insert({...patch,practitioner:data.practitioner,care:'Soin de pédicure médicale',referral:data.referral??'Doctoranytime',status:'changing',operation_id:operation,management_token_hash:managementHash,change_reason:data.changeReason}).select('id').single();
+ const reserved=old?.data?await context.supabase.from('bookings').update({...(data.action==='save'?patch:{}),status:'changing',operation_id:operation,last_actor_id:context.userId,change_original_start:old.data.starts_at,change_reason:data.changeReason}).eq('id',old.data.id).eq('status','confirmed').is('operation_id',null).select('id').single():await context.supabase.from('bookings').insert({...patch,practitioner:data.practitioner,care:'Soin de pédicure médicale',referral:data.referral??'Doctoranytime',status:'changing',operation_id:operation,last_actor_id:context.userId,management_token_hash:managementHash,change_reason:data.changeReason}).select('id').single();
  if(reserved.error||!reserved.data)throw new Error(refusalMessage(reserved.error?.message??'',forced));
  const id=reserved.data.id;
  try{
@@ -185,7 +186,7 @@ const forced=(!!data.force||!!data.historical||historicalEdit)&&!!admin;
   const {notifyAgendaChange}=await import('./agenda-notification.server');
   const {patientDriveFolderUrl}=await import('./clinical-drive.server');
   const driveFolderUrl=await patientDriveFolderUrl({nom:data.lastName,prenom:data.firstName,naissance:data.birthDate});
-  const {data:docs}=await context.supabase.from('patient_documents').select('kind,number').eq('booking_id',id);
+ const docs=old?.data?existingDocs:(await context.supabase.from('patient_documents').select('kind,number').eq('booking_id',id)).data;
   const detailsParts=[
     `Motif : ${data.changeReason}`,
     ...(docs?.length?[`Documents liés (archivés dans le dossier patient) : ${docs.map(d=>`${d.kind==='invoice'?'Facture':'Reçu'} ${d.number}`).join(', ')}.`]:[]),

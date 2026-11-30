@@ -86,7 +86,7 @@ export default function PatientCalendar({ date, view, bookings, history, onSaved
         {external_?.unavailability&&external_.googleEventId&&<GoogleUnavailabilityEditor key={external_.id} event={external_} onSaved={()=>{setExternal(null);onSaved();}}/>}
         {external_?.description && <p className="whitespace-pre-line text-sm">{external_.description}</p>}
         {external_?.location && <p className="text-sm">{external_.location}</p>}
-        {adminView&&external_&&!external_.bookingId&&!external_.unavailability&&<ExternalAppointmentAssignment key={external_.id} event={external_} onSaved={()=>{setExternal(null);onSaved();}}/>}
+        {external_&&!external_.bookingId&&!external_.unavailability&&<ExternalAppointmentAssignment key={external_.id} event={external_} onSaved={()=>{setExternal(null);onSaved();}}/>}
         {external_&&!external_.bookingId&&!external_.unavailability&&onOpenSavedPatient&&<SavedFicheButton event={external_} adminView={adminView} onOpen={id=>{onOpenSavedPatient(id);setExternal(null);}}/>}
         {external_?.bookingId&&onOpenPatient&&<Button variant="medical" onClick={()=>{if(!external_?.bookingId)return;onOpenPatient(external_.bookingId);setExternal(null);}}>Ouvrir fiche patient</Button>}
         <Button variant="medicalOutline" onClick={() => setExternal(null)}>Fermer</Button>

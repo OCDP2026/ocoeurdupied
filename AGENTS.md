@@ -44,7 +44,7 @@
 - Share location/address validation and real slots; private Drive links use booking identity. Preserve notes/attachments when moving events.
 - Preserve and rotate all eligible practitioner slots to avoid array-order bias; never advertise slots without a writable calendar.
 - Financial PDFs mirror into the patient's private Drive folder, one file per document; embed the local HD logo, never fetch it.
-- No iCal edits/dossier imports; only Admin reassigns Google bookings (same time, audited); own/admin edit Google off.
+- No iCal edits/dossier imports; own/admin reassign Google bookings (same time, audited); own/admin edit Google off.
 - Patient payment history uses RLS reads; absent accounts mean no payment.
 - Admin-only booking override skips zone/hour/day-off, travel margins and (temporarily, client request) practitioner care overlap, never cabinet capacity; locked triggers validate the caller before any early return.
 
