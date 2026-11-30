@@ -5,3 +5,4 @@
 - Keep standalone patient editing independent of the latest booking status; editing a cancelled booking must never reactivate its slot.
 
 - Reuse the authorized appointment editor for accounting actions; refresh both the accounting list and shared agenda after acknowledging success, so reassignment cannot erase confirmation.
+- Every address field uses AddressSuggest (regional + OSM lookups, known addresses as presets), so all forms suggest from the first letters.
