@@ -62,12 +62,14 @@ export type P3CardData = {
 export function TeamAppointmentP3({
   data,
   adminView,
+  agendaContext = false,
   onOpenPatient,
   onSaved,
   onClose,
 }: {
   data: P3CardData;
   adminView: boolean;
+  agendaContext?: boolean;
   onOpenPatient: () => void;
   onSaved: () => void;
   onClose?: (() => void) | undefined;
@@ -215,8 +217,8 @@ export function TeamAppointmentP3({
               <MoreVertical className="size-5" />
             </button>
           </PopoverTrigger>
-          <PopoverContent align="end" className="p3-menu-popover">
-            <button type="button" className="p3-menu-item" onClick={() => { setMenuOpen(false); if (data.bookingId) setEditOpen(true); else onOpenPatient(); }}>
+          <PopoverContent align="end" className="p3-menu-popover" onCloseAutoFocus={event => event.preventDefault()}>
+            <button type="button" className="p3-menu-item" onClick={() => { setMenuOpen(false); if (data.bookingId && agendaContext) setEditOpen(true); else onOpenPatient(); }}>
               <Pencil className="size-4" />Modifier
             </button>
             {canModifyBooking && (
@@ -265,21 +267,21 @@ export function TeamAppointmentP3({
           <button type="button" className="p3-act p3-act-phone" disabled><Phone className="size-4" /><span>Appel</span></button>
         )}
 
-        {nav ? (
+        {agendaContext && (nav ? (
           <a className="p3-act p3-act-maps" href={nav.googleMaps} target="_blank" rel="noopener noreferrer">
             <MapPin className="size-4" /><span>Google Maps</span>
           </a>
         ) : (
           <button type="button" className="p3-act p3-act-maps" disabled><MapPin className="size-4" /><span>Google Maps</span></button>
-        )}
+        ))}
 
-        {nav ? (
+        {agendaContext && (nav ? (
           <a className="p3-act p3-act-waze" href={nav.waze} target="_blank" rel="noopener noreferrer">
             <Navigation className="size-4" /><span>Waze</span>
           </a>
         ) : (
           <button type="button" className="p3-act p3-act-waze" disabled><Navigation className="size-4" /><span>Waze</span></button>
-        )}
+        ))}
 
         <button type="button" className="p3-act p3-act-photo" onClick={() => setPhotoOpen(true)}>
           <Camera className="size-4" /><span>Photo</span>
@@ -322,9 +324,10 @@ export function TeamAppointmentP3({
             <TeamAppointmentEditor
               key={data.bookingId}
               bookingId={data.bookingId}
-              readOnly={Boolean(data.archived)}
+              readOnly={false}
               adminView={adminView}
-              onSaved={() => { setEditOpen(false); onSaved(); }}
+              onlyPractitioner={data.practitioner.toLowerCase() === "lucie" ? "lucie" : data.practitioner.toLowerCase() === "sophie" ? "sophie" : "peggy"}
+              onSaved={() => { setHistoryRevision(v => v + 1); onSaved(); }}
             />
             <Button type="button" variant="medicalOutline" onClick={() => setEditOpen(false)}>Fermer</Button>
           </DialogContent>

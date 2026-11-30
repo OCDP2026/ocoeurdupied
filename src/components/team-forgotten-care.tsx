@@ -1,92 +1,115 @@
-import { useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
-import { Button } from "./ui/button";
-import { Input } from "./ui/input";
-import { Label } from "./ui/label";
-import { createCompletedCareAccount } from "@/lib/team-accounts.functions";
-import { brusselsToUtc, timeToMinutes } from "@/lib/booking-rules";
-import { defaultAccount } from "@/lib/accounting";
-import { formatUserErrorMessage } from "@/lib/user-error-message";
+import { useEffect, useState } from 'react';
+import { useServerFn } from '@tanstack/react-start';
+import { Button } from './ui/button';
+import { Input } from './ui/input';
+import { Label } from './ui/label';
+import { IdentityStep } from './anamnesis/steps';
+import { supabase } from "@/integrations/supabase/client";
+import { newPatient, type Patient } from '@/lib/anamnesis/model';
+import { createCompletedCareAccount } from '@/lib/team-accounts.functions';
+import { searchTeamAppointments } from '@/lib/team-appointment-search.functions';
+import { brusselsToUtc, timeToMinutes } from '@/lib/booking-rules';
+import { defaultAccount } from '@/lib/accounting';
+import { formatUserErrorMessage, parsePrefillAddress } from '@/lib/user-error-message';
 
-type Practitioner = "Peggy" | "Lucie" | "Sophie";
-type PaymentMethod = "cash" | "payconiq" | "transfer" | "invoice";
+type Practitioner = 'Peggy' | 'Lucie' | 'Sophie';
+type PaymentMethod = 'cash' | 'payconiq' | 'transfer' | 'invoice';
+type Match = Awaited<ReturnType<typeof searchTeamAppointments>>[number];
 
 export function TeamForgottenCare({ selectedName, adminView, onSaved }: {
-  selectedName?: string | undefined;
-  adminView: boolean;
-  onSaved: () => void;
+  selectedName?: string | undefined; adminView: boolean; onSaved: (starts: string) => void;
 }) {
   const create = useServerFn(createCompletedCareAccount);
+  const search = useServerFn(searchTeamAppointments);
   const [open, setOpen] = useState(false);
-  const [practitioner, setPractitioner] = useState<Practitioner>(selectedName === "Lucie" || selectedName === "Sophie" ? selectedName : "Peggy");
-  const [dayTime, setDayTime] = useState("");
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
-  const [birthDate, setBirthDate] = useState("");
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
-  const [location, setLocation] = useState<"cabinet" | "domicile">("cabinet");
-  const [address, setAddress] = useState("");
+  const [practitioner, setPractitioner] = useState<Practitioner>(selectedName === 'Lucie' || selectedName === 'Sophie' ? selectedName : 'Peggy');
+  const [dayTime, setDayTime] = useState('');
+  const [patient, setPatient] = useState(() => newPatient());
+  const [selectedPatient, setSelectedPatient] = useState('');
+  const [searchField, setSearchField] = useState('');
+  const [matches, setMatches] = useState<Match[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [location, setLocation] = useState<'cabinet' | 'domicile'>('cabinet');
+  const [address, setAddress] = useState('');
   const [amount, setAmount] = useState(50);
-  const [method, setMethod] = useState<PaymentMethod>("cash");
+  const [method, setMethod] = useState<PaymentMethod>('cash');
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-  const max = new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "Europe/Brussels", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
-  }).format(new Date(Date.now() - 60000)).replace(" ", "T");
-  const fixedPractitioner = selectedName === "Peggy" || selectedName === "Lucie" || selectedName === "Sophie" ? selectedName : null;
-
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const fixedPractitioner = selectedName === 'Peggy' || selectedName === 'Lucie' || selectedName === 'Sophie' ? selectedName : null;
+  useEffect(() => {
+    if (!open || searchField.trim().length < 2) { setMatches([]); return; }
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      setSearching(true);
+      try {
+        const rows = await search({ data: { query: searchField } });
+        const seen = new Set<string>();
+        const allowed = fixedPractitioner ?? practitioner;
+        const suggestions = rows.filter(row => adminView || row.practitioner.toLowerCase() === allowed.toLowerCase()).filter(row => {
+          const key = `${row.last_name.toLowerCase()}|${row.first_name.toLowerCase()}|${row.birth_date}`;
+          if (seen.has(key)) return false; seen.add(key); return true;
+        }).slice(0, 8);
+        if (active) setMatches(suggestions);
+      } catch { if (active) setError('La recherche des patients est momentanément indisponible.'); }
+      finally { if (active) setSearching(false); }
+    }, 300);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [search, searchField, fixedPractitioner, practitioner, adminView, open]);
+  function set<K extends keyof Patient>(key: K, value: Patient[K]) {
+    setPatient(previous => ({ ...previous, [key]: value }));
+    if (key === 'nom' || key === 'prenom' || key === 'naissance') { setSelectedPatient(''); setSearchField(String(value)); }
+  }
+  async function pick(row: Match) {
+    let savedIdentity: Partial<Patient> = {};
+    if(row.id.startsWith("patient-")){
+      const saved=await supabase.from("team_patients").select("record").eq("id",row.id.slice(8)).single();
+      if(saved.data) savedIdentity=saved.data.record as unknown as Partial<Patient>;
+    }
+    const addr = parsePrefillAddress({ bookingAddress: row.address, bookingLocation: 'domicile' });
+    setPatient(previous => ({ ...previous, ...savedIdentity, visits:previous.visits, nom: row.last_name, prenom: row.first_name, naissance: row.birth_date, tel: row.phone, email: row.email ?? '', adresse: addr.street || row.address, cp: addr.postalCode, commune: addr.city, adresseInfo: row.access_notes ?? '' }));
+    setAddress(row.address); setSelectedPatient(row.id); setMatches([]); setSearchField('');
+  }
   async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    setError("");
-    setMessage("");
-    const [day, time] = dayTime.split("T");
-    if (!day || !time) { setError("Choisissez la date et l’heure du soin."); return; }
+    event.preventDefault(); setError(''); setMessage('');
+    const [day, time] = dayTime.split('T');
+    if (!day || !time) { setError('Choisissez la date et l’heure du rendez-vous.'); return; }
     setBusy(true);
     try {
       const starts = new Date(brusselsToUtc(day, timeToMinutes(time))).toISOString();
-      await create({ data: {
-        practitioner: fixedPractitioner ?? practitioner,
-        location,
-        starts,
-        firstName,
-        lastName,
-        birthDate,
-        address: location === "domicile" ? address : "",
-        phone,
-        email,
-        amount_cents: Math.round(amount * 100),
-        payment_method: method,
+      const result = await create({ data: {
+        practitioner: fixedPractitioner ?? practitioner, location, starts,
+        firstName: patient.prenom, lastName: patient.nom, birthDate: patient.naissance,
+        address: location === 'domicile' ? address : '', phone: patient.tel, email: patient.email,
+        amount_cents: Math.round(amount * 100), payment_method: method,
+        identity: { nom: patient.nom, prenom: patient.prenom, naissance: patient.naissance, tel: patient.tel, email: patient.email, adresse: patient.adresse, cp: patient.cp, commune: patient.commune, adresseInfo: patient.adresseInfo, mutuelle: patient.mutuelle, responsable: patient.responsable, referral: patient.referral, referralOther: patient.referralOther },
       } });
-      setMessage("Soin oublié ajouté à Ma compta. Aucun e-mail envoyé et aucun événement Google créé.");
-      setDayTime(""); setFirstName(""); setLastName(""); setBirthDate(""); setPhone(""); setEmail(""); setAddress("");
-      onSaved();
-    } catch (cause) {
-      setError(formatUserErrorMessage(cause, "Le soin oublié n’a pas pu être ajouté."));
-    } finally {
-      setBusy(false);
-    }
+      setMessage(result.identitySaved ? 'Rendez-vous ajouté à Ma compta et à l’agenda de la praticienne. Aucun e-mail envoyé.' : 'Rendez-vous ajouté à Ma compta et à l’agenda. Les coordonnées complémentaires restent à vérifier dans la fiche.');
+      setDayTime(''); setPatient(newPatient()); setSelectedPatient(''); setAddress(''); setMatches([]);
+      onSaved(starts);
+    } catch (cause) { setError(formatUserErrorMessage(cause, 'Le rendez-vous oublié n’a pas pu être ajouté.')); }
+    finally { setBusy(false); }
   }
-
-  return <section className="forgotten-care" aria-label="Ajouter un soin oublié">
-    {!open ? <Button type="button" variant="medical" onClick={() => { setOpen(true); setError(""); setMessage(""); }}>+ Ajouter un RDV oublié</Button> : <>
-      <div className="forgotten-care-head"><div><h3>Ajouter un soin déjà réalisé</h3><p>Pour un soin passé oublié dans l’agenda. Aucun e-mail et aucun événement Google.</p></div><Button type="button" variant="ghost" onClick={() => setOpen(false)}>Fermer</Button></div>
+  const formattedDate = dayTime ? new Date(dayTime).toLocaleString('fr-BE', { dateStyle: 'short', timeStyle: 'short' }) : '';
+  return <section className="forgotten-care" aria-label="Ajouter un rendez-vous oublié">
+    {!open ? <Button type="button" variant="medical" onClick={() => { setOpen(true); setError(''); setMessage(''); }}>+ Ajouter un RDV oublié</Button> : <>
+      <div className="forgotten-care-head"><h3>Ajouter un RDV oublié</h3><Button type="button" variant="ghost" onClick={() => setOpen(false)}>Fermer</Button></div>
       <form className="forgotten-care-form" onSubmit={event => void submit(event)}>
-        {!fixedPractitioner && adminView && <Label>Praticienne<select className="input" value={practitioner} onChange={event => setPractitioner(event.target.value as Practitioner)}><option>Peggy</option><option>Lucie</option><option>Sophie</option></select></Label>}
-        <Label>Date et heure du soin<Input required type="datetime-local" max={max} value={dayTime} onChange={event => setDayTime(event.target.value)} /></Label>
-        <Label>Prénom<Input required autoComplete="off" value={firstName} onChange={event => setFirstName(event.target.value)} /></Label>
-        <Label>Nom<Input required autoComplete="off" value={lastName} onChange={event => setLastName(event.target.value)} /></Label>
-        <Label>Date de naissance<Input required type="date" max="9999-12-31" value={birthDate} onChange={event => setBirthDate(event.target.value)} /></Label>
-        <Label>Téléphone (facultatif)<Input type="tel" value={phone} onChange={event => setPhone(event.target.value)} /></Label>
-        <Label>E-mail (facultatif)<Input type="email" value={email} onChange={event => setEmail(event.target.value)} /></Label>
-        <Label>Lieu<select className="input" value={location} onChange={event => { const value = event.target.value === "domicile" ? "domicile" : "cabinet"; setLocation(value); setAmount(defaultAccount(value).amount_cents / 100); }}><option value="cabinet">Au cabinet</option><option value="domicile">À domicile</option></select></Label>
-        {location === "domicile" && <Label className="forgotten-care-wide">Adresse complète du soin<Input required value={address} onChange={event => setAddress(event.target.value)} placeholder="Rue, numéro, code postal et commune" /></Label>}
+        {!fixedPractitioner && adminView && <Label>Praticienne<select className="input" value={practitioner} onChange={event => { const name = event.target.value; if (name === 'Peggy' || name === 'Lucie' || name === 'Sophie') setPractitioner(name); }}><option>Peggy</option><option>Lucie</option><option>Sophie</option></select></Label>}
+        <Label>Date et heure du RDV<Input required type="datetime-local" value={dayTime} onChange={event => setDayTime(event.target.value)} /></Label>
+        <div className="forgotten-care-wide grid gap-3">
+          <h4 className="font-semibold">{selectedPatient ? 'Patient existant · coordonnées modifiables' : 'Encodage nouveau patient'}</h4>
+          <IdentityStep p={patient} set={set} afterIdentityFields={<>
+            {searching && <p role="status">Recherche des patients…</p>}
+            {!!matches.length && <div role="listbox" aria-label="Patients déjà enregistrés" className="grid gap-2">{matches.map(row => <Button type="button" role="option" aria-selected={false} variant="medicalOutline" key={row.id} onClick={() => void pick(row)}>{row.last_name.toUpperCase()} {row.first_name} · {row.birth_date.split('-').reverse().join('/')}</Button>)}</div>}
+          </>} />
+        </div>
+        <Label>Lieu<select className="input" value={location} onChange={event => { const value = event.target.value === 'domicile' ? 'domicile' : 'cabinet'; setLocation(value); setAmount(defaultAccount(value).amount_cents / 100); if (value === 'domicile' && !address) setAddress([patient.adresse, patient.cp, patient.commune].filter(Boolean).join(', ')); }}><option value="cabinet">Au cabinet</option><option value="domicile">À domicile</option></select></Label>
+        {location === 'domicile' && <Label className="forgotten-care-wide">Adresse du rendez-vous<Input required value={address} onChange={event => setAddress(event.target.value)} placeholder="Rue, numéro, code postal et commune" /></Label>}
         <Label>Montant encaissé (€)<Input required type="number" min="0" step="0.01" value={amount} onChange={event => setAmount(Number(event.target.value))} /></Label>
-        <Label>Encaissement<select className="input" value={method} onChange={event => setMethod(event.target.value as PaymentMethod)}><option value="cash">Espèces</option><option value="payconiq">Bancontact / QR / en ligne</option><option value="transfer">Virement</option><option value="invoice">Facture</option></select></Label>
-        <p className="forgotten-care-wide">Commission de 20 % calculée automatiquement. Vous pourrez la modifier dans la carte du soin.</p>
+        <Label>Encaissement<select className="input" value={method} onChange={event => { const value=event.target.value; if(value==='cash'||value==='payconiq'||value==='transfer'||value==='invoice')setMethod(value); }}><option value="cash">Espèces</option><option value="payconiq">Bancontact / QR / en ligne</option><option value="transfer">Virement</option><option value="invoice">Facture</option></select></Label>
         {error && <p role="alert" className="forgotten-care-wide text-destructive">{error}</p>}
-        <Button className="forgotten-care-wide" type="submit" variant="medical" disabled={busy}>{busy ? "Ajout en cours…" : "Enregistrer le soin oublié"}</Button>
+        <Button className="forgotten-care-wide h-auto whitespace-normal" type="submit" variant="medical" disabled={busy || !dayTime || !patient.nom.trim() || !patient.prenom.trim() || !patient.naissance}>{busy ? 'Ajout en cours…' : formattedDate ? `${selectedPatient ? 'Valider le RDV oublié' : 'Valider new patient et new rdv'} pour le ${formattedDate}` : 'Choisir la date et l’heure du RDV'}</Button>
       </form>
     </>}
     {message && <p role="status" className="accounting-success">{message}</p>}

@@ -112,3 +112,11 @@ export function paymentMethodLabel(method: string | null | undefined): string {
   if (method === "invoice") return "Facture";
   return "Non renseigné";
 }
+
+export function chronologicalBookings<T extends { starts_at: string }>(bookings: T[]): T[] {
+  return [...bookings].sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
+}
+export function canMarkCarePerformed(startsAt: string, now: number): boolean {
+  const start = Date.parse(startsAt);
+  return Number.isFinite(start) && start <= now;
+}

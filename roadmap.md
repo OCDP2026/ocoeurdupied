@@ -1,3 +1,13 @@
+## Corrections du 30 novembre — 12 points complémentaires
+- [x] Ma compta : tri, actions, soin réalisé et en-tête.
+- [x] RDV oublié : dates libres, suggestions, identité et agenda.
+- [x] Accès Admin/praticiennes, suppression et GPS.
+- [x] Modification, confirmation, motif Autre et dossiers annulés.
+- [x] Tests et vérification GSM/PC.
+
+- [ ] Réattribution par praticienne : attend la réponse sur le maintien du droit Admin uniquement.
+- Vérifications : GSM/PC, création oubliée passée et future puis retrait Admin ; rendez-vous Peggy 11 h ouvert. Contrôle visuel de 16 h et session individuelle Peggy non confirmé.
+
 ## Corrections du 30 novembre — raccourcis RDV et « Ma compta »
 - [x] Raccourcis de l’onglet « 2 RDV » : ouvrir et faire défiler directement vers date/heure, praticienne, adresse ou nouveau RDV.
 - [x] Retirer les actions vertes et les exports PDF du bas de la fiche ; suppression définitive visible uniquement en vue Admin.

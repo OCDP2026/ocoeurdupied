@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { CalendarPlus, Download, Save, Upload } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -9,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { getAccountingBookings, saveBookingAccount } from "@/lib/team-accounts.functions";
 import { chargeCents, csvCell, defaultAccount, type AccountValues } from "@/lib/accounting";
 import { downloadTeamBlob, exportTeamPdf, exportTeamExcel } from "@/lib/team-exports";
-import { brusselsDateKey, buildAccountingHighlights, monthBounds, paymentMethodLabel } from "@/lib/accounting-dashboard";
+import { chronologicalBookings, canMarkCarePerformed, brusselsDateKey, buildAccountingHighlights, monthBounds, paymentMethodLabel } from "@/lib/accounting-dashboard";
 import { PatientCheckout } from "./patient-checkout";
 import { TeamForgottenCare } from "./team-forgotten-care";
 
@@ -97,10 +96,10 @@ export function TeamBookings({ selectedName }: { selectedName?: string | undefin
   }, [load, from, until, activePractitioner, today]);
   useEffect(() => { void refresh(); }, [refresh]);
 
-  const shown = allBookings.filter(b => {
+  const shown = chronologicalBookings(allBookings.filter(b => {
     const day = brusselsDateKey(b.starts_at);
     return day >= from && day <= until;
-  });
+  }));
   const listRows = shown.filter(b => b.status !== "cancelled");
   const completed = listRows.filter(b => accounts[b.id]?.performed);
   const total = completed.reduce((sum, b) => sum + (accounts[b.id]?.amount_cents ?? 0), 0);
@@ -166,7 +165,7 @@ export function TeamBookings({ selectedName }: { selectedName?: string | undefin
 
     <div className="accounting-quick-actions">
       <Button type="button" variant="medical" disabled={loading || !!error} onClick={() => { setImportOpen(v => !v); setImportSelection([]); setImportMessage(""); }}><Upload />Importer mes RDV</Button>
-      <TeamForgottenCare selectedName={activePractitioner || undefined} adminView={!selectedName} onSaved={() => void refresh()} />
+      <TeamForgottenCare selectedName={activePractitioner || undefined} adminView={!selectedName} onSaved={starts => { chooseMonth(brusselsDateKey(starts).slice(0, 7)); void refresh(); }} />
     </div>
 
     {importOpen && <section className="accounting-import-panel" aria-label="Importer les soins depuis l’agenda">
@@ -232,7 +231,9 @@ function AccountCard({ booking: b, value, onSaved, onRefresh }: { booking: Booki
   const [busy, setBusy] = useState(false);
   useEffect(() => setDraft(value), [value]);
   const charge = chargeCents(draft);
-  const future = Date.parse(b.starts_at) > Date.now();
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 15000); return () => window.clearInterval(timer); }, []);
+  const future = !canMarkCarePerformed(b.starts_at, now);
   async function saveAmounts() {
     setBusy(true); setMessage("");
     try {
@@ -252,7 +253,7 @@ function AccountCard({ booking: b, value, onSaved, onRefresh }: { booking: Booki
   return <article className="accounting-card" data-person={b.practitioner.toLowerCase()}>
     <header className="accounting-card-head"><div><time>{date.format(new Date(b.starts_at))}</time><h4>{b.last_name.toUpperCase()} {b.first_name}</h4><p>Né(e) le {birth(b.birth_date)}</p></div><span data-person={b.practitioner.toLowerCase()}>{b.practitioner}</span></header>
     <p className="accounting-place"><strong>{b.location === "domicile" ? "À domicile" : "Au cabinet"}</strong>{b.location === "domicile" && b.address ? ` · ${b.address}` : " · Meise"}</p>
-    <div className="accounting-card-actions"><Button variant="medicalOutline" size="sm" asChild><Link to="/anamnese/$bookingId" params={{ bookingId: b.id }}>Ouvrir la fiche</Link></Button><Button variant="medicalOutline" size="sm" onClick={() => setCheckout(v => !v)} aria-expanded={checkout}><CalendarPlus />Encaissement & documents</Button></div>
+    <div className="accounting-card-actions"><Button variant="medicalOutline" size="sm" onClick={() => setCheckout(v => !v)} aria-expanded={checkout}><CalendarPlus />Encaissement & documents</Button></div>
     <div className="accounting-fields">
       <Label>Montant encaissé (€)<Input aria-label={`Montant pour ${b.last_name}`} type="number" min="0" step="0.01" value={draft.amount_cents / 100} onChange={event => setDraft({ ...draft, amount_cents: Math.round(Number(event.target.value) * 100) })} /></Label>
       <Label>Encaissement<select className="input" aria-label={`Encaissement pour ${b.last_name}`} value={draft.payment_method} onChange={event => { const value = event.target.value; setDraft({ ...draft, payment_method: value === "cash" || value === "payconiq" || value === "transfer" || value === "invoice" ? value : "" }); }}><option value="">À préciser</option><option value="cash">Espèces</option><option value="payconiq">Bancontact / QR / en ligne</option><option value="transfer">Virement</option><option value="invoice">Facture</option></select></Label>

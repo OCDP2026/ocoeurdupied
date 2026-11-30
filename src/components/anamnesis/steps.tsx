@@ -15,7 +15,7 @@ import type { ReactNode } from 'react';
 type SetP = <K extends keyof Patient>(k: K, v: Patient[K]) => void;
 type SetV = <K extends keyof Visit>(k: K, v: Visit[K]) => void;
 
-export function IdentityStep({ p, set, showAddress = true, afterReference }: { p: Patient; set: SetP; showAddress?: boolean; afterReference?: ReactNode }) {
+export function IdentityStep({ p, set, showAddress = true, afterReference, afterIdentityFields }: { p: Patient; set: SetP; showAddress?: boolean; afterReference?: ReactNode; afterIdentityFields?: ReactNode }) {
   return (
     <>
       <Card title="Identité & coordonnées" icon={<User size={18} />}>
@@ -23,6 +23,7 @@ export function IdentityStep({ p, set, showAddress = true, afterReference }: { p
           <Field label="Nom"><input className="input" value={p.nom} onChange={(e) => set("nom", e.target.value)} /></Field>
           <Field label="Prénom"><input className="input" value={p.prenom} onChange={(e) => set("prenom", e.target.value)} /></Field>
           <Field label="Date de naissance"><input type="date" className="input" value={p.naissance} onChange={(e) => set("naissance", e.target.value)} /></Field>
+          {afterIdentityFields && <div className="grid gap-2 sm:col-span-2">{afterIdentityFields}</div>}
           <Field label="Téléphone / GSM"><input type="tel" className="input" value={p.tel} onChange={(e) => set("tel", e.target.value)} /></Field>
           <Field label="Adresse e-mail"><input type="email" className="input" value={p.email} onChange={(e) => set("email", e.target.value)} /></Field>
           {showAddress && <><Field label="Adresse (rue et numéro)"><AddressSuggest className="input" value={p.adresse} onChange={(v) => set("adresse", v)} onPick={(a) => { set("adresse", a.street); set("cp", a.postalCode); set("commune", a.city); }} /></Field>

@@ -20,4 +20,5 @@
 - Preserve an entered house number when completing a street-only address suggestion.
 - Read-only provider agenda events open their matching saved fiche (same Brussels start and practitioner, else full name in title) for editing; the event time itself stays managed by its source.
 - Ma compta reads authorized bookings and accounts together, counts only non-cancelled care explicitly marked performed, and compares matching Brussels periods with N-1.
-- Forgotten past care uses the authenticated create_completed_care operation for the assigned practitioner or an admin; it writes no Google event or email and retains duplicate and single-chair guards.
+- Forgotten care uses the authenticated create_completed_care operation at any date for the assigned practitioner or an admin; the local agenda updates without Google writes or email, with duplicate and single-chair guards retained.
+- Forgotten-care creation writes booking/account atomically at any valid date, bypasses public availability only inside its authorized transaction, and does not mark future care performed.

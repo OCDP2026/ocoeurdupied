@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { inBrusselsPeriod, periodSchema } from "./team-period";
 import { appointmentDuration } from "./booking-rules";
+import { canMarkCarePerformed } from "./accounting-dashboard";
 import { sectorFromAddress } from "./home-sectors";
 
 const paymentMethod = z.enum(["cash", "payconiq", "transfer", "invoice"]);
@@ -47,7 +48,7 @@ export const getAccountingBookings = createServerFn({ method: "POST" })
       .is("purged_at", null)
       .gte("starts_at", new Date(Date.parse(data.from) - 7200000).toISOString())
       .lt("starts_at", new Date(Date.parse(data.until) + 86400000).toISOString())
-      .order("starts_at", { ascending: false });
+      .order("starts_at", { ascending: true });
     if (error) throw new Error("Les rendez-vous de Ma compta n’ont pas pu être chargés.");
     const bookings = (rows ?? []).filter(b =>
       inBrusselsPeriod(b.starts_at, data.from, data.until)
@@ -75,6 +76,10 @@ export const saveBookingAccount = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: allowed, error: accessError } = await context.supabase.rpc("can_access_booking", { _booking_id: data.booking_id });
     if (accessError || !allowed) throw new Error("Vous n’avez pas accès à ce rendez-vous.");
+    if(data.performed){
+      const booking=await context.supabase.from('bookings').select('starts_at,status').eq('id',data.booking_id).single();
+      if(booking.error||!booking.data||booking.data.status==='cancelled'||!canMarkCarePerformed(booking.data.starts_at,Date.now()))throw new Error('Le soin pourra être marqué réalisé à partir de l’heure du rendez-vous.');
+    }
     const { payment_method, ...values } = data;
     const { error } = await context.supabase.from("booking_accounts").upsert({ ...values, ...(payment_method ? { payment_method } : {}), updated_by: context.userId, updated_at: new Date().toISOString() });
     if (error) throw new Error("Les montants n’ont pas pu être enregistrés.");
@@ -93,17 +98,15 @@ const completedCareSchema = z.object({
   email: z.union([z.string().email(), z.literal("")]),
   amount_cents: z.number().int().min(0).max(10000000),
   payment_method: paymentMethod,
+  identity: z.record(z.string(), z.unknown()).optional(),
 });
 
-/** A narrow past-care operation: no Google event, no patient email, own practitioner only unless admin. */
+/** Authenticated forgotten-care entry: local agenda and accounting, own practitioner unless admin. */
 export const createCompletedCareAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(d => completedCareSchema.parse(d))
   .handler(async ({ data, context }) => {
     const start = Date.parse(data.starts);
-    if (start >= Date.now() || start < Date.parse("2025-01-01T00:00:00Z")) {
-      throw new Error("Choisissez une date et une heure passées, depuis le 01.01.2025.");
-    }
     if (data.location === "domicile" && data.address.trim().length < 6) {
       throw new Error("Renseignez l’adresse complète du soin à domicile.");
     }
@@ -132,5 +135,18 @@ export const createCompletedCareAccount = createServerFn({ method: "POST" })
       if (/fauteuil|Capacité du cabinet/i.test(message)) throw new Error("Le fauteuil du cabinet était déjà occupé à cette heure.");
       throw new Error("Le soin oublié n’a pas pu être ajouté. Vérifiez les informations puis réessayez.");
     }
-    return { ok: true, bookingId: result.data };
+    let identitySaved = true;
+    if (data.identity) {
+      const clinical = await context.supabase.rpc('read_clinical_dossier', { _booking_id: result.data });
+      const record = (clinical.data as unknown as { record?: { dossier: Record<string, unknown>; version: number } } | null)?.record;
+      if (record) {
+        const identity: Record<string, unknown> = {};
+        for (const key of ['nom','prenom','naissance','tel','email','adresse','cp','commune','adresseInfo','mutuelle','referral','referralOther','responsable']) {
+          if (data.identity[key] !== undefined) identity[key] = data.identity[key];
+        }
+        const written = await context.supabase.rpc('write_clinical_dossier', { _booking_id: result.data, _version: record.version, _dossier: JSON.parse(JSON.stringify({ ...record.dossier, ...identity })) });
+        identitySaved = !written.error;
+      } else identitySaved = false;
+    }
+    return { ok: true, bookingId: result.data, identitySaved };
   });

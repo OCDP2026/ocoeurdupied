@@ -365,6 +365,13 @@
       "when": 1796026766133,
       "tag": "0051_create_completed_care_for_team_accounting",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1796032696473,
+      "tag": "0052_allow_unrestricted_dates_for_forgotten_care",
+      "breakpoints": true
     }
   ]
 }

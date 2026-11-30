@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { MapPin, Search, CalendarPlus, Mail, Phone, UserRound } from 'lucide-react';
+import { Search, CalendarPlus, Mail, Phone, UserRound } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { appointmentDraft, appointmentFields } from '@/lib/team-appointment-fields';
-import { navigationLinks } from '@/lib/navigation-links';
 import { Button } from './ui/button';
 import { TeamAppointmentEditor } from './team-appointment-editor';
 import { BookingHistory } from './team-bookings';
@@ -41,7 +40,6 @@ export function TeamPatientPanel({ bookingId, adminView, onClose, onSaved }: {
     </nav>
     {tab === 'infos' && <>
       <dl className="team-patient-details"><div><dt>Adresse</dt><dd>{patient.address || 'Non renseignée'}</dd></div><div><dt>Téléphone</dt><dd><a href={`tel:${patient.phone}`}><Phone className="inline size-4 mr-2" />{patient.phone}</a></dd></div><div><dt>E-mail</dt><dd><a href={`mailto:${patient.email}`}><Mail className="inline size-4 mr-2" />{patient.email || 'Non renseigné'}</a></dd></div>{patient.accessNotes && <div><dt>Précisions d’accès</dt><dd>{patient.accessNotes}</dd></div>}<div><dt>Référence</dt><dd>{patient.referral || 'Non renseignée'}{patient.referralOther ? ` · ${patient.referralOther}` : ''}</dd></div></dl>
-      {patient.address && <div className="flex flex-wrap gap-2"><Button variant="medical" asChild><a href={navigationLinks(patient.address).googleMaps} target="_blank" rel="noopener noreferrer"><MapPin />Google Maps</a></Button><Button variant="medical" asChild><a href={navigationLinks(patient.address).waze} target="_blank" rel="noopener noreferrer"><MapPin />Waze</a></Button></div>}
       <Button variant="medicalOutline" onClick={() => setEdit(v => !v)}>Modifier les informations</Button>
       {edit && <TeamAppointmentEditor bookingId={bookingId} adminView={adminView} onSaved={refresh} />}
     </>}

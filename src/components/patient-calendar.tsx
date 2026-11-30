@@ -25,7 +25,7 @@ function SavedFicheButton({ event, onOpen, adminView }: { event: ExternalCalenda
   return <div className="grid gap-2"><p className="text-sm font-semibold">Praticienne de la fiche : {fiche.practitioner ?? 'Non renseignée'} · Agenda Google : {event.practitioner}</p><Button variant="medical" className="action-identity-edit" onClick={() => onOpen(fiche.id)}>Ouvrir et modifier la fiche · {fiche.last_name.toUpperCase()} {fiche.first_name}</Button></div>;
 }
 
-export default function PatientCalendar({ date, view, bookings, history, onSaved, onOpenPatient, onOpenSavedPatient, onOpenAvailability, focusId, externalFocusId, external = [], defaultPractitioner, adminView = true }: {
+export default function PatientCalendar({ date, view, bookings, history, onSaved, onOpenPatient, onOpenSavedPatient, onOpenAvailability, focusId, externalFocusId, external = [], defaultPractitioner, adminView = false }: {
   date: string; view: CalendarView; bookings: CalendarBooking[]; history: CalendarHistory[]; onSaved: () => void; focusId?: string; externalFocusId?: string;
   onOpenAvailability?: (id:string) => void; onOpenPatient?: (id: string) => void; onOpenSavedPatient?: (id: string) => void; external?: ExternalCalendarEvent[]; defaultPractitioner?: 'Peggy' | 'Lucie' | 'Sophie' | undefined; adminView?: boolean;
 }) {
@@ -67,7 +67,7 @@ export default function PatientCalendar({ date, view, bookings, history, onSaved
         <DialogTitle>{selected?.title ?? 'Rendez-vous'}</DialogTitle>
         <DialogDescription>{selected?.practitioner}{selected?.archived ? ` · ${selected.statusLabel} · créneau libéré` : ''}</DialogDescription>
         {selected && onOpenPatient && <Button variant="medical" onClick={()=>{onOpenPatient(selected.id);setSelected(null);}}>Dossier patient · informations, RDV, facturation, anamnèse</Button>}
-        {selected && <TeamAppointmentEditor key={selected.id} bookingId={selected.id} readOnly={selected.archived} onSaved={onSaved} adminView={adminView} />}
+        {selected && <TeamAppointmentEditor key={selected.id} bookingId={selected.id} readOnly={false} onSaved={onSaved} adminView={adminView} />}
         <Button variant="medicalOutline" onClick={() => setSelected(null)}>Fermer</Button>
       </DialogContent>
     </Dialog>

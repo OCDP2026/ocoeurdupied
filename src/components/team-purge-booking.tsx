@@ -17,7 +17,7 @@ export function TeamPurgeBooking({
   bookingId,
   historyId,
   external,
-  adminView = true,
+  adminView = false,
   onDone,
 }: {
   bookingId?: string | undefined;

@@ -36,8 +36,8 @@ const saveAppointmentSchema = z.object({
   firstName: z.string().trim().min(1).max(100),
   lastName: z.string().trim().min(1).max(100),
   birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  phone: z.string().min(5).max(50),
-  email: z.string().email(),
+  phone: z.string().max(50),
+  email: z.union([z.string().email(), z.literal('')]),
   extraEmails: extraEmailsField,
   address: z.string().max(400),
   sector: z.string().max(80),
@@ -75,6 +75,16 @@ const cancelAppointmentSchema = z.object({
 
 const teamAppointmentInputSchema = z.discriminatedUnion('action', [saveAppointmentSchema, cancelAppointmentSchema]);
 
+export const getTeamAppointment = createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
+ .inputValidator(d=>z.object({bookingId:z.string().uuid()}).parse(d))
+ .handler(async({data,context})=>{
+  const access=await context.supabase.rpc('can_access_booking',{_booking_id:data.bookingId});
+  if(access.error||!access.data)throw new Error('Ce rendez-vous n’est pas affecté à votre compte ou n’existe plus.');
+  const result=await context.supabase.from('bookings').select(appointmentFields).eq('id',data.bookingId).is('purged_at',null).single();
+  if(result.error||!result.data)throw new Error('Le rendez-vous n’a pas pu être chargé. Réessayez.');
+  return result.data;
+ });
+
 export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>{
   const parsed = teamAppointmentInputSchema.safeParse(d);
   if (!parsed.success) throw new Error(formatUserErrorMessage(parsed.error.message, 'Les informations du rendez-vous sont invalides.'));
@@ -102,9 +112,19 @@ export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([req
        accessNotes: rawData.accessNotes ?? old.data.access_notes ?? undefined,
      }
    : (rawData as z.infer<typeof saveAppointmentSchema>);
- if(!admin&&member.display_name!==data.practitioner)throw new Error('Vous pouvez gérer uniquement vos rendez-vous.');
+ if(!admin&&member.display_name.trim().toLowerCase()!==data.practitioner.toLowerCase())throw new Error('Vous pouvez gérer uniquement vos rendez-vous.');
  if(old?.data)assertPractitionerChange(!!admin,old.data.practitioner,data.practitioner);
  if(data.bookingId){const allowed=await context.supabase.rpc('can_access_booking',{_booking_id:data.bookingId});if(allowed.error||!allowed.data)throw new Error('Modification refusée.');}
+ if (old?.data?.status === 'cancelled' && data.action === 'save') {
+  const changed = await context.supabase.from('bookings').update({
+   practitioner: data.practitioner, first_name: data.firstName, last_name: data.lastName,
+   birth_date: data.birthDate, phone: data.phone, email: data.email || null,
+   address: data.address, location: data.location, access_notes: data.accessNotes ?? null,
+   extra_emails: data.extraEmails, change_reason: data.changeReason,
+  }).eq('id',old.data.id).eq('status','cancelled').select('id').single();
+  if(changed.error||!changed.data)throw new Error('La fiche du rendez-vous annulé n’a pas pu être modifiée.');
+  return {ok:true,bookingId:old.data.id,driveArchived:false,emailSent:false,emailSkipped:true,notificationSent:false};
+ }
  if(old?.data&&(old.data.status!=='confirmed'||old.data.operation_id))throw new Error(old.data.status==='cancelled'?'Ce rendez-vous est déjà annulé.':'Une opération est déjà en cours sur ce rendez-vous.');
  if(data.location==='domicile')data.sector=sectorFromAddress(data.address)?.slug??data.sector;
  const duration=appointmentDuration(data.location);
@@ -123,7 +143,8 @@ const forced=(!!data.force||!!data.historical||historicalEdit)&&!!admin;
  if(data.skipPatientEmail&&!admin)throw new Error('Cette option est réservée à l’administration.');
  const skipPatientEmail=!!data.skipPatientEmail&&!!admin;
  if(data.force&&!admin)throw new Error('Le forçage est réservé à l’administration.');
- if(data.action==='save'&&!forced){
+ const scheduleChanged = !old?.data || Date.parse(old.data.starts_at)!==start || old.data.practitioner!==data.practitioner || old.data.location!==data.location;
+ if(data.action==='save'&&!forced&&scheduleChanged){
   const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Brussels'}).format(new Date(start));
   const available=await freeSlots(day,key==='lucie'?'lucie':key==='peggy'?'peggy':'sophie',duration,data.location,{...(old?.data?{bookingId:old.data.id,eventId:old.data.calendar_event_id}:{}),...(data.sector?{sector:data.sector}:{})});
   if(!available.includes(start)) {

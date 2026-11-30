@@ -345,6 +345,7 @@ export function TimeTreeAgenda({
                   archived: selected.archived,
                 }}
                 adminView={adminView}
+                agendaContext
                 onOpenPatient={() => { onOpenPatient(selectedBooking.id); setSelected(null); }}
                 onSaved={onSaved}
                 onClose={() => setSelected(null)}
