@@ -1,3 +1,11 @@
+## Demande du 30 novembre — Ma compta et synchronisation
+- [x] Menu ⋮ de Ma compta : date/heure, annulation et adresse.
+- [x] Correction de la modification depuis Patient, suggestions d’adresse et confirmation détaillée.
+- [x] Réattribution Admin Peggy → Sophie/Lucie, historique et agendas Google cohérents.
+- [x] Essais ZZZ Aaa, vérifications et retrait des rendez-vous fictifs.
+- Vérifié : date/heure depuis Patient, adresse et annulation depuis Ma compta, transferts Peggy → Sophie → Peggy → Lucie, couleurs Google 7 et 3, préremplissage et suggestions réelles, affichage compta mobile. Dossier fictif retiré avec archive Drive et toutes les copies Google d’essai supprimées.
+- 360 tests réussis ; 8 contrôles de droits directs non exécutables dans cet environnement. Après les transferts, l’ouverture complète de la fiche ZZZ Aaa a rencontré plusieurs dossiers Drive homonymes : leur rapprochement n’a pas été effectué. Aucun dossier réel modifié. Non publié.
+
 ## Corrections du 30 novembre — 12 points complémentaires
 - [x] Ma compta : tri, actions, soin réalisé et en-tête.
 - [x] RDV oublié : dates libres, suggestions, identité et agenda.
@@ -5,7 +13,7 @@
 - [x] Modification, confirmation, motif Autre et dossiers annulés.
 - [x] Tests et vérification GSM/PC.
 
-- [ ] Réattribution par praticienne : attend la réponse sur le maintien du droit Admin uniquement.
+- [x] Réattribution par praticienne autorisée sur ses propres rendez-vous.
 - Vérifications : GSM/PC, création oubliée passée et future puis retrait Admin ; rendez-vous Peggy 11 h ouvert. Contrôle visuel de 16 h et session individuelle Peggy non confirmé.
 
 ## Corrections du 30 novembre — raccourcis RDV et « Ma compta »

@@ -1025,10 +1025,10 @@ summary { cursor:pointer; background:var(--secondary); color:var(--secondary-for
 .accounting-card-head time { color:var(--primary); font-size:14px; font-weight:700; }
 .accounting-card-head h4 { margin:5px 0 2px; font-size:18px; overflow-wrap:anywhere; }
 .accounting-card-head p { margin:0; color:var(--muted-foreground); font-size:13px; }
-.accounting-card-head > span { flex-shrink:0; padding:4px 9px; border-radius:999px; background:var(--secondary); font-size:12px; font-weight:700; }
-.accounting-card-head > span[data-person="peggy"] { background:var(--tt-peggy-bg); color:var(--tt-peggy-ink); }
-.accounting-card-head > span[data-person="lucie"] { background:var(--tt-lucie-bg); color:var(--tt-lucie-ink); }
-.accounting-card-head > span[data-person="sophie"] { background:var(--tt-sophie-bg); color:var(--tt-sophie-ink); }
+.accounting-card-head span[data-person] { flex-shrink:0; padding:4px 9px; border-radius:999px; background:var(--secondary); font-size:12px; font-weight:700; }
+.accounting-card-head span[data-person][data-person="peggy"] { background:var(--tt-peggy-bg); color:var(--tt-peggy-ink); }
+.accounting-card-head span[data-person][data-person="lucie"] { background:var(--tt-lucie-bg); color:var(--tt-lucie-ink); }
+.accounting-card-head span[data-person][data-person="sophie"] { background:var(--tt-sophie-bg); color:var(--tt-sophie-ink); }
 .accounting-place { margin:0; line-height:1.45; overflow-wrap:anywhere; }
 .accounting-card-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
 .accounting-card-actions > * { min-width:0; min-height:48px; height:auto; white-space:normal; }

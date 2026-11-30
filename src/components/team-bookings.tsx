@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { CalendarPlus, Download, Save, Upload } from "lucide-react";
+import { CalendarPlus, Download, Save, Upload, MoreVertical, CalendarClock, MapPin, XCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,10 @@ import { downloadTeamBlob, exportTeamPdf, exportTeamExcel } from "@/lib/team-exp
 import { chronologicalBookings, canMarkCarePerformed, brusselsDateKey, buildAccountingHighlights, monthBounds, paymentMethodLabel } from "@/lib/accounting-dashboard";
 import { PatientCheckout } from "./patient-checkout";
 import { TeamForgottenCare } from "./team-forgotten-care";
+import { TeamAppointmentEditor } from './team-appointment-editor';
+import { PatientActionHistory } from './patient-action-history';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 
 type AccountingData = Awaited<ReturnType<typeof getAccountingBookings>>;
 type Booking = AccountingData["bookings"][number];
@@ -58,7 +62,7 @@ export function BookingHistory({ bookingId }: { bookingId: string }) {
   </div>;
 }
 
-export function TeamBookings({ selectedName }: { selectedName?: string | undefined } = {}) {
+export function TeamBookings({ selectedName, onAppointmentsChanged }: { selectedName?: string | undefined; onAppointmentsChanged?: () => void } = {}) {
   const load = useServerFn(getAccountingBookings);
   const saveImport = useServerFn(saveBookingAccount);
   const [today] = useState(() => brusselsDateKey(new Date()));
@@ -165,7 +169,7 @@ export function TeamBookings({ selectedName }: { selectedName?: string | undefin
 
     <div className="accounting-quick-actions">
       <Button type="button" variant="medical" disabled={loading || !!error} onClick={() => { setImportOpen(v => !v); setImportSelection([]); setImportMessage(""); }}><Upload />Importer mes RDV</Button>
-      <TeamForgottenCare selectedName={activePractitioner || undefined} adminView={!selectedName} onSaved={starts => { chooseMonth(brusselsDateKey(starts).slice(0, 7)); void refresh(); }} />
+      <TeamForgottenCare selectedName={activePractitioner || undefined} adminView={!selectedName} onSaved={starts => { chooseMonth(brusselsDateKey(starts).slice(0, 7)); void refresh(); onAppointmentsChanged?.(); }} />
     </div>
 
     {importOpen && <section className="accounting-import-panel" aria-label="Importer les soins depuis l’agenda">
@@ -216,17 +220,20 @@ export function TeamBookings({ selectedName }: { selectedName?: string | undefin
       <div className="accounting-list-heading"><h3>Soins et rendez-vous de la période</h3><span>{completed.length} réalisé{completed.length > 1 ? "s" : ""} · {listRows.length} affiché{listRows.length > 1 ? "s" : ""}</span></div>
       <div className="accounting-card-list">
         {!listRows.length && <p className="accounting-empty">Aucun rendez-vous sur cette période.</p>}
-        {listRows.map(b => <AccountCard key={b.id} booking={b} value={accounts[b.id] ?? accountDraft(b.location)} onSaved={draft => setAccounts(previous => ({ ...previous, [b.id]: draft }))} onRefresh={() => void refresh()} />)}
+        {listRows.map(b => <AccountCard key={b.id} booking={b} value={accounts[b.id] ?? accountDraft(b.location)} onSaved={draft => setAccounts(previous => ({ ...previous, [b.id]: draft }))} adminView={!selectedName} onRefresh={() => { void refresh(); onAppointmentsChanged?.(); }} />)}
       </div>
       <div className="accounting-period-total accounting-bottom-total"><span>Total des soins réalisés</span><strong>{euros(total)}</strong><small>Part ÔCDP : {euros(charges)} · Net praticienne : {euros(total - charges)}</small></div>
     </>}
   </section>;
 }
 
-function AccountCard({ booking: b, value, onSaved, onRefresh }: { booking: Booking; value: AccountDraft; onSaved: (account: AccountDraft) => void; onRefresh: () => void }) {
+function AccountCard({ booking: b, value, onSaved, onRefresh, adminView }: { adminView: boolean; booking: Booking; value: AccountDraft; onSaved: (account: AccountDraft) => void; onRefresh: () => void }) {
   const save = useServerFn(saveBookingAccount);
   const [draft, setDraft] = useState(value);
   const [checkout, setCheckout] = useState(false);
+  const [menuOpen,setMenuOpen]=useState(false);
+  const [edit,setEdit]=useState<null|'datetime'|'address'|'cancel'>(null);
+  const [revision,setRevision]=useState(0);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => setDraft(value), [value]);
@@ -251,7 +258,7 @@ function AccountCard({ booking: b, value, onSaved, onRefresh }: { booking: Booki
     finally { setBusy(false); }
   }
   return <article className="accounting-card" data-person={b.practitioner.toLowerCase()}>
-    <header className="accounting-card-head"><div><time>{date.format(new Date(b.starts_at))}</time><h4>{b.last_name.toUpperCase()} {b.first_name}</h4><p>Né(e) le {birth(b.birth_date)}</p></div><span data-person={b.practitioner.toLowerCase()}>{b.practitioner}</span></header>
+    <header className="accounting-card-head"><div><time>{date.format(new Date(b.starts_at))}</time><h4>{b.last_name.toUpperCase()} {b.first_name}</h4><p>Né(e) le {birth(b.birth_date)}</p></div><div className="flex items-center gap-2"><span data-person={b.practitioner.toLowerCase()}>{b.practitioner}</span><Popover open={menuOpen} onOpenChange={setMenuOpen}><PopoverTrigger asChild><Button type="button" variant="medicalOutline" size="icon" aria-label={`Actions pour ${b.last_name.toUpperCase()} ${b.first_name}`}><MoreVertical /></Button></PopoverTrigger><PopoverContent align="end" className="grid gap-1"><Button variant="ghost" className="justify-start" onClick={()=>{setMenuOpen(false);setEdit('datetime');}}><CalendarClock />Modifier date &amp; heure</Button><Button variant="ghost" className="justify-start" onClick={()=>{setMenuOpen(false);setEdit('cancel');}}><XCircle />Annuler cette PEC</Button><Button variant="ghost" className="h-auto whitespace-normal justify-start text-left" onClick={()=>{setMenuOpen(false);setEdit('address');}}><MapPin />Modifier adresse PEC : cabinet ou domicile</Button></PopoverContent></Popover></div></header>
     <p className="accounting-place"><strong>{b.location === "domicile" ? "À domicile" : "Au cabinet"}</strong>{b.location === "domicile" && b.address ? ` · ${b.address}` : " · Meise"}</p>
     <div className="accounting-card-actions"><Button variant="medicalOutline" size="sm" onClick={() => setCheckout(v => !v)} aria-expanded={checkout}><CalendarPlus />Encaissement & documents</Button></div>
     <div className="accounting-fields">
@@ -264,6 +271,7 @@ function AccountCard({ booking: b, value, onSaved, onRefresh }: { booking: Booki
     <label className="accounting-performed"><input aria-label={`Soin réalisé pour ${b.last_name}`} type="checkbox" disabled={future} checked={draft.performed} onChange={event => setDraft({ ...draft, performed: event.target.checked })} /><span><strong>Soin réalisé</strong>{future ? " (disponible après l’heure du RDV)" : " · à cocher quand le soin est terminé"}</span></label>
     <Button className="accounting-save" variant="medical" disabled={busy} onClick={() => void saveAmounts()}><Save />{busy ? "Enregistrement…" : "Enregistrer les montants"}</Button>
     {message && <p role="status">{message}</p>}
+    <Dialog open={edit!==null} onOpenChange={open=>{if(!open)setEdit(null);}}><DialogContent className="patient-calendar-dialog"><DialogTitle>{edit==='cancel'?'Annuler cette PEC':edit==='address'?'Modifier adresse PEC':'Modifier date & heure'}</DialogTitle><DialogDescription>{b.last_name.toUpperCase()} {b.first_name} · {b.practitioner}</DialogDescription>{edit&&<TeamAppointmentEditor key={`${b.id}-${edit}`} bookingId={b.id} adminView={adminView} {...(edit==='cancel'?{initialAction:'cancel' as const}:{focusSection:edit})} onSaved={()=>{setRevision(v=>v+1);setEdit(null);onRefresh();}}/>}<PatientActionHistory bookingId={b.id} revision={revision}/></DialogContent></Dialog>
     {checkout && <PatientCheckout bookingId={b.id} location={b.location} practitioner={b.practitioner} onSaved={onRefresh} />}
   </article>;
 }

@@ -379,6 +379,13 @@
       "when": 1796034569344,
       "tag": "0053_allow_practitioner_reassignment",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796041118595,
+      "tag": "0054_secure_practitioner_destination_validation",
+      "breakpoints": true
     }
   ]
 }

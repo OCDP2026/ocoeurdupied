@@ -186,7 +186,7 @@ export async function insertEvent(practitioner: string, body: Record<string, unk
   const res = await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(calendarId)}/events${body['attachments']?'?supportsAttachments=true':''}`, {
     method: "POST",
     headers: headers(),
-    body: JSON.stringify(typeof body['description'] === "string" ? {...body,description:`[Coordonnées ÔCDP]\n${body['description']}\n[Fin coordonnées ÔCDP]`} : body),
+    body: JSON.stringify(typeof body['description'] === "string" && !body['description'].includes('[Coordonnées ÔCDP]') ? {...body,description:`[Coordonnées ÔCDP]\n${body['description']}\n[Fin coordonnées ÔCDP]`} : body),
   });
   if (!res.ok) {
     const text = await res.text();
@@ -227,7 +227,7 @@ export async function copyMovedEvent(source:string,eventId:string,target:string,
   if(!response.ok)throw new Error(`Lecture Google impossible [${response.status}]`);
   const original=await response.json() as {description?:string;attachments?:unknown[]};
   const notes=(original.description??'').replace(/\n?\[Coordonnées ÔCDP\][\s\S]*?\[Fin coordonnées ÔCDP\]\n?/g,'').trim();
-  const event=await insertEvent(target,{...body,transparency:'opaque',description:[notes,body['description']].filter(Boolean).join('\n\n'),...(original.attachments?{attachments:original.attachments}:{})});
+  const event=await insertEvent(target,{...body,transparency:'opaque',description:[notes,typeof body['description']==='string'?`[Coordonnées ÔCDP]\n${body['description']}\n[Fin coordonnées ÔCDP]`:null].filter(Boolean).join('\n\n'),...(original.attachments?{attachments:original.attachments}:{})});
   return event.id;
 }
 /** Admin-only purge of a cancelled booking's event; a missing event counts as already removed. */

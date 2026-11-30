@@ -2,6 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { assertPractitionerChange, assertVisitPractitionerChanges, canReassignPractitioner } from './practitioner-assignment';
 
 describe('Réattribution de praticienne (Admin et praticienne concernée)', () => {
+  it('Admin peut réattribuer le rendez-vous de Peggy vers Sophie', () => {
+    expect(canReassignPractitioner(true, 'Sophie', 'Peggy')).toBe(true);
+    expect(() => assertPractitionerChange(true, 'Peggy', 'Sophie')).not.toThrow();
+  });
+  it('Admin peut réattribuer le rendez-vous de Peggy vers Lucie', () => {
+    expect(canReassignPractitioner(true, 'Sophie', 'Peggy')).toBe(true);
+    expect(() => assertPractitionerChange(true, 'Peggy', 'Lucie')).not.toThrow();
+  });
   it('Admin peut attribuer à Sophie une prise en charge prévue chez Lucie', () => {
     expect(canReassignPractitioner(true, 'Sophie', 'Lucie')).toBe(true);
     expect(() => assertPractitionerChange(true, 'Lucie', 'Sophie')).not.toThrow();

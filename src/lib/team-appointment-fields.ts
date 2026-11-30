@@ -3,6 +3,7 @@ import { sectorFromAddress } from './home-sectors';
 
 // Only columns explicitly granted for team logistics; clinical notes stay private.
 export const appointmentFields = 'id,practitioner,location,starts_at,ends_at,first_name,last_name,birth_date,phone,email,address,status,access_notes,extra_emails,referral,referral_other' as const;
+export const appointmentMutationFields = `${appointmentFields},calendar_event_id,operation_id,reschedule_count` as const;
 export function appointmentDraft(row: { practitioner: string; location: string; starts_at: string; first_name: string; last_name: string; birth_date: string; phone: string; email: string | null; address: string; access_notes?: string | null; extra_emails?: string[] | null; referral?: string | null; referral_other?: string | null }) {
   return {
     practitioner: row.practitioner.trim().toLowerCase() === 'lucie' ? 'Lucie' as const : row.practitioner.trim().toLowerCase() === 'sophie' ? 'Sophie' as const : 'Peggy' as const,

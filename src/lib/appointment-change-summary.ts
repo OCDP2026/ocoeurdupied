@@ -1,4 +1,4 @@
-type Details = { starts: string; practitioner: string; location: string; address: string; phone: string; birthDate: string; firstName: string; lastName: string; email: string; accessNotes: string };
+type Details = { starts: string; practitioner: string; location: string; address: string; phone: string; birthDate: string; firstName: string; lastName: string; email: string; accessNotes: string; extraEmails?: string; referral?: string; referralOther?: string };
 export function appointmentChangeSummary(previous: Details | null, next: Details): string {
   if (!previous) return 'Rendez-vous enregistré.';
   const changes: string[] = [];
@@ -10,6 +10,8 @@ export function appointmentChangeSummary(previous: Details | null, next: Details
   if (previous.practitioner !== next.practitioner) changes.push(`Praticienne modifiée : rendez-vous attribué à ${next.practitioner}.`);
   if (previous.firstName !== next.firstName || previous.lastName !== next.lastName) changes.push(`Identité corrigée : ${next.lastName} ${next.firstName}.`);
   if (previous.email !== next.email) changes.push(`Adresse e-mail enregistrée : ${next.email || 'non renseignée'}.`);
-  if (previous.accessNotes !== next.accessNotes) changes.push('Notes du rendez-vous enregistrées.');
-  return changes.join(' ') || 'Modification enregistrée.';
+  if (previous.accessNotes !== next.accessNotes) changes.push(`Notes du rendez-vous enregistrées : ${next.accessNotes || 'non renseignées'}.`);
+  if (previous.extraEmails !== next.extraEmails) changes.push(`Autres adresses e-mail : ${next.extraEmails || 'non renseignées'}.`);
+  if (previous.referral !== next.referral || previous.referralOther !== next.referralOther) changes.push(`Référence : ${next.referral || 'non précisée'}${next.referralOther ? ` — ${next.referralOther}` : ''}.`);
+  return changes.join('\n') || 'Modification enregistrée.';
 }

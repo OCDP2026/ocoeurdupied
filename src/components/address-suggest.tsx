@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import { retainHouseNumber } from "@/lib/address-suggestion";
 import { Button } from "./ui/button";
 
@@ -6,7 +6,7 @@ export type AddressPick = { street: string; postalCode: string; city: string };
 type Feature = { properties: { name?: string; street?: string; housenumber?: string; postcode?: string; city?: string; district?: string; countrycode?: string } };
 
 /** Suggestions d'adresses belges (service public OpenStreetMap, sans clé). */
-export function AddressSuggest({ value, onChange, onPick, className }: { value: string; onChange: (v: string) => void; onPick: (a: AddressPick) => void; className?: string }) {
+export function AddressSuggest({ value, onChange, onPick, className, inputRef, ariaLabel }: { value: string; onChange: (v: string) => void; onPick: (a: AddressPick) => void; className?: string; inputRef?: Ref<HTMLInputElement>; ariaLabel?: string }) {
   const [items, setItems] = useState<AddressPick[]>([]);
   const [open, setOpen] = useState(false);
   const userTyped = useRef(false);
@@ -15,7 +15,7 @@ export function AddressSuggest({ value, onChange, onPick, className }: { value: 
     ctrlRef.current?.abort();
     if (!userTyped.current) { setItems([]); setOpen(false); return; }
     const q = value.trim();
-    if (q.length < 4) { setItems([]); setOpen(false); return; }
+    if (q.length < 3) { setItems([]); setOpen(false); return; }
     const ctrl = new AbortController();
     ctrlRef.current = ctrl;
     const t = setTimeout(() => {
@@ -37,6 +37,11 @@ export function AddressSuggest({ value, onChange, onPick, className }: { value: 
   return (
     <div className="relative">
       <input
+        ref={inputRef}
+        aria-label={ariaLabel}
+        role="combobox"
+        aria-expanded={open}
+        aria-autocomplete="list"
         className={className}
         value={value}
         autoComplete="off"

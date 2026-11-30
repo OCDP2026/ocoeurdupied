@@ -1,7 +1,7 @@
 import { googleEventTitle } from './appointment-title';
 import { assertPractitionerChange, canReassignPractitioner } from './practitioner-assignment';
 import { createServerFn } from '@tanstack/react-start';
-import { appointmentFields, appointmentDraft } from './team-appointment-fields';
+import { appointmentFields, appointmentDraft, appointmentMutationFields } from './team-appointment-fields';
 
 import { firstAvailable } from './next-availability';
 import { hashToken } from './booking-management.functions';
@@ -93,7 +93,7 @@ export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([req
  const {data:team,error:teamError}=await context.supabase.rpc('is_team_member',{_user_id:context.userId});if(teamError||!team)throw new Error('Accès équipe refusé.');
  const {data:member,error:memberError}=await context.supabase.from('team_members').select('display_name').eq('user_id',context.userId).eq('active',true).single();if(memberError||!member)throw new Error('Compte équipe introuvable.');
  const {data:admin,error:roleError}=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});if(roleError)throw new Error('Accès non vérifiable.');
- const old=rawData.bookingId?await context.supabase.from('bookings').select('id,calendar_event_id,practitioner,location,status,operation_id,starts_at,ends_at,reschedule_count,first_name,last_name,birth_date,phone,email,extra_emails,address,sector,access_notes').eq('id',rawData.bookingId).single():null;
+ const old=rawData.bookingId?await context.supabase.from('bookings').select(appointmentMutationFields).eq('id',rawData.bookingId).single():null;
  if(old&&(old.error||!old.data))throw new Error('Rendez-vous inaccessible.');
  const data = rawData.action === 'cancel' && old?.data
    ? {
@@ -108,7 +108,7 @@ export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([req
        email: old.data.email ?? '',
        extraEmails: (old.data.extra_emails ?? []).filter(Boolean),
        address: old.data.address ?? '',
-       sector: old.data.sector ?? '',
+       sector: sectorFromAddress(old.data.address)?.slug ?? '',
        accessNotes: rawData.accessNotes ?? old.data.access_notes ?? undefined,
      }
    : (rawData as z.infer<typeof saveAppointmentSchema>);
