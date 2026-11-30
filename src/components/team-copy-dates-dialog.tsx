@@ -22,10 +22,24 @@ function formatMonthSlash(ym: string): string {
   return `${m}/${y}`;
 }
 
+export type ExternalCopySource = {
+  practitioner: 'Peggy' | 'Lucie' | 'Sophie';
+  startsAt: string;
+  location: 'cabinet' | 'domicile';
+  firstName: string;
+  lastName: string;
+  birthDate?: string | undefined;
+  phone?: string | undefined;
+  email?: string | undefined;
+  address?: string | undefined;
+  accessNotes?: string | undefined;
+};
+
 export function TeamCopyDatesDialog({
   open,
   onOpenChange,
   bookingId,
+  externalSource,
   patientLabel,
   timeRange,
   practitioner,
@@ -35,7 +49,8 @@ export function TeamCopyDatesDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  bookingId: string;
+  bookingId?: string | undefined;
+  externalSource?: ExternalCopySource | undefined;
   patientLabel: string;
   timeRange: string;
   practitioner: string;
@@ -77,12 +92,19 @@ export function TeamCopyDatesDialog({
   const cells = useMemo(() => monthGridDays(`${month}-01`), [month]);
 
   const handleValidate = async () => {
-    if (!selected.length) return;
+    if (!selected.length || (!bookingId && !externalSource)) return;
     setBusy(true);
     setError('');
     setResult(null);
     try {
-      const res = await copyFn({ data: { bookingId, dates: selected, sendPatientEmail: sendEmail, ...(adminView && force ? { force: true } : {}) } });
+      const res = await copyFn({
+        data: {
+          ...(bookingId ? { bookingId } : { externalSource }),
+          dates: selected,
+          sendPatientEmail: sendEmail,
+          ...(adminView && force ? { force: true } : {}),
+        },
+      });
       setResult(res);
       if (res.created.length > 0) {
         setSelected((prev) => prev.filter((d) => !res.created.some((c) => c.date === d)));

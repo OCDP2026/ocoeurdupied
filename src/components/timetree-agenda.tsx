@@ -4,11 +4,10 @@ import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
 import { GoogleUnavailabilityEditor } from './google-unavailability-editor';
 import { TeamAppointmentEditor } from './team-appointment-editor';
-import { ExternalAppointmentAssignment } from './external-appointment-assignment';
 import { TeamPurgeBooking } from './team-purge-booking';
 import { TeamAppointmentP3 } from './team-appointment-p3';
-import { supabase } from '@/integrations/supabase/client';
-import { savedFicheForEvent, type SavedFicheRef } from '@/lib/external-event-fiche';
+import { ExternalAgendaCard } from './external-agenda-card';
+import { cleanExternalEventTitle } from '@/lib/external-event-fiche';
 import type { CalendarBooking, CalendarHistory, ExternalCalendarEvent } from '@/lib/patient-calendar';
 import type { CalendarView } from '@/lib/booking-flow';
 import {
@@ -24,20 +23,6 @@ import {
 
 const WEEKDAYS = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'] as const;
 const todayIso = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels' }).format(new Date());
-
-function SavedFicheButton({ event, onOpen, adminView }: { event: ExternalCalendarEvent; onOpen: (id: string) => void; adminView: boolean }) {
-  const [fiche, setFiche] = useState<SavedFicheRef | null | undefined>(undefined);
-  useEffect(() => {
-    let active = true;
-    void supabase.from('team_patients').select('id,last_name,first_name,practitioner,record->source->>rdv').then(({ data }) => {
-      if (active) setFiche(savedFicheForEvent(event, (data ?? []) as unknown as SavedFicheRef[], adminView));
-    });
-    return () => { active = false; };
-  }, [event, adminView]);
-  if (fiche === undefined) return <p role="status" className="text-sm">Recherche de la fiche patient…</p>;
-  if (!fiche) return <p className="text-sm">Aucune fiche patient enregistrée pour ce rendez-vous. Utilisez « Créer patient » pour l’encoder.</p>;
-  return <div className="grid gap-2"><p className="text-sm font-semibold">Praticienne de la fiche : {fiche.practitioner ?? 'Non renseignée'} · Agenda Google : {event.practitioner}</p><Button variant="medical" className="action-identity-edit" onClick={() => onOpen(fiche.id)}>Ouvrir et modifier la fiche · {fiche.last_name.toUpperCase()} {fiche.first_name}</Button></div>;
-}
 
 function shiftIso(iso: string, view: CalendarView, dir: number): string {
   const d = new Date(`${iso}T12:00:00Z`);
@@ -60,6 +45,7 @@ export function TimeTreeAgenda({
   onSaved,
   onOpenPatient,
   onOpenSavedPatient,
+  onCreatePatient,
   onOpenAvailability,
   onOpenSearch,
 }: {
@@ -76,6 +62,7 @@ export function TimeTreeAgenda({
   onSaved: () => void;
   onOpenPatient: (id: string) => void;
   onOpenSavedPatient: (id: string) => void;
+  onCreatePatient?: (() => void) | undefined;
   onOpenAvailability: (id: string) => void;
   onOpenSearch: () => void;
 }) {
@@ -318,7 +305,11 @@ export function TimeTreeAgenda({
 
       <Dialog open={selected !== null} onOpenChange={(open) => { if (!open) setSelected(null); }}>
         <DialogContent className="patient-calendar-dialog">
-          <DialogTitle>{selected?.title ?? 'Rendez-vous'}</DialogTitle>
+          <DialogTitle className="pr-8">
+            {selected?.kind === 'external' && selected.external && !selected.external.unavailability
+              ? cleanExternalEventTitle(selected.external.title)
+              : (selected?.title ?? 'Rendez-vous')}
+          </DialogTitle>
           <DialogDescription>
             {selected?.practitioner}
             {selected?.statusLabel ? ` · ${selected.statusLabel}` : ''}
@@ -387,40 +378,44 @@ export function TimeTreeAgenda({
           )}
 
           {selected?.kind === 'external' && selected.external && (
-            <>
-              {selected.external.unavailability && selected.external.googleEventId && (
-                <GoogleUnavailabilityEditor
-                  key={selected.external.id}
-                  event={selected.external}
-                  onSaved={() => { setSelected(null); onSaved(); }}
-                />
-              )}
-              {selected.external.description && <p className="whitespace-pre-line text-sm">{selected.external.description}</p>}
-              {selected.external.location && <p className="text-sm">{selected.external.location}</p>}
-              {!selected.external.bookingId&&!selected.external.unavailability&&<ExternalAppointmentAssignment key={selected.external.id} event={selected.external} onSaved={()=>{setSelected(null);onSaved();}}/>}
-              {!selected.external.bookingId && !selected.external.unavailability && (
-                <SavedFicheButton event={selected.external} adminView={adminView} onOpen={(id) => { onOpenSavedPatient(id); setSelected(null); }} />
-              )}
-              {selected.external.bookingId && (
-                <Button variant="medical" onClick={() => { onOpenPatient(selected.external!.bookingId!); setSelected(null); }}>
-                  Ouvrir fiche patient
-                </Button>
-              )}
-              {canPurgeExternal && selected.external.googleEventId && (
-                <TeamPurgeBooking
-                  external={{
-                    practitioner: externalPractitioner as 'peggy' | 'lucie' | 'sophie',
-                    googleEventId: selected.external.googleEventId,
-                    title: selected.external.title,
-                    start: selected.external.start,
-                    end: selected.external.end,
-                    ...(selected.external.location ? { location: selected.external.location } : {}),
-                  }}
-                  adminView={adminView}
-                  onDone={() => { setSelected(null); onSaved(); }}
-                />
-              )}
-            </>
+            selected.external.unavailability ? (
+              <>
+                {selected.external.googleEventId && (
+                  <GoogleUnavailabilityEditor
+                    key={selected.external.id}
+                    event={selected.external}
+                    onSaved={() => { setSelected(null); onSaved(); }}
+                  />
+                )}
+                {selected.external.description && <p className="whitespace-pre-line text-sm">{selected.external.description}</p>}
+                {selected.external.location && <p className="text-sm">{selected.external.location}</p>}
+                {canPurgeExternal && selected.external.googleEventId && (
+                  <TeamPurgeBooking
+                    external={{
+                      practitioner: externalPractitioner as 'peggy' | 'lucie' | 'sophie',
+                      googleEventId: selected.external.googleEventId,
+                      title: selected.external.title,
+                      start: selected.external.start,
+                      end: selected.external.end,
+                      ...(selected.external.location ? { location: selected.external.location } : {}),
+                    }}
+                    adminView={adminView}
+                    onDone={() => { setSelected(null); onSaved(); }}
+                  />
+                )}
+              </>
+            ) : (
+              <ExternalAgendaCard
+                event={selected.external}
+                bookings={bookings}
+                adminView={adminView}
+                onOpenPatient={onOpenPatient}
+                onOpenSavedPatient={onOpenSavedPatient}
+                onCreatePatient={onCreatePatient}
+                onSaved={onSaved}
+                onClose={() => setSelected(null)}
+              />
+            )
           )}
 
           <Button variant="medicalOutline" onClick={() => setSelected(null)}>Fermer</Button>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import {
   Camera,
@@ -19,10 +19,11 @@ import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { TeamAppointmentEditor } from './team-appointment-editor';
-import { TeamCopyDatesDialog } from './team-copy-dates-dialog';
+import { TeamCopyDatesDialog, type ExternalCopySource } from './team-copy-dates-dialog';
 import { TeamPhotoModal } from './team-photo-modal';
 import { PatientActionHistory } from './patient-action-history';
 import { TeamPurgeBooking, TeamPurgePatientDossier } from './team-purge-booking';
+import { ExternalAppointmentAssignment } from './external-appointment-assignment';
 import { ChangeReasonPicker } from './change-reason-picker';
 import { TEAM_CHANGE_REASONS } from '@/lib/change-reasons';
 import { navigationLinks } from '@/lib/navigation-links';
@@ -39,15 +40,18 @@ import { saveTeamAppointmentComment } from '@/lib/team-appointment-actions.funct
 import { supabase } from '@/integrations/supabase/client';
 import { formatUserErrorMessage, normalizeIsoDatetime } from '@/lib/user-error-message';
 import type { Patient } from '@/lib/anamnesis/model';
+import type { ExternalCalendarEvent } from '@/lib/patient-calendar';
 
 export type P3CardData = {
-  kind: 'booking' | 'patient';
+  kind: 'booking' | 'patient' | 'external';
   bookingId?: string | undefined;
   patientId?: string | undefined;
   firstName: string;
   lastName: string;
+  displayName?: string | undefined;
   birthDate?: string | null;
   practitioner: string;
+  fichePractitioner?: string | null;
   startsAt?: string | null;
   endsAt?: string | null;
   location?: 'cabinet' | 'domicile' | null;
@@ -57,6 +61,7 @@ export type P3CardData = {
   comment?: string | null;
   archived?: boolean;
   ficheACompleter?: boolean;
+  externalEvent?: ExternalCalendarEvent | undefined;
 };
 
 export function TeamAppointmentP3({
@@ -64,6 +69,7 @@ export function TeamAppointmentP3({
   adminView,
   agendaContext = false,
   onOpenPatient,
+  onCreatePatient,
   onSaved,
   onClose,
 }: {
@@ -71,6 +77,7 @@ export function TeamAppointmentP3({
   adminView: boolean;
   agendaContext?: boolean;
   onOpenPatient: () => void;
+  onCreatePatient?: (() => void) | undefined;
   onSaved: () => void;
   onClose?: (() => void) | undefined;
 }) {
@@ -93,7 +100,11 @@ export function TeamAppointmentP3({
   const [statusMsg, setStatusMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
-  const fullName = `${data.lastName.toUpperCase()} ${data.firstName}`.trim();
+  useEffect(() => {
+    if (!commentOpen) setComment(data.comment ?? '');
+  }, [data.comment, commentOpen]);
+
+  const fullName = data.displayName?.trim() || `${data.lastName.toUpperCase()} ${data.firstName}`.trim();
   const birthAge = formatBirthAndAge(data.birthDate);
   const dateLine = data.startsAt ? formatP3DateLine(data.startsAt, data.endsAt) : null;
   const placeLabel = appointmentPlaceLabel(data.location, data.address);
@@ -101,6 +112,42 @@ export function TeamAppointmentP3({
   const nav = mapsAddr ? navigationLinks(mapsAddr) : null;
   const tone = practitionerTone(data.practitioner, { archived: Boolean(data.archived) });
   const canModifyBooking = data.kind === 'booking' && Boolean(data.bookingId) && !data.archived;
+  const isExternalOnly = data.kind === 'external' && Boolean(data.externalEvent) && !data.bookingId;
+  const externalPracLower = data.externalEvent?.practitioner?.toLowerCase();
+  const externalPracKey =
+    externalPracLower === 'peggy' || externalPracLower === 'lucie' || externalPracLower === 'sophie'
+      ? externalPracLower
+      : null;
+  const externalPracName =
+    externalPracKey === 'lucie' ? 'Lucie' : externalPracKey === 'sophie' ? 'Sophie' : externalPracKey === 'peggy' ? 'Peggy' : null;
+  const externalCopySource: ExternalCopySource | undefined =
+    isExternalOnly && data.startsAt && externalPracName
+      ? {
+          practitioner: externalPracName,
+          startsAt: data.startsAt,
+          location: data.location === 'domicile' ? 'domicile' : 'cabinet',
+          firstName: data.firstName || 'À compléter',
+          lastName: data.lastName || fullName,
+          ...(data.birthDate && /^\d{4}-\d{2}-\d{2}$/.test(data.birthDate) ? { birthDate: data.birthDate } : {}),
+          ...(data.phone ? { phone: data.phone } : {}),
+          ...(data.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email) ? { email: data.email } : {}),
+          ...(data.address ? { address: data.address } : {}),
+          ...(data.comment ? { accessNotes: data.comment.slice(0, 500) } : {}),
+        }
+      : undefined;
+  const canCopyDates = canModifyBooking || Boolean(externalCopySource);
+  const canPurgeExternal = Boolean(adminView && isExternalOnly && data.externalEvent?.googleEventId && externalPracKey);
+  const canDeleteAction = canModifyBooking || canPurgeExternal || (adminView && Boolean(data.bookingId || data.patientId));
+  const canSaveComment = Boolean(data.bookingId || data.patientId);
+
+  const handlePatientAction = () => {
+    if (isExternalOnly && !data.patientId) {
+      setErrorMsg('');
+      setStatusMsg('Aucune fiche patient enregistrée pour ce rendez-vous. Utilisez « Créer patient » pour l’encoder.');
+      return;
+    }
+    onOpenPatient();
+  };
 
   const handleSaveComment = async () => {
     setBusy(true);
@@ -205,7 +252,7 @@ export function TeamAppointmentP3({
   return (
     <article className={`p3-card${data.archived ? ' is-archived' : ''}`} aria-label={`Fiche ${fullName}`}>
       <div className="p3-top">
-        <Button type="button" variant="medicalOutline" size="sm" className="p3-patient-btn" onClick={onOpenPatient}>
+        <Button type="button" variant="medicalOutline" size="sm" className="p3-patient-btn" onClick={handlePatientAction}>
           <UserRound className="size-4" />Patient
         </Button>
         {data.practitioner && (
@@ -218,15 +265,15 @@ export function TeamAppointmentP3({
             </button>
           </PopoverTrigger>
           <PopoverContent align="end" className="p3-menu-popover" onCloseAutoFocus={event => event.preventDefault()}>
-            <button type="button" className="p3-menu-item" onClick={() => { setMenuOpen(false); if (data.bookingId && agendaContext) setEditOpen(true); else onOpenPatient(); }}>
+            <button type="button" className="p3-menu-item" onClick={() => { setMenuOpen(false); if ((data.bookingId && agendaContext) || isExternalOnly) setEditOpen(true); else handlePatientAction(); }}>
               <Pencil className="size-4" />Modifier
             </button>
-            {canModifyBooking && (
+            {canCopyDates && (
               <button type="button" className="p3-menu-item" onClick={() => { setMenuOpen(false); setCopyOpen(true); }}>
                 <Copy className="size-4" />Copier sur plusieurs dates
               </button>
             )}
-            {(canModifyBooking || adminView) && (
+            {canDeleteAction && (
               <button type="button" className="p3-menu-item is-danger" onClick={() => { setMenuOpen(false); setErrorMsg(''); setCancelOpen(true); }}>
                 <Trash2 className="size-4" />Supprimer
               </button>
@@ -239,7 +286,7 @@ export function TeamAppointmentP3({
       </div>
 
       <div className="p3-identity">
-        <button type="button" className="p3-name-trigger" onClick={onOpenPatient}>
+        <button type="button" className="p3-name-trigger" onClick={handlePatientAction}>
           <strong>{fullName}</strong>
           {birthAge && <span className="p3-birth"> – {birthAge}</span>}
         </button>
@@ -299,22 +346,48 @@ export function TeamAppointmentP3({
 
       {commentOpen && (
         <div className="p3-comment-box">
-          <label className="grid gap-1 text-xs font-semibold">
-            Note sur ce rendez-vous (accès, rappel, consigne…)
-            <textarea className="input min-h-20 text-sm font-normal" maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} />
-          </label>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="medical" size="sm" disabled={busy} onClick={() => void handleSaveComment()}>
-              {busy ? 'Enregistrement…' : 'Enregistrer le commentaire'}
-            </Button>
-            <Button type="button" variant="medicalOutline" size="sm" onClick={() => setCommentOpen(false)}>Fermer</Button>
-          </div>
-          <PatientActionHistory bookingId={data.bookingId} patientId={data.patientId} revision={historyRevision}/>
+          {canSaveComment ? (
+            <>
+              <label className="grid gap-1 text-xs font-semibold">
+                Note sur ce rendez-vous (accès, rappel, consigne…)
+                <textarea className="input min-h-20 text-sm font-normal" maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} />
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="medical" size="sm" disabled={busy} onClick={() => void handleSaveComment()}>
+                  {busy ? 'Enregistrement…' : 'Enregistrer le commentaire'}
+                </Button>
+                <Button type="button" variant="medicalOutline" size="sm" onClick={() => setCommentOpen(false)}>Fermer</Button>
+              </div>
+              <PatientActionHistory bookingId={data.bookingId} patientId={data.patientId} revision={historyRevision}/>
+            </>
+          ) : (
+            <>
+              <p className="whitespace-pre-line text-sm">{comment.trim() || 'Aucune note enregistrée dans Google Agenda.'}</p>
+              <p className="text-xs text-muted-foreground">Créez ou reliez une fiche patient pour enregistrer vos propres commentaires sur ce dossier.</p>
+              <div className="flex flex-wrap gap-2">
+                {onCreatePatient && (
+                  <Button type="button" variant="medical" size="sm" onClick={() => { onClose?.(); onCreatePatient(); }}>
+                    Créer la fiche patient
+                  </Button>
+                )}
+                <Button type="button" variant="medicalOutline" size="sm" onClick={() => setCommentOpen(false)}>Fermer</Button>
+              </div>
+            </>
+          )}
         </div>
       )}
 
       {errorMsg && <p role="alert" className="text-xs text-destructive">{errorMsg}</p>}
-      {statusMsg && <p role="status" className="text-xs font-semibold text-primary">{statusMsg}</p>}
+      {statusMsg && (
+        <div className="grid gap-2">
+          <p role="status" className="text-xs font-semibold text-primary">{statusMsg}</p>
+          {isExternalOnly && !data.patientId && onCreatePatient && (
+            <Button type="button" variant="medicalOutline" size="sm" className="w-fit" onClick={() => { onClose?.(); onCreatePatient(); }}>
+              Créer la fiche patient
+            </Button>
+          )}
+        </div>
+      )}
 
       {data.bookingId && (
         <Dialog open={editOpen} onOpenChange={setEditOpen}>
@@ -334,11 +407,49 @@ export function TeamAppointmentP3({
         </Dialog>
       )}
 
-      {data.bookingId && data.startsAt && (
+      {isExternalOnly && data.externalEvent && (
+        <Dialog open={editOpen} onOpenChange={setEditOpen}>
+          <DialogContent className="patient-calendar-dialog">
+            <DialogTitle className="pr-8">Modifier le rendez-vous</DialogTitle>
+            <DialogDescription>{fullName}{dateLine ? ` · ${dateLine.dayLabel} (${dateLine.timeRange})` : ''} · Agenda Google</DialogDescription>
+            {data.externalEvent.description && (
+              <p className="whitespace-pre-line rounded-md border border-border bg-secondary/50 p-3 text-sm">{data.externalEvent.description}</p>
+            )}
+            <ExternalAppointmentAssignment
+              key={data.externalEvent.id}
+              event={data.externalEvent}
+              onSaved={() => { setEditOpen(false); onSaved(); onClose?.(); }}
+            />
+            {data.patientId ? (
+              <div className="grid gap-2 border-t border-border pt-3">
+                <p className="text-sm font-semibold">
+                  Praticienne de la fiche : {data.fichePractitioner ?? 'Non renseignée'} · Agenda Google : {data.externalEvent.practitioner ?? 'Cabinet'}
+                </p>
+                <Button variant="medical" className="action-identity-edit" onClick={() => { setEditOpen(false); onOpenPatient(); }}>
+                  Ouvrir et modifier la fiche · {fullName}
+                </Button>
+              </div>
+            ) : (
+              <div className="grid gap-2 border-t border-border pt-3">
+                <p className="text-sm text-muted-foreground">Aucune fiche patient enregistrée pour ce rendez-vous.</p>
+                {onCreatePatient && (
+                  <Button type="button" variant="medicalOutline" onClick={() => { setEditOpen(false); onClose?.(); onCreatePatient(); }}>
+                    Créer la fiche patient
+                  </Button>
+                )}
+              </div>
+            )}
+            <Button type="button" variant="medicalOutline" onClick={() => setEditOpen(false)}>Fermer</Button>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {canCopyDates && data.startsAt && (
         <TeamCopyDatesDialog
           open={copyOpen}
           onOpenChange={setCopyOpen}
           bookingId={data.bookingId}
+          externalSource={externalCopySource}
           patientLabel={fullName}
           timeRange={dateLine?.timeRange ?? ''}
           practitioner={data.practitioner}
@@ -354,7 +465,9 @@ export function TeamAppointmentP3({
           <DialogDescription>
             {canModifyBooking
               ? 'Le rendez-vous sera annulé : il restera visible en gris dans l’agenda et le créneau sera immédiatement libéré.'
-              : 'Seule la vue Admin peut supprimer définitivement un dossier ou un créneau déjà annulé.'}
+              : canPurgeExternal
+                ? 'Ce rendez-vous issu de Google Agenda peut être supprimé définitivement par l’administration avec archivage dans Google Drive.'
+                : 'Seule la vue Admin peut supprimer définitivement un dossier ou un créneau déjà annulé.'}
           </DialogDescription>
           {canModifyBooking && (
             <div className="grid gap-3">
@@ -370,8 +483,22 @@ export function TeamAppointmentP3({
               <TeamPurgeBooking bookingId={data.bookingId} adminView onDone={() => { setCancelOpen(false); onSaved(); onClose?.(); }} />
             </div>
           )}
-          {adminView && !data.bookingId && data.patientId && (
+          {adminView && !data.bookingId && data.patientId && !isExternalOnly && (
             <TeamPurgePatientDossier patientId={data.patientId} patientName={fullName} adminView onDone={() => { setCancelOpen(false); onSaved(); onClose?.(); }} />
+          )}
+          {canPurgeExternal && data.externalEvent?.googleEventId && externalPracKey && (
+            <TeamPurgeBooking
+              external={{
+                practitioner: externalPracKey,
+                googleEventId: data.externalEvent.googleEventId,
+                title: data.externalEvent.title,
+                start: data.externalEvent.start,
+                end: data.externalEvent.end,
+                ...(data.externalEvent.location ? { location: data.externalEvent.location } : {}),
+              }}
+              adminView={adminView}
+              onDone={() => { setCancelOpen(false); onSaved(); onClose?.(); }}
+            />
           )}
           <Button type="button" variant="medicalOutline" onClick={() => setCancelOpen(false)}>Fermer</Button>
         </DialogContent>

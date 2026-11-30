@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { savedFicheForEvent } from './external-event-fiche';
+import { buildExternalP3Card, parseExternalEventDetails, savedFicheForEvent } from './external-event-fiche';
 
 const fiches = [
   { id: 'a', last_name: 'Ô Coeur du Pied', first_name: 'Agenda', practitioner: 'Peggy', rdv: '2026-11-24T09:00' },
@@ -23,5 +23,83 @@ describe('savedFicheForEvent', () => {
   it('ne choisit pas une identité réattribuée ambiguë', () => {
     const event = { start:'2026-11-26T11:00:00Z', title:'Benoit Moulaert', practitioner:'Lucie' };
     expect(savedFicheForEvent(event,[{id:'a',last_name:'Moulaert',first_name:'Benoit',practitioner:'Sophie'},{id:'b',last_name:'Moulaert',first_name:'Benoit',practitioner:'Peggy'}],true)).toBeNull();
+  });
+  it('extrait téléphone, e-mail et libellé propre depuis un rendez-vous Google Agenda (ex. 24 novembre)', () => {
+    const parsed = parseExternalEventDetails({
+      title: 'Agenda Ô Coeur du Pied / Phone:+32476794309 / Email: agenda.ocdp@gmail.com',
+      description: 'Agenda Ô Coeur du Pied / Phone:+32476794309 / Email: agenda.ocdp@gmail.com',
+      location: '',
+    });
+    expect(parsed.displayName).toBe('Agenda Ô Coeur du Pied');
+    expect(parsed.phone).toBe('+32476794309');
+    expect(parsed.email).toBe('agenda.ocdp@gmail.com');
+    expect(parsed.location).toBe('cabinet');
+  });
+  it('construit une carte H3 unifiée enrichie par la fiche patient pour un rendez-vous Google', () => {
+    const card = buildExternalP3Card(
+      {
+        id: 'ext-1',
+        googleEventId: 'g-1',
+        title: 'Agenda Ô Coeur du Pied / Phone:+32476794309 / Email: agenda.ocdp@gmail.com',
+        start: '2026-11-24T08:00:00Z',
+        end: '2026-11-24T09:00:00Z',
+        allDay: false,
+        practitioner: 'Peggy',
+        description: 'Note test',
+        location: '',
+      },
+      {
+        id: 'p-1',
+        last_name: 'Ô Coeur du Pied',
+        first_name: 'Agendas',
+        practitioner: 'Peggy',
+        record: { naissance: '1976-10-10', tel: '+32476794309', email: 'agenda.ocdp@gmail.com', ficheACompleter: true, source: { rdv: '2026-11-24T09:00' } },
+      },
+    );
+    expect(card.kind).toBe('external');
+    if (card.kind !== 'external') throw new Error('attendu external');
+    expect(card.patientId).toBe('p-1');
+    expect(card.lastName).toBe('Ô Coeur du Pied');
+    expect(card.firstName).toBe('Agendas');
+    expect(card.birthDate).toBe('1976-10-10');
+    expect(card.phone).toBe('+32476794309');
+    expect(card.email).toBe('agenda.ocdp@gmail.com');
+    expect(card.ficheACompleter).toBe(true);
+  });
+  it('conserve les horaires live Google pour un événement externe lié à une réservation', () => {
+    const card = buildExternalP3Card(
+      {
+        id: 'ext-2',
+        googleEventId: 'g-2',
+        bookingId: 'b-1',
+        title: 'Z6 - 1070 - DUPONT Marie',
+        start: '2026-11-25T10:00:00Z',
+        end: '2026-11-25T11:15:00Z',
+        allDay: false,
+        practitioner: 'Lucie',
+        description: '',
+        location: 'Rue Exemple 1, 1070 Anderlecht',
+      },
+      null,
+      {
+        id: 'b-1',
+        starts_at: '2026-11-24T10:00:00Z',
+        ends_at: '2026-11-24T11:15:00Z',
+        practitioner: 'Peggy',
+        first_name: 'Marie',
+        last_name: 'Dupont',
+        birth_date: '1980-05-05',
+        location: 'domicile',
+        address: 'Rue Exemple 1, 1070 Anderlecht',
+        phone: '0470123456',
+        email: 'marie@exemple.be',
+        status: 'confirmed',
+      },
+    );
+    expect(card.kind).toBe('booking');
+    expect(card.bookingId).toBe('b-1');
+    expect(card.startsAt).toBe('2026-11-25T10:00:00Z');
+    expect(card.practitioner).toBe('Lucie');
+    expect(card.phone).toBe('0470123456');
   });
 });

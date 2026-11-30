@@ -31,32 +31,94 @@ export const saveTeamAppointmentComment = createServerFn({ method: 'POST' })
     return { ok: true, comment: updated.data.access_notes ?? '' };
   });
 
+const externalCopySourceSchema = z.object({
+  practitioner: z.enum(['Peggy', 'Lucie', 'Sophie']),
+  startsAt: z.string().datetime({ offset: true }),
+  location: z.enum(['cabinet', 'domicile']),
+  firstName: z.string().trim().min(1).max(120),
+  lastName: z.string().trim().min(1).max(120),
+  birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  phone: z.string().max(40).optional(),
+  email: z.string().email().max(200).optional(),
+  address: z.string().max(400).optional(),
+  accessNotes: z.string().max(500).optional(),
+});
+
 const copySchema = z.object({
-  bookingId: z.string().uuid(),
+  bookingId: z.string().uuid().optional(),
+  externalSource: externalCopySourceSchema.optional(),
   dates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).min(1).max(24),
   sendPatientEmail: z.boolean().default(false),
   force: z.boolean().optional(),
-});
+}).refine((d) => Boolean(d.bookingId || d.externalSource), 'Rendez-vous source requis.');
 
-/** Copies an existing booking to one or more selected dates at the same Brussels local time. */
+/** Copies an existing booking or Google Agenda appointment to one or more selected dates at the same Brussels local time. */
 export const copyTeamAppointmentToDates = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => copySchema.parse(d))
   .handler(async ({ data, context }) => {
-    const { data: team, error: teamError } = await context.supabase.rpc('is_team_member', { _user_id: context.userId });
+    const [{ data: team, error: teamError }, { data: admin }, { data: me }] = await Promise.all([
+      context.supabase.rpc('is_team_member', { _user_id: context.userId }),
+      context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' }),
+      context.supabase.from('team_members').select('display_name').eq('user_id', context.userId).eq('active', true).maybeSingle(),
+    ]);
     if (teamError || !team) throw new Error('Accès équipe refusé.');
-    const { data: admin } = await context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' });
-    const access = await context.supabase.rpc('can_access_booking', { _booking_id: data.bookingId });
-    if (access.error || !access.data) throw new Error('Accès au rendez-vous refusé.');
     if (data.force && !admin) throw new Error('Le forçage est réservé à l’administration.');
 
-    const sourceRes = await context.supabase
-      .from('bookings')
-      .select('id,practitioner,location,starts_at,ends_at,first_name,last_name,birth_date,phone,email,extra_emails,address,sector,access_notes,care,referral,referral_other')
-      .eq('id', data.bookingId)
-      .single();
-    if (sourceRes.error || !sourceRes.data) throw new Error('Rendez-vous source introuvable.');
-    const src = sourceRes.data;
+    let src: {
+      practitioner: string;
+      location: string;
+      starts_at: string;
+      first_name: string;
+      last_name: string;
+      birth_date: string;
+      phone: string;
+      email: string | null;
+      extra_emails: string[] | null;
+      address: string;
+      sector: string | null;
+      access_notes: string | null;
+      care: string | null;
+      referral: string | null;
+      referral_other: string | null;
+    };
+
+    if (data.bookingId) {
+      const access = await context.supabase.rpc('can_access_booking', { _booking_id: data.bookingId });
+      if (access.error || !access.data) throw new Error('Accès au rendez-vous refusé.');
+      const sourceRes = await context.supabase
+        .from('bookings')
+        .select('id,practitioner,location,starts_at,ends_at,first_name,last_name,birth_date,phone,email,extra_emails,address,sector,access_notes,care,referral,referral_other')
+        .eq('id', data.bookingId)
+        .single();
+      if (sourceRes.error || !sourceRes.data) throw new Error('Rendez-vous source introuvable.');
+      src = sourceRes.data;
+    } else if (data.externalSource) {
+      const ext = data.externalSource;
+      if (!admin && me?.display_name?.toLowerCase() !== ext.practitioner.toLowerCase()) {
+        throw new Error('Accès au rendez-vous refusé.');
+      }
+      const todayIso = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels' }).format(new Date());
+      src = {
+        practitioner: ext.practitioner,
+        location: ext.location,
+        starts_at: ext.startsAt,
+        first_name: ext.firstName,
+        last_name: ext.lastName,
+        birth_date: ext.birthDate ?? todayIso,
+        phone: ext.phone?.trim() ?? '',
+        email: ext.email?.trim() || 'agenda.ocdp@gmail.com',
+        extra_emails: [],
+        address: ext.location === 'domicile' ? (ext.address?.trim() || '') : 'Cabinet, Eeuwfeestlaan 6, 1860 Meise',
+        sector: null,
+        access_notes: ext.accessNotes?.trim() || null,
+        care: 'Soin de pédicure médicale',
+        referral: 'Doctoranytime',
+        referral_other: null,
+      };
+    } else {
+      throw new Error('Rendez-vous source introuvable.');
+    }
     const practitioner = src.practitioner === 'Lucie' ? 'Lucie' : src.practitioner === 'Sophie' ? 'Sophie' : 'Peggy';
     const key = practitioner.toLowerCase() as 'peggy' | 'lucie' | 'sophie';
     const location = src.location === 'domicile' ? 'domicile' : 'cabinet';

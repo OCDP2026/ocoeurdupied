@@ -95,6 +95,7 @@ export function TeamWorkspace({userId,children}:{userId:string;children?:React.R
    onSaved={refresh}
    onOpenPatient={openPatientAnamnesis}
    onOpenSavedPatient={id=>{setSearch('');setSavedPatientId(id);setTab('dossiers');}}
+   onCreatePatient={()=>{setTab('nouveau');}}
    onOpenAvailability={id=>{setAvailabilityId(id);setTab('horaires');}}
    onOpenSearch={()=>{setTab('dossiers');}}
   />
