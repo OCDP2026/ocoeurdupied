@@ -128,7 +128,12 @@ export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([req
  if(old?.data&&(old.data.status!=='confirmed'||old.data.operation_id))throw new Error(old.data.status==='cancelled'?'Ce rendez-vous est déjà annulé.':'Une opération est déjà en cours sur ce rendez-vous.');
  if(data.location==='domicile')data.sector=sectorFromAddress(data.address)?.slug??data.sector;
  const duration=appointmentDuration(data.location);
- const start=Date.parse(data.starts);const end=start+duration*60000;
+ const start=Date.parse(data.starts);
+ // Existing appointments keep their stored length (e.g. former 45-minute cabinet slots) while their time and place stay unchanged; the 1 h minimum applies to new or moved slots.
+ const sameTimeAndPlace=!!old?.data&&Date.parse(old.data.starts_at)===start&&old.data.location===data.location;
+ const storedEnd=old?.data?Date.parse(old.data.ends_at):NaN;
+ const end=sameTimeAndPlace&&storedEnd>start?storedEnd:start+duration*60000;
+ const keepStoredOverride=sameTimeAndPlace&&old?.data?.practitioner===data.practitioner;
  const key=data.practitioner.toLowerCase();
  const {hasBookingCalendar}=await import('./google-calendar.server');
  const historicalEdit=!!admin&&!!old?.data&&!old.data.calendar_event_id&&Date.parse(old.data.starts_at)<Date.now()&&start<Date.now()&&data.action==='save';
@@ -144,7 +149,11 @@ const forced=(!!data.force||!!data.historical||historicalEdit)&&!!admin;
  const skipPatientEmail=!!data.skipPatientEmail&&!!admin;
  if(data.force&&!admin)throw new Error('Le forçage est réservé à l’administration.');
  const scheduleChanged = !old?.data || Date.parse(old.data.starts_at)!==start || old.data.practitioner!==data.practitioner || old.data.location!==data.location;
- if(data.action==='save'&&!forced&&scheduleChanged){
+ if(data.action==='save'&&!forced&&scheduleChanged&&sameTimeAndPlace&&old?.data){
+  const {sameTimeReassignmentConflict}=await import('./booking-availability.server');
+  if(await sameTimeReassignmentConflict(key==='lucie'?'lucie':key==='peggy'?'peggy':'sophie',start,end,{bookingId:old.data.id,eventId:old.data.calendar_event_id}))
+   return {ok:false,nextStart:null,error:`${data.practitioner} a déjà un rendez-vous à cette heure. Choisissez une autre praticienne ou une autre heure.`};
+ } else if(data.action==='save'&&!forced&&scheduleChanged){
   const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Brussels'}).format(new Date(start));
   const available=await freeSlots(day,key==='lucie'?'lucie':key==='peggy'?'peggy':'sophie',duration,data.location,{...(old?.data?{bookingId:old.data.id,eventId:old.data.calendar_event_id}:{}),...(data.sector?{sector:data.sector}:{})});
   if(!available.includes(start)) {
@@ -158,7 +167,7 @@ const forced=(!!data.force||!!data.historical||historicalEdit)&&!!admin;
  const managementToken=Array.from(crypto.getRandomValues(new Uint8Array(32))).map(v=>v.toString(16).padStart(2,'0')).join('');
  const managementHash=await hashToken(managementToken);
  const moved=!!old?.data && data.action==='save' && (Date.parse(old.data.starts_at)!==start || old.data.practitioner!==data.practitioner);
- const patch={practitioner:data.practitioner,first_name:data.firstName,last_name:data.lastName,birth_date:data.birthDate,phone:data.phone,email:data.email,address:data.address,location:data.location,starts_at:data.starts,ends_at:new Date(end).toISOString(),sector:data.location==='domicile'?data.sector||null:null,access_notes:data.accessNotes?.trim()||null,extra_emails:data.extraEmails.filter(e=>e!==data.email.toLowerCase()),admin_override:forced,...(data.referral?{referral:data.referral,referral_other:data.referral==='Autre'?data.referralOther||null:null}:{})};
+ const patch={practitioner:data.practitioner,first_name:data.firstName,last_name:data.lastName,birth_date:data.birthDate,phone:data.phone,email:data.email,address:data.address,location:data.location,starts_at:data.starts,ends_at:new Date(end).toISOString(),sector:data.location==='domicile'?data.sector||null:null,access_notes:data.accessNotes?.trim()||null,extra_emails:data.extraEmails.filter(e=>e!==data.email.toLowerCase()),...(keepStoredOverride&&!forced?{}:{admin_override:forced}),...(data.referral?{referral:data.referral,referral_other:data.referral==='Autre'?data.referralOther||null:null}:{})};
  const reserved=old?.data?await context.supabase.from('bookings').update({...(data.action==='save'?patch:{}),status:'changing',operation_id:operation,last_actor_id:context.userId,change_original_start:old.data.starts_at,change_reason:data.changeReason}).eq('id',old.data.id).eq('status','confirmed').is('operation_id',null).select('id').single():await context.supabase.from('bookings').insert({...patch,practitioner:data.practitioner,care:'Soin de pédicure médicale',referral:data.referral??'Doctoranytime',status:'changing',operation_id:operation,last_actor_id:context.userId,management_token_hash:managementHash,change_reason:data.changeReason}).select('id').single();
  if(reserved.error||!reserved.data)throw new Error(refusalMessage(reserved.error?.message??'',forced));
  const id=reserved.data.id;

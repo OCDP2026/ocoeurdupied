@@ -386,6 +386,13 @@
       "when": 1796041118595,
       "tag": "0054_secure_practitioner_destination_validation",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1796050807198,
+      "tag": "0055_keep_existing_appointment_lengths",
+      "breakpoints": true
     }
   ]
 }

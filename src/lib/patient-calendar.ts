@@ -33,12 +33,14 @@ export type ExternalCalendarEvent = {
   unavailability?: boolean;
   googleEventId?: string;
   localWindowId?: string;
+  /** Cancelled in Google (grey colour): shown greyed and no longer blocks the slot. */
+  cancelled?: boolean;
 };
 export function externalCalendarEvents(events: ExternalCalendarEvent[]) {
   return events.map(e => ({
     id: e.id, title: e.title || 'Occupé', start: e.start, end: e.end, allDay: e.allDay,
-    classNames: ['patient-event', 'patient-external', e.practitioner ? `patient-${e.practitioner.toLowerCase()}` : 'patient-central'],
-    extendedProps: { external: true, bookingId:e.bookingId, practitioner: e.practitioner ?? 'Cabinet', statusLabel: e.localWindowId ? 'Indisponibilité enregistrée' : 'Agenda Google', archived: false },
+    classNames: ['patient-event', 'patient-external', e.practitioner ? `patient-${e.practitioner.toLowerCase()}` : 'patient-central', ...(e.cancelled ? ['patient-archived'] : [])],
+    extendedProps: { external: true, bookingId:e.bookingId, practitioner: e.practitioner ?? 'Cabinet', statusLabel: e.cancelled ? 'Annulé' : e.localWindowId ? 'Indisponibilité enregistrée' : 'Agenda Google', archived: Boolean(e.cancelled) },
   }));
 }
 

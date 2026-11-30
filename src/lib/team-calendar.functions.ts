@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { isoDateTimeInput } from './iso-datetime';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import type { ExternalCalendarEvent } from './patient-calendar';
 import { canEditCalendarUnavailability, isCalendarUnavailability } from './external-calendar-policy';
@@ -47,7 +48,7 @@ export const getTeamCalendarEvents = createServerFn({ method: 'POST' }).middlewa
       const key = `${e.iCalUID ?? e.id}|${start}|${e.practitioner ?? ''}`;
       if (seen.has(key)) continue; seen.add(key);
       result.push({ id: `ext-${key}`, title: (e.summary ?? '').slice(0, 200), start, end, allDay: !e.start.dateTime,
-        practitioner: e.practitioner ? names[e.practitioner] ?? null : null, description: (e.description ?? '').slice(0, 2000), location: (e.location ?? '').slice(0, 400), unavailability:isCalendarUnavailability(e.summary??''), ...(e.calendarId&&e.practitioner?{googleEventId:e.id}:{}), ...(source?{bookingId:source.id}:{}) });
+        practitioner: e.practitioner ? names[e.practitioner] ?? null : null, description: (e.description ?? '').slice(0, 2000), location: (e.location ?? '').slice(0, 400), unavailability:isCalendarUnavailability(e.summary??''), ...(e.calendarId&&e.practitioner?{googleEventId:e.id}:{}), ...(source?{bookingId:source.id}:{}), ...('colorId' in e&&e.colorId==='8'&&!isCalendarUnavailability(e.summary??'')?{cancelled:true}:{}) });
     }
     for(const w of windows??[]){
       const practitioner=members?.find(m=>m.id===w.member_id)?.display_name;
@@ -75,7 +76,7 @@ export const searchTeamCalendarEvents = createServerFn({method:'POST'}).middlewa
   });
 
 export const saveGoogleUnavailability = createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
-  .inputValidator(d=>z.union([z.object({allDay:z.literal(false).optional(),practitioner:z.enum(['peggy','lucie','sophie']),eventId:z.string().min(1).max(1024),start:z.string().datetime({offset:true}),end:z.string().datetime({offset:true}),expectedStart:z.string().datetime({offset:true}),expectedEnd:z.string().datetime({offset:true})}),z.object({allDay:z.literal(true),practitioner:z.enum(['peggy','lucie','sophie']),eventId:z.string().min(1).max(1024),start:z.string().date(),end:z.string().date(),expectedStart:z.string().date(),expectedEnd:z.string().date()})]).refine(d=>Date.parse(d.end)>Date.parse(d.start)&&Date.parse(d.end)-Date.parse(d.start)<=62*86400000,'La fin doit suivre le début.').parse(d))
+  .inputValidator(d=>z.union([z.object({allDay:z.literal(false).optional(),practitioner:z.enum(['peggy','lucie','sophie']),eventId:z.string().min(1).max(1024),start:isoDateTimeInput,end:isoDateTimeInput,expectedStart:isoDateTimeInput,expectedEnd:isoDateTimeInput}),z.object({allDay:z.literal(true),practitioner:z.enum(['peggy','lucie','sophie']),eventId:z.string().min(1).max(1024),start:z.string().date(),end:z.string().date(),expectedStart:z.string().date(),expectedEnd:z.string().date()})]).refine(d=>Date.parse(d.end)>Date.parse(d.start)&&Date.parse(d.end)-Date.parse(d.start)<=62*86400000,'La fin doit suivre le début.').parse(d))
   .handler(async({data,context})=>{
     const [{data:allowed},{data:admin},{data:me}]=await Promise.all([
       context.supabase.rpc('is_team_member',{_user_id:context.userId}),

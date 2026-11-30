@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isoDateTimeInput } from './iso-datetime';
 
 export const CALENDAR_ASSIGNMENT_AUDIT = 'réattribution agenda externe · ';
 export const CALENDAR_REASSIGNED_MARKER = '[Réattribution ÔCDP]';
@@ -8,17 +9,17 @@ export function supersededCalendarCopy(copy:CalendarCopy,live:CalendarCopy[]) {
 }
 export const calendarAssignmentSchema = z.object({
   eventId:z.string().min(1).max(1024), source:z.enum(['peggy','lucie','sophie']),
-  target:z.enum(['peggy','lucie','sophie']), expectedStart:z.string().datetime({offset:true}),
-  expectedEnd:z.string().datetime({offset:true}), reason:z.string().trim().min(1).max(500),
+  target:z.enum(['peggy','lucie','sophie']), expectedStart:isoDateTimeInput,
+  expectedEnd:isoDateTimeInput, reason:z.string().trim().min(1).max(500),
 }).refine(d=>d.source!==d.target,'Choisissez une autre praticienne.');
 export const externalAppointmentEditSchema = z.object({
   eventId: z.string().min(1).max(1024),
   source: z.enum(['peggy', 'lucie', 'sophie']),
   target: z.enum(['peggy', 'lucie', 'sophie']),
-  expectedStart: z.string().datetime({ offset: true }),
-  expectedEnd: z.string().datetime({ offset: true }),
-  start: z.string().datetime({ offset: true }),
-  end: z.string().datetime({ offset: true }),
+  expectedStart: isoDateTimeInput,
+  expectedEnd: isoDateTimeInput,
+  start: isoDateTimeInput,
+  end: isoDateTimeInput,
   locationMode: z.enum(['cabinet', 'domicile']),
   address: z.string().trim().max(400),
   locationChanged: z.boolean(),

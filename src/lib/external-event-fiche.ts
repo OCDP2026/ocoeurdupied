@@ -122,6 +122,7 @@ export function buildExternalP3Card(
     email: rec?.email?.trim() || parsed.email,
     comment: rec?.adresseInfo?.trim() || event.description.trim() || null,
     ficheACompleter: Boolean(rec?.ficheACompleter),
+    archived: Boolean(event.cancelled),
     externalEvent: event,
   };
 }

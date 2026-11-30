@@ -201,3 +201,37 @@ export async function freeSlotsBatch(
   }
   return out;
 }
+
+/**
+ * Same-time reassignment check: real overlap with the target practitioner's live Google events and
+ * saved bookings, without re-imposing the newer 1 h minimum on appointments that already exist.
+ */
+export async function sameTimeReassignmentConflict(
+  practitioner: PractitionerId,
+  start: number,
+  end: number,
+  exclude: { bookingId: string; eventId?: string | null },
+): Promise<boolean> {
+  const { listEvents } = await import("./google-calendar.server");
+  const events = await listEvents(new Date(start - 86400000).toISOString(), new Date(end + 86400000).toISOString());
+  const calendarBusy = events
+    .filter((e) => calendarEventBlocks(e, practitioner))
+    .filter((e) => !exclude.eventId || ![e.id, e.id.replace(/ocdp$/, '')].includes(exclude.eventId))
+    .some((e) => {
+      const s = e.start.dateTime ? Date.parse(e.start.dateTime) : e.start.date ? brusselsToUtc(e.start.date, 0) : NaN;
+      const f = e.end.dateTime ? Date.parse(e.end.dateTime) : e.end.date ? brusselsToUtc(e.end.date, 0) : NaN;
+      return s < end && f > start;
+    });
+  if (calendarBusy) return true;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin
+    .from("bookings")
+    .select("id,practitioner")
+    .neq("status", "cancelled")
+    .neq("id", exclude.bookingId)
+    .is("purged_at", null)
+    .lt("starts_at", new Date(end).toISOString())
+    .gt("ends_at", new Date(start).toISOString());
+  if (error) throw new Error("Réservations indisponibles");
+  return (data ?? []).some((b) => b.practitioner.trim().toLowerCase() === practitioner);
+}

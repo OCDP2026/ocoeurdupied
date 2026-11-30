@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { isoDateTimeInput } from './iso-datetime';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { appointmentDuration, brusselsToUtc, practitioners, timeToMinutes } from './booking-rules';
 import { googleEventTitle } from './appointment-title';
@@ -33,7 +34,7 @@ export const saveTeamAppointmentComment = createServerFn({ method: 'POST' })
 
 const externalCopySourceSchema = z.object({
   practitioner: z.enum(['Peggy', 'Lucie', 'Sophie']),
-  startsAt: z.string().datetime({ offset: true }),
+  startsAt: isoDateTimeInput,
   location: z.enum(['cabinet', 'domicile']),
   firstName: z.string().trim().min(1).max(120),
   lastName: z.string().trim().min(1).max(120),

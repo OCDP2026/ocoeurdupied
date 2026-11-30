@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { CALENDAR_ASSIGNMENT_AUDIT,calendarAssignmentSchema,externalAppointmentEditSchema,readCalendarAssignment } from './calendar-assignment';
 import { practitioners } from './booking-rules';
 import { canReassignPractitioner } from './practitioner-assignment';
+import { isoDateTimeInput } from './iso-datetime';
 
 export const reassignExternalAppointment=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>calendarAssignmentSchema.parse(d)).handler(async({data,context})=>{
   const [{data:member},{data:admin,error},actor]=await Promise.all([context.supabase.rpc('is_team_member',{_user_id:context.userId}),context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'}),context.supabase.from('team_members').select('display_name').eq('user_id',context.userId).eq('active',true).maybeSingle()]);
@@ -112,3 +113,42 @@ export const getExternalAssignmentHistory=createServerFn({method:'POST'}).middle
   if(rows.error)throw new Error('Historique des réattributions inaccessible.');
   return (rows.data??[]).flatMap(row=>{const entry=readCalendarAssignment(row.action);if(!entry||entry.state!=='completed'||(data.eventId&&entry.eventId!==data.eventId))return [];if(!admin&&entry.source!==own&&entry.target!==own)return [];const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Brussels'}).format(new Date(entry.start));if((data.from&&date<data.from)||(data.until&&date>data.until))return [];return [{...entry,id:row.id,actor:row.actor_name,at:row.created_at}];});
 });
+const externalCancelSchema = z.object({
+  practitioner: z.enum(['peggy', 'lucie', 'sophie']),
+  eventId: z.string().min(1).max(1024),
+  expectedStart: isoDateTimeInput,
+  reason: z.string().trim().min(1, 'Veuillez préciser le motif de l’annulation.').max(500),
+});
+
+/** Cancels a Google Agenda appointment for its own practitioner or an admin: grey and non-blocking, notes and attachments untouched. */
+export const cancelExternalAppointment = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => externalCancelSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const [{ data: member }, { data: admin, error }, actor] = await Promise.all([
+      context.supabase.rpc('is_team_member', { _user_id: context.userId }),
+      context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' }),
+      context.supabase.from('team_members').select('display_name').eq('user_id', context.userId).eq('active', true).maybeSingle(),
+    ]);
+    if (!member || error || !canReassignPractitioner(Boolean(admin), actor.data?.display_name, data.practitioner)) {
+      throw new Error('Vous pouvez annuler uniquement vos propres rendez-vous.');
+    }
+    const { getCalendarEvent, patchEvent } = await import('./google-calendar.server');
+    const current = await getCalendarEvent(data.practitioner, data.eventId);
+    if (current.colorId === '8') return { ok: true, alreadyCancelled: true };
+    if (Date.parse(current.start.dateTime ?? current.start.date ?? '') !== Date.parse(data.expectedStart)) {
+      throw new Error('Ce rendez-vous a été modifié entre-temps. Rechargez l’agenda.');
+    }
+    await patchEvent(data.practitioner, data.eventId, { colorId: '8', transparency: 'transparent' });
+    const title = (current.summary ?? 'Rendez-vous').split(/\s*\/\s*(?:Phone|Email):/i)[0] ?? 'Rendez-vous';
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const audit = await supabaseAdmin.from('dossier_audit').insert({
+      actor_id: context.userId,
+      actor_name: actor.data?.display_name ?? 'Administration',
+      action: `annulation agenda externe · ${title} · ${data.practitioner} · ${data.expectedStart} · motif : ${data.reason}`,
+    });
+    if (audit.error) throw new Error('Rendez-vous annulé, mais la trace d’audit n’a pas pu être enregistrée.');
+    const { notifyAgendaChange } = await import('./agenda-notification.server');
+    await notifyAgendaChange('annulation', crypto.randomUUID(), data.practitioner, data.expectedStart);
+    return { ok: true, alreadyCancelled: false };
+  });

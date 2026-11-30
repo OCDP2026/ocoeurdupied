@@ -201,6 +201,7 @@ export function ExternalAppointmentEditor({
                     className="input"
                     value={address}
                     onChange={setAddress}
+                    presets={initialAddress.trim() ? [{ street: initialAddress.trim(), postalCode: '', city: '' }] : []}
                     onPick={(a) => setAddress([a.street, `${a.postalCode} ${a.city}`.trim()].filter(Boolean).join(', '))}
                   />
                 </Field>

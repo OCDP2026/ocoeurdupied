@@ -36,6 +36,7 @@ import {
 } from '@/lib/appointment-share';
 import { practitionerTone } from '@/lib/timetree-agenda';
 import { resendTeamAppointmentEmail, saveTeamAppointment } from '@/lib/team-appointments.functions';
+import { cancelExternalAppointment } from '@/lib/calendar-assignment.functions';
 import { saveTeamAppointmentComment } from '@/lib/team-appointment-actions.functions';
 import { supabase } from '@/integrations/supabase/client';
 import { formatUserErrorMessage, normalizeIsoDatetime } from '@/lib/user-error-message';
@@ -84,6 +85,7 @@ export function TeamAppointmentP3({
   const saveCommentFn = useServerFn(saveTeamAppointmentComment);
   const saveAppointmentFn = useServerFn(saveTeamAppointment);
   const resendEmailFn = useServerFn(resendTeamAppointmentEmail);
+  const cancelExternalFn = useServerFn(cancelExternalAppointment);
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -144,7 +146,8 @@ export function TeamAppointmentP3({
       : undefined;
   const canCopyDates = canModifyBooking || Boolean(externalCopySource);
   const canPurgeExternal = Boolean(adminView && isExternalOnly && data.externalEvent?.googleEventId && externalPracKey);
-  const canDeleteAction = canModifyBooking || canPurgeExternal || (adminView && Boolean(data.bookingId || data.patientId));
+  const canCancelExternal = Boolean(isExternalOnly && !data.archived && data.startsAt && data.externalEvent?.googleEventId && externalPracKey && !data.externalEvent?.unavailability && !data.externalEvent?.allDay);
+  const canDeleteAction = canModifyBooking || canCancelExternal || canPurgeExternal || (adminView && Boolean(data.bookingId || data.patientId));
   const canSaveComment = Boolean(data.bookingId || data.patientId);
 
   const handlePatientAction = () => {
@@ -180,6 +183,26 @@ export function TeamAppointmentP3({
       }
     } catch (e) {
       setErrorMsg(formatUserErrorMessage(e, 'Le commentaire n’a pas pu être enregistré.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCancelExternal = async () => {
+    const event = data.externalEvent;
+    if (!event?.googleEventId || !externalPracKey || !data.startsAt) return;
+    if (!cancelReason.trim()) { setErrorMsg('Précisez le motif de l’annulation.'); return; }
+    setBusy(true);
+    setErrorMsg('');
+    setStatusMsg('');
+    try {
+      await cancelExternalFn({ data: { practitioner: externalPracKey, eventId: event.googleEventId, expectedStart: data.startsAt, reason: cancelReason.trim() } });
+      setCancelOpen(false);
+      setStatusMsg('Rendez-vous annulé : créneau libéré et conservé en gris dans l’agenda.');
+      onSaved();
+      onClose?.();
+    } catch (e) {
+      setErrorMsg(formatUserErrorMessage(e, 'L’annulation du rendez-vous n’a pas pu aboutir. Réessayez.'));
     } finally {
       setBusy(false);
     }
@@ -467,7 +490,7 @@ export function TeamAppointmentP3({
         <DialogContent className="patient-calendar-dialog">
           <DialogTitle>Supprimer ce rendez-vous</DialogTitle>
           <DialogDescription>
-            {canModifyBooking
+            {canModifyBooking || canCancelExternal
               ? 'Le rendez-vous sera annulé : il restera visible en gris dans l’agenda et le créneau sera immédiatement libéré.'
               : canPurgeExternal
                 ? 'Ce rendez-vous issu de Google Agenda peut être supprimé définitivement par l’administration avec archivage dans Google Drive.'
@@ -477,6 +500,14 @@ export function TeamAppointmentP3({
             <div className="grid gap-3">
               <ChangeReasonPicker label="Motif de la suppression" reasons={TEAM_CHANGE_REASONS} onChange={setCancelReason} />
               <Button type="button" variant="destructive" disabled={busy || !cancelReason.trim()} onClick={() => void handleCancelBooking()}>
+                {busy ? 'Annulation…' : 'Confirmer la suppression (laisser en gris)'}
+              </Button>
+            </div>
+          )}
+          {canCancelExternal && (
+            <div className="grid gap-3">
+              <ChangeReasonPicker label="Motif de la suppression" reasons={TEAM_CHANGE_REASONS} onChange={setCancelReason} />
+              <Button type="button" variant="destructive" disabled={busy || !cancelReason.trim()} onClick={() => void handleCancelExternal()}>
                 {busy ? 'Annulation…' : 'Confirmer la suppression (laisser en gris)'}
               </Button>
             </div>
