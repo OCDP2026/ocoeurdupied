@@ -19,3 +19,5 @@
 - Search saved identities and provider reservations separately; create « Fiche à compléter » identities only from Doctoranytime confirmation e-mails (idempotent per e-mail, name/birth-date dedupe), never from calendar-only events, which lack birth dates.
 - Preserve an entered house number when completing a street-only address suggestion.
 - Read-only provider agenda events open their matching saved fiche (same Brussels start and practitioner, else full name in title) for editing; the event time itself stays managed by its source.
+- Ma compta reads authorized bookings and accounts together, counts only non-cancelled care explicitly marked performed, and compares matching Brussels periods with N-1.
+- Forgotten past care uses the authenticated create_completed_care operation for the assigned practitioner or an admin; it writes no Google event or email and retains duplicate and single-chair guards.

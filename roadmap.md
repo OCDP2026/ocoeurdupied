@@ -1,3 +1,12 @@
+## Corrections du 30 novembre — raccourcis RDV et « Ma compta »
+- [x] Raccourcis de l’onglet « 2 RDV » : ouvrir et faire défiler directement vers date/heure, praticienne, adresse ou nouveau RDV.
+- [x] Retirer les actions vertes et les exports PDF du bas de la fiche ; suppression définitive visible uniquement en vue Admin.
+- [x] Renommer « Enregistrer le rdv » en « Enregistrer la modification », afficher le motif dès un changement et ordonner l’annulation en étapes claires.
+- [x] Renommer « Ma facturation » en « Ma compta », filtrer Admin par praticienne et ajouter les totaux Jour/Semaine/Mois/Année avec comparaison N-1.
+- [x] Ajouter l’import guidé des soins de l’agenda, l’ajout d’un soin passé oublié sans Google/e-mail et les cartes mensuelles modifiables (montant, 20 %, net et encaissement).
+- [x] Conserver exports CSV/Excel/PDF et vérifier les droits, les calculs et l’affichage GSM/PC sans modifier de données réelles pendant les essais.
+- Vérifié connecté sur GSM (390 px) et PC (1280 px) avec la fiche TEST Jules : focus date/heure, praticienne, adresse, création RDV, annulation non confirmée, quatre totaux, import guidé ouvert, formulaire de soin oublié ouvert et export CSV téléchargé. 292 tests réussis, aucune sauvegarde de montant ou de soin, aucun dossier réel modifié, aucun e-mail. Contrôles d’accès et de soin passé relus dans la base. Non publié.
+
 ## Corrections du 30 novembre — annulation « ⋮ » et fiche RDV mobile (A–C, F–F3)
 - [x] Annulation depuis le menu « ⋮ » : acceptation/normalisation des dates ISO avec fuseau et reprise serveur du créneau existant sans erreur technique JSON.
 - [x] Bouton « Patient » ouvre directement l’anamnèse podologique du patient ; bouton « Galerie photo du patient » retiré sous les onglets.

@@ -58,7 +58,6 @@ function Dossier({ bookingId }: { bookingId: string }) {
   const [pastDate, setPastDate] = useState(visitToday());
   const [chooseVisit, setChooseVisit] = useState(false);
   const [paymentVersion, setPaymentVersion] = useState(0);
-  const [sendAfterSave, setSendAfterSave] = useState(false);
   const [patient, setPatient] = useState<Patient | null>(null);
   const [version, setVersion] = useState(0);
   const [step, setStep] = useState(0);
@@ -113,7 +112,7 @@ function Dossier({ bookingId }: { bookingId: string }) {
     const clawError = clawLocalisationError(patient.visits);
     if (clawError) { setError(clawError); setStep(2); return false; }
     setBusy(true); setError("");
-    try { const stored = await storeClinicalPhotos(patient, bookingId); const result = await save({ data: { bookingId, version, dossier: stored } }); setPatient(await loadClinicalPhotos(stored)); setVersion(result.version); setDirty(false); setNotice(result.driveArchived ? "Fiche enregistrée et archivée dans Google Drive." : "Fiche enregistrée. La copie Google Drive sera réessayée à la prochaine ouverture ou sauvegarde."); if(sendAfterSave){await exportPdf({data:{bookingId,email:true}});setNotice('Fiche enregistrée et PDF envoyé au patient.');} return true; }
+    try { const stored = await storeClinicalPhotos(patient, bookingId); const result = await save({ data: { bookingId, version, dossier: stored } }); setPatient(await loadClinicalPhotos(stored)); setVersion(result.version); setDirty(false); setNotice(result.driveArchived ? "Fiche enregistrée et archivée dans Google Drive." : "Fiche enregistrée. La copie Google Drive sera réessayée à la prochaine ouverture ou sauvegarde."); return true; }
     catch (e) { setError(formatUserErrorMessage(e, "Enregistrement impossible.")); return false; }
     finally { setBusy(false); }
   };
@@ -164,8 +163,6 @@ function Dossier({ bookingId }: { bookingId: string }) {
     {error && <p role="alert" className="text-destructive">{error}</p>}{notice && <p role="status">{notice}</p>}
     <div className="anamnesis-savebar"><Button variant="medical" size="lg" className="anamnesis-save-button" disabled={busy || !dirty} onClick={() => void saveNow()}>{busy ? "Enregistrement…" : "Enregistrer la fiche"}</Button><p className="self-center text-sm">{dirty ? "Modifications non enregistrées." : "Fiche à jour."}</p></div>
     {pendingStep !== null && <div className="anamnesis-reminder" role="dialog" aria-modal="true" aria-label="Rappel d’enregistrement"><div><p className="font-semibold">Vous n’avez pas encore enregistré la fiche.</p><p className="text-sm">Voulez-vous enregistrer avant de continuer ?</p><div className="flex flex-wrap gap-2 mt-3"><Button variant="medical" onClick={async () => { const n = pendingStep; if (await saveNow()) { setPendingStep(null); setStep(n); window.scrollTo({ top: 0 }); } }}>Enregistrer et continuer</Button><Button variant="medicalOutline" onClick={() => { const n = pendingStep; setPendingStep(null); setStep(n); window.scrollTo({ top: 0 }); }}>Continuer sans enregistrer</Button></div></div></div>}
-    <label className="flex items-center gap-3"><input type="checkbox" checked={sendAfterSave} onChange={e=>setSendAfterSave(e.target.checked)}/>Envoyer le PDF au patient après l’enregistrement · {patient.email || 'E-mail manquant'}</label>
-    <div className="flex flex-wrap gap-3"><Button variant="medicalOutline" disabled={busy||dirty} onClick={async()=>{setBusy(true);try{const r=await exportPdf({data:{bookingId,email:false}});window.open(r.url,'_blank','noopener,noreferrer');}catch(e){setError(e instanceof Error?e.message:'Export impossible.');}finally{setBusy(false);}}}>Télécharger l’anamnèse PDF</Button><Button variant="medicalOutline" disabled={busy||dirty||!patient.email} onClick={async()=>{setBusy(true);try{await exportPdf({data:{bookingId,email:true}});setNotice('PDF envoyé au patient.');}catch(e){setError(e instanceof Error?e.message:'Envoi impossible.');}finally{setBusy(false);}}}>Envoyer l’anamnèse par e-mail</Button></div>
     {isAdmin && <div className="border-t border-border pt-4"><TeamPurgePatientDossier bookingId={bookingId} patientName={`${patient.nom.toUpperCase()} ${patient.prenom}`} adminView onDone={() => void navigate({ to: "/admin" })} /></div>}
 
   </div>;

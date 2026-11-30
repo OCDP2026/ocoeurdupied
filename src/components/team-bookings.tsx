@@ -1,21 +1,38 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Download, Save } from "lucide-react";
+import { CalendarPlus, Download, Save, Upload } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { saveBookingAccount } from "@/lib/team-accounts.functions";
+import { getAccountingBookings, saveBookingAccount } from "@/lib/team-accounts.functions";
 import { chargeCents, csvCell, defaultAccount, type AccountValues } from "@/lib/accounting";
-import { getTeamPeriod } from '@/lib/team-workspace.functions';
-import { downloadTeamBlob, exportTeamPdf, exportTeamExcel } from '@/lib/team-exports';
-import { PatientCheckout } from './patient-checkout';
+import { downloadTeamBlob, exportTeamPdf, exportTeamExcel } from "@/lib/team-exports";
+import { brusselsDateKey, buildAccountingHighlights, monthBounds, paymentMethodLabel } from "@/lib/accounting-dashboard";
+import { PatientCheckout } from "./patient-checkout";
+import { TeamForgottenCare } from "./team-forgotten-care";
 
-type Booking = Awaited<ReturnType<typeof getTeamPeriod>>['bookings'][number];
-type Audit = { id: string; action: string; actor_name: string; created_at: string; old_start: string | null; new_start: string | null;change_reason:string|null };
+type AccountingData = Awaited<ReturnType<typeof getAccountingBookings>>;
+type Booking = AccountingData["bookings"][number];
+type StoredAccount = AccountingData["accounts"][number];
+type PaymentMethod = "cash" | "payconiq" | "transfer" | "invoice";
+type AccountDraft = AccountValues & { payment_method: PaymentMethod | "" };
+type Audit = { id: string; action: string; actor_name: string; created_at: string; old_start: string | null; new_start: string | null; change_reason: string | null };
 const date = new Intl.DateTimeFormat("fr-BE", { timeZone: "Europe/Brussels", dateStyle: "short", timeStyle: "short" });
 const euros = (cents: number) => (cents / 100).toLocaleString("fr-BE", { style: "currency", currency: "EUR" });
+const birth = (value: string) => new Date(`${value}T12:00:00`).toLocaleDateString("fr-BE");
+const accountDraft = (location: string, row?: StoredAccount): AccountDraft => ({
+  ...defaultAccount(location),
+  ...(row ? {
+    amount_cents: row.amount_cents,
+    charge_mode: row.charge_mode === "fixed" ? "fixed" : "percentage",
+    commission_percent: Number(row.commission_percent),
+    rent_cents: row.rent_cents,
+    performed: row.performed,
+  } : {}),
+  payment_method: row?.payment_method === "cash" || row?.payment_method === "payconiq" || row?.payment_method === "transfer" || row?.payment_method === "invoice" ? row.payment_method : "",
+});
 
 export function BookingHistory({ bookingId }: { bookingId: string }) {
   const [rows, setRows] = useState<Audit[]>([]);
@@ -35,7 +52,7 @@ export function BookingHistory({ bookingId }: { bookingId: string }) {
     {error && <p role="alert">{error}</p>}
     {!error && rows.length === 0 && <p>Aucune action enregistrée depuis la mise en place de l’historique.</p>}
     <ol className="grid gap-3">{rows.map(row => <li key={row.id} className="border-l-2 border-border pl-3">
-      <p>{row.action} · <strong>{row.actor_name}</strong></p>{row.change_reason&&<p>Raison : {row.change_reason}</p>}
+      <p>{row.action} · <strong>{row.actor_name}</strong></p>{row.change_reason && <p>Raison : {row.change_reason}</p>}
       <p className="text-sm text-muted-foreground">{date.format(new Date(row.created_at))}</p>
       {row.old_start && row.new_start && row.old_start !== row.new_start && <p className="text-sm">{date.format(new Date(row.old_start))} → {date.format(new Date(row.new_start))}</p>}
     </li>)}</ol>
@@ -43,101 +60,209 @@ export function BookingHistory({ bookingId }: { bookingId: string }) {
 }
 
 export function TeamBookings({ selectedName }: { selectedName?: string | undefined } = {}) {
-  const load = useServerFn(getTeamPeriod);
-  const [month] = useState(() => new Intl.DateTimeFormat("fr-CA", { year: "numeric", month: "2-digit", timeZone: "Europe/Brussels" }).format(new Date()));
-  const [bookings, setBookings] = useState<Booking[]>([]);
-  const [accounts, setAccounts] = useState<Record<string, AccountValues>>({});
-  
-  const [from,setFrom]=useState(`${month}-01`);
-  const [until,setUntil]=useState(new Date(Number(month.slice(0,4)),Number(month.slice(5)),0).toLocaleDateString('en-CA'));
-  const [selected,setSelected]=useState<string[]>([]);
-  const [exporting,setExporting]=useState(false);
-  const [importRows,setImportRows]=useState<{booking_id:string;amount_cents:number;commission_percent:number;rent_cents:number;charge_mode:'fixed'|'percentage';performed:boolean}[]>([]);
-  const saveImport=useServerFn(saveBookingAccount);
+  const load = useServerFn(getAccountingBookings);
+  const saveImport = useServerFn(saveBookingAccount);
+  const [today] = useState(() => brusselsDateKey(new Date()));
+  const initialMonth = today.slice(0, 7);
+  const initialRange = monthBounds(initialMonth);
+  const [month, setMonth] = useState(initialMonth);
+  const [from, setFrom] = useState(initialRange.from);
+  const [until, setUntil] = useState(initialRange.until);
+  const [practitionerFilter, setPractitionerFilter] = useState("");
+  const [allBookings, setAllBookings] = useState<Booking[]>([]);
+  const [accounts, setAccounts] = useState<Record<string, AccountDraft>>({});
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importSelection, setImportSelection] = useState<string[]>([]);
+  const [importMessage, setImportMessage] = useState("");
+  const [importRows, setImportRows] = useState<{ booking_id: string; amount_cents: number; commission_percent: number; rent_cents: number; charge_mode: "fixed" | "percentage"; performed: boolean; payment_method?: PaymentMethod }[]>([]);
+  const activePractitioner = selectedName || practitionerFilter;
+
   const refresh = useCallback(async () => {
     setLoading(true); setError("");
+    const currentYear = Number(today.slice(0, 4));
+    const overviewFrom = from < `${currentYear - 1}-01-01` ? from : `${currentYear - 1}-01-01`;
+    const overviewUntil = until > `${currentYear}-12-31` ? until : `${currentYear}-12-31`;
     try {
-      const resultPeriod = await load({ data: { from, until, practitioners: selectedName ? [selectedName] : selected } });
-      const rows = resultPeriod.bookings;
-      const ids = rows.map(b => b.id);
-      const result = ids.length ? await supabase.from("booking_accounts").select("*").in("booking_id", ids) : { data: [], error: null };
-      if (result.error) throw new Error("Les prestations n’ont pas pu être chargées.");
-      const values: Record<string, AccountValues> = {};
-      for (const row of rows) values[row.id] = defaultAccount(row.location);
-      for (const account of result.data ?? []) values[account.booking_id] = { amount_cents: account.amount_cents, charge_mode: account.charge_mode === "fixed" ? "fixed" : "percentage", commission_percent: Number(account.commission_percent), rent_cents: account.rent_cents, performed: account.performed };
-      setBookings(rows); setAccounts(values);
-    } catch (e) { setBookings([]); setAccounts({}); setError(e instanceof Error ? e.message : "Chargement impossible."); }
-    finally { setLoading(false); }
-  }, [load, from,until,selectedName,selected]);
+      const result = await load({ data: { from: overviewFrom, until: overviewUntil, practitioners: activePractitioner ? [activePractitioner] : [] } });
+      const values: Record<string, AccountDraft> = {};
+      for (const booking of result.bookings) values[booking.id] = accountDraft(booking.location);
+      for (const account of result.accounts) values[account.booking_id] = accountDraft(result.bookings.find(b => b.id === account.booking_id)?.location ?? "cabinet", account);
+      setAllBookings(result.bookings); setAccounts(values);
+    } catch (cause) {
+      setAllBookings([]); setAccounts({}); setError(cause instanceof Error ? cause.message : "Chargement impossible.");
+    } finally { setLoading(false); }
+  }, [load, from, until, activePractitioner, today]);
   useEffect(() => { void refresh(); }, [refresh]);
-  const shown = bookings.filter(b => !selectedName || b.practitioner.toLowerCase()===selectedName.toLowerCase());
 
-  const completed = shown.filter(b => accounts[b.id]?.performed && b.status !== "cancelled");
+  const shown = allBookings.filter(b => {
+    const day = brusselsDateKey(b.starts_at);
+    return day >= from && day <= until;
+  });
+  const listRows = shown.filter(b => b.status !== "cancelled");
+  const completed = listRows.filter(b => accounts[b.id]?.performed);
   const total = completed.reduce((sum, b) => sum + (accounts[b.id]?.amount_cents ?? 0), 0);
   const charges = completed.reduce((sum, b) => sum + chargeCents(accounts[b.id] ?? defaultAccount(b.location)), 0);
-  const headers=["Référence", "Date", "Patient", "Praticienne", "Lieu", "Situation", "Soin réalisé", "Montant EUR", "Commission ou loyer", "Pourcentage", "Charge EUR", "Solde EUR"];
-  function exportRows() { return shown.map(b => {
-      const a = accounts[b.id] ?? defaultAccount(b.location);
-      return [b.id,date.format(new Date(b.starts_at)), `${b.last_name} ${b.first_name}`, b.practitioner, b.location, b.status === "cancelled" ? "Annulé" : "Prévu", a.performed ? "Oui" : "Non", (a.amount_cents / 100).toFixed(2), a.charge_mode === "fixed" ? "Loyer fixe" : "Commission", a.charge_mode === "fixed" ? "" : a.commission_percent, (chargeCents(a) / 100).toFixed(2), ((a.amount_cents - chargeCents(a)) / 100).toFixed(2)];
-    }); }
-  function download() { downloadTeamBlob(new Blob(['\uFEFF'+[headers,...exportRows()].map(line=>line.map(csvCell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),`prestations-${from}-${until}.csv`); }
-  return <section className="billing-workspace grid gap-5" aria-labelledby="team-bookings-title">
-    <h2 id="team-bookings-title">Facturation</h2>
-    <div className="billing-filters">
-      <div className="grid gap-1"><Label htmlFor="account-from">Du</Label><Input id="account-from" type="date" value={from} onChange={e=>setFrom(e.target.value)} /></div>
-      <div className="grid gap-1"><Label htmlFor="account-until">Au (inclus)</Label><Input id="account-until" type="date" min={from} value={until} onChange={e=>setUntil(e.target.value)} /></div>
-      {!selectedName && <fieldset className="flex flex-wrap gap-3"><legend>Praticiennes</legend>{['Peggy','Lucie','Sophie'].map(n=><label key={n} className="planning-person flex items-center gap-2" data-person={n.toLowerCase()}><input type="checkbox" checked={selected.includes(n)} onChange={e=>setSelected(e.target.checked?[...selected,n]:selected.filter(p=>p!==n))} />{n}</label>)}</fieldset>}
-      <Button size="sm" className="billing-export" variant="medicalOutline" onClick={download} disabled={loading || !!error || !shown.length}><Download />CSV</Button>
-      <Button size="sm" className="billing-export" variant="medicalOutline" disabled={exporting||loading||!!error||!shown.length} onClick={async()=>{setExporting(true);try{await exportTeamExcel(headers,exportRows(),`prestations-${from}-${until}.xlsx`);}catch{setError('Le téléchargement Excel a échoué.');}finally{setExporting(false);}}}><Download />Excel</Button>
-      <Button size="sm" className="billing-export" variant="medicalOutline" disabled={exporting||loading||!!error||!shown.length} onClick={async()=>{setExporting(true);try{await exportTeamPdf(`Facturation · ${from} au ${until}`,headers.filter((_,i)=>i!==0),exportRows().map(r=>r.slice(1)),`prestations-${from}-${until}.pdf`);}catch{setError('Le téléchargement PDF a échoué.');}finally{setExporting(false);}}}><Download />PDF</Button>
-      <Label className="grid gap-2">Importer un tableau CSV ou Excel<Input type="file" accept=".csv,.xlsx" onChange={async e=>{
-        const file=e.target.files?.[0];if(!file)return;setError('');setImportRows([]);
-        try{
-          let matrix:unknown[][]=[];
-          if(file.name.toLowerCase().endsWith('.xlsx')){const {default:ExcelJS}=await import('exceljs');const wb=new ExcelJS.Workbook();await wb.xlsx.load(await file.arrayBuffer());const sheet=wb.worksheets[0];if(!sheet)throw new Error();sheet.eachRow(row=>{matrix.push(Array.from({length:12},(_,i)=>row.getCell(i+1).value));});}
-          else{const {default:Papa}=await import('papaparse');const parsed=Papa.parse<string[]>(await file.text(),{delimiter:';',skipEmptyLines:true});if(parsed.errors.length)throw new Error();matrix=parsed.data;}
-          if(String(matrix[0]?.[0]).replace(/^\uFEFF/,'')!=='Référence')throw new Error();
-          const values=matrix.slice(1).map(r=>{const id=String(r[0]);if(!shown.some(b=>b.id===id))throw new Error();const numeric=(v:unknown)=>{const n=Number(String(v).replace(',','.'));if(!Number.isFinite(n)||n<0)throw new Error();return n;};const mode=r[8]==='Loyer fixe'?'fixed' as const:'percentage' as const;const amount=Math.round(numeric(r[7])*100);const rate=mode==='fixed'?0:numeric(r[9]);if(rate>100||amount>10000000)throw new Error();return {booking_id:id,amount_cents:amount,commission_percent:rate,rent_cents:mode==='fixed'?Math.round(numeric(r[10])*100):0,charge_mode:mode,performed:r[6]==='Oui'};});
-          if(new Set(values.map(v=>v.booking_id)).size!==values.length)throw new Error();setImportRows(values);
-        }catch{setError('Import refusé : utilisez un tableau exporté depuis cette période, avec des références et montants valides.');}
-        e.target.value='';
-      }} /></Label>
-      {!!importRows.length&&<div className="grid gap-3"><p>{importRows.length} prestations à importer. Les réservations et les agendas ne seront pas modifiés.</p><Button variant="medical" disabled={exporting} onClick={async()=>{setExporting(true);let done=0;try{for(const row of importRows){await saveImport({data:row});done++;}setImportRows([]);await refresh();}catch{setError(`${done} prestations enregistrées. Import interrompu : vérifiez votre accès avant de reprendre.`);setImportRows(prev=>prev.slice(done));}finally{setExporting(false);}}}>Confirmer l’import des montants</Button><Button variant="medicalOutline" onClick={()=>setImportRows([])}>Annuler l’import</Button></div>}
+  const highlights = buildAccountingHighlights(allBookings, accounts, today);
+  const importCandidates = listRows.filter(b => !accounts[b.id]?.performed && Date.parse(b.starts_at) <= Date.now());
+  const headers = ["Référence", "Date", "Patient", "Praticienne", "Lieu", "Situation", "Soin réalisé", "Montant EUR", "Commission ou loyer", "Pourcentage", "Charge EUR", "Solde EUR", "Encaissement", "Adresse"];
+
+  function exportRows() {
+    return listRows.map(b => {
+      const a = accounts[b.id] ?? accountDraft(b.location);
+      return [b.id, date.format(new Date(b.starts_at)), `${b.last_name} ${b.first_name}`, b.practitioner, b.location, "Prévu", a.performed ? "Oui" : "Non", (a.amount_cents / 100).toFixed(2), a.charge_mode === "fixed" ? "Loyer fixe" : "Commission", a.charge_mode === "fixed" ? "" : a.commission_percent, (chargeCents(a) / 100).toFixed(2), ((a.amount_cents - chargeCents(a)) / 100).toFixed(2), paymentMethodLabel(a.payment_method), b.address];
+    });
+  }
+  function download() {
+    downloadTeamBlob(new Blob(["\uFEFF" + [headers, ...exportRows()].map(line => line.map(csvCell).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" }), `ma-compta-${from}-${until}.csv`);
+  }
+  function chooseMonth(value: string) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) return;
+    const range = monthBounds(value); setMonth(value); setFrom(range.from); setUntil(range.until);
+  }
+  async function importAgendaCare() {
+    setExporting(true); setError(""); setImportMessage("");
+    let done = 0;
+    try {
+      for (const id of importSelection) {
+        const booking = listRows.find(b => b.id === id);
+        if (!booking) continue;
+        const draft = accounts[id] ?? accountDraft(booking.location);
+        await saveImport({ data: {
+          booking_id: id,
+          amount_cents: draft.amount_cents,
+          charge_mode: draft.charge_mode,
+          commission_percent: draft.commission_percent,
+          rent_cents: draft.rent_cents,
+          performed: true,
+          ...(draft.payment_method ? { payment_method: draft.payment_method } : {}),
+        } });
+        done++;
+      }
+      setImportMessage(`${done} soin${done > 1 ? "s" : ""} importé${done > 1 ? "s" : ""} et marqué${done > 1 ? "s" : ""} comme réalisé${done > 1 ? "s" : ""}.`);
+      setImportSelection([]); setImportOpen(false); await refresh();
+    } catch {
+      setError(`${done} soin(s) importé(s). Vérifiez la liste avant de reprendre.`);
+    } finally { setExporting(false); }
+  }
+
+  return <section className="billing-workspace accounting-workspace grid gap-5" aria-labelledby="team-bookings-title">
+    <div className="accounting-title-row"><div><h2 id="team-bookings-title">Ma compta</h2><p>Vos soins, vos montants et votre part, simplement.</p></div></div>
+    {!selectedName && <div className="accounting-practitioner-filter" aria-label="Filtrer Ma compta par praticienne">
+      <Button type="button" variant={!practitionerFilter ? "medical" : "medicalOutline"} aria-pressed={!practitionerFilter} onClick={() => setPractitionerFilter("")}>Toute l’équipe</Button>
+      {(["Sophie", "Peggy", "Lucie"] as const).map(name => <Button type="button" key={name} data-person={name.toLowerCase()} variant={practitionerFilter === name ? "medical" : "medicalOutline"} aria-pressed={practitionerFilter === name} onClick={() => setPractitionerFilter(name)}>{name}</Button>)}
+    </div>}
+
+    <div className="accounting-highlights" aria-label="Totaux et comparaison avec l’année précédente">
+      {highlights.map(item => <article key={item.id} className="accounting-highlight">
+        <h3>{item.label}</h3><strong>{euros(item.amountCents)}</strong>
+        {item.id !== "week" && <p>N-1 : {euros(item.previousCents)}<span className={item.differenceCents >= 0 ? "is-up" : "is-down"}>{item.differenceCents >= 0 ? "+" : ""}{euros(item.differenceCents)}{item.variationPercent !== null ? ` · ${item.variationPercent > 0 ? "+" : ""}${item.variationPercent} %` : ""}</span></p>}
+      </article>)}
     </div>
+
+    <div className="accounting-period-total"><span>Total des soins réalisés sur la période choisie</span><strong>{euros(total)}</strong><small>Part ÔCDP : {euros(charges)} · Net praticienne : {euros(total - charges)}</small></div>
+
+    <div className="accounting-quick-actions">
+      <Button type="button" variant="medical" disabled={loading || !!error} onClick={() => { setImportOpen(v => !v); setImportSelection([]); setImportMessage(""); }}><Upload />Importer mes RDV</Button>
+      <TeamForgottenCare selectedName={activePractitioner || undefined} adminView={!selectedName} onSaved={() => void refresh()} />
+    </div>
+
+    {importOpen && <section className="accounting-import-panel" aria-label="Importer les soins depuis l’agenda">
+      <h3>Quels soins sont réellement effectués ?</h3>
+      <p>Cochez les rendez-vous passés à ajouter aux totaux. Les montants proposés restent modifiables ensuite.</p>
+      {!importCandidates.length ? <p>Aucun rendez-vous passé en attente sur cette période.</p> : <div className="accounting-import-list">{importCandidates.map(b => <label key={b.id}><input type="checkbox" checked={importSelection.includes(b.id)} onChange={event => setImportSelection(current => event.target.checked ? [...current, b.id] : current.filter(id => id !== b.id))} /><span><strong>{date.format(new Date(b.starts_at))} · {b.last_name} {b.first_name}</strong><small>{b.location === "domicile" ? "Domicile" : "Cabinet"} · {euros((accounts[b.id] ?? accountDraft(b.location)).amount_cents)}</small></span></label>)}</div>}
+      <div className="accounting-import-actions"><Button type="button" variant="medical" disabled={exporting || !importSelection.length} onClick={() => void importAgendaCare()}>{exporting ? "Import en cours…" : `Confirmer ${importSelection.length || ""} soin${importSelection.length > 1 ? "s" : ""}`}</Button><Button type="button" variant="medicalOutline" onClick={() => setImportOpen(false)}>Fermer</Button></div>
+    </section>}
+    {importMessage && <p role="status" className="accounting-success">{importMessage}</p>}
+
+    <section className="accounting-period" aria-label="Choisir la période et exporter">
+      <Label>Mois à afficher<Input type="month" value={month} onChange={event => chooseMonth(event.target.value)} /></Label>
+      <div className="billing-filters">
+        <div className="grid gap-1"><Label htmlFor="account-from">Du</Label><Input id="account-from" type="date" value={from} onChange={event => setFrom(event.target.value)} /></div>
+        <div className="grid gap-1"><Label htmlFor="account-until">Au (inclus)</Label><Input id="account-until" type="date" min={from} value={until} onChange={event => setUntil(event.target.value)} /></div>
+      </div>
+      <div className="accounting-export-row" aria-label="Exporter la comptabilité">
+        <Button size="sm" variant="medicalOutline" onClick={download} disabled={loading || !!error || !listRows.length}><Download />CSV</Button>
+        <Button size="sm" variant="medicalOutline" disabled={exporting || loading || !!error || !listRows.length} onClick={async () => { setExporting(true); try { await exportTeamExcel(headers, exportRows(), `ma-compta-${from}-${until}.xlsx`); } catch { setError("Le téléchargement Excel a échoué."); } finally { setExporting(false); } }}><Download />Excel</Button>
+        <Button size="sm" variant="medicalOutline" disabled={exporting || loading || !!error || !listRows.length} onClick={async () => { setExporting(true); try { await exportTeamPdf(`Ma compta · ${from} au ${until}`, headers.filter((_, i) => i !== 0 && i !== 13), exportRows().map(r => r.filter((_, i) => i !== 0 && i !== 13)), `ma-compta-${from}-${until}.pdf`); } catch { setError("Le téléchargement PDF a échoué."); } finally { setExporting(false); } }}><Download />PDF</Button>
+      </div>
+      <details className="accounting-file-import"><summary>Importer un tableau CSV ou Excel (optionnel)</summary><Label>Choisir le tableau exporté<Input type="file" accept=".csv,.xlsx" onChange={async event => {
+        const file = event.target.files?.[0]; if (!file) return; setError(""); setImportRows([]);
+        try {
+          let matrix: unknown[][] = [];
+          if (file.name.toLowerCase().endsWith(".xlsx")) { const { default: ExcelJS } = await import("exceljs"); const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await file.arrayBuffer()); const sheet = wb.worksheets[0]; if (!sheet) throw new Error(); sheet.eachRow(row => { matrix.push(Array.from({ length: 14 }, (_, i) => row.getCell(i + 1).value)); }); }
+          else { const { default: Papa } = await import("papaparse"); const parsed = Papa.parse<string[]>(await file.text(), { delimiter: ";", skipEmptyLines: true }); if (parsed.errors.length) throw new Error(); matrix = parsed.data; }
+          if (String(matrix[0]?.[0]).replace(/^\uFEFF/, "") !== "Référence") throw new Error();
+          const values = matrix.slice(1).map(r => {
+            const id = String(r[0]); if (!listRows.some(b => b.id === id)) throw new Error();
+            const numeric = (v: unknown) => { const n = Number(String(v).replace(",", ".")); if (!Number.isFinite(n) || n < 0) throw new Error(); return n; };
+            const mode = r[8] === "Loyer fixe" ? "fixed" as const : "percentage" as const;
+            const amount = Math.round(numeric(r[7]) * 100); const rate = mode === "fixed" ? 0 : numeric(r[9]);
+            if (rate > 100 || amount > 10000000) throw new Error();
+            const methodLabel = String(r[12] ?? "");
+            const method: PaymentMethod | undefined = methodLabel === "Espèces" ? "cash" : methodLabel.startsWith("Bancontact") ? "payconiq" : methodLabel === "Virement" ? "transfer" : methodLabel === "Facture" ? "invoice" : undefined;
+            return { booking_id: id, amount_cents: amount, commission_percent: rate, rent_cents: mode === "fixed" ? Math.round(numeric(r[10]) * 100) : 0, charge_mode: mode, performed: r[6] === "Oui", ...(method ? { payment_method: method } : {}) };
+          });
+          if (new Set(values.map(v => v.booking_id)).size !== values.length) throw new Error(); setImportRows(values);
+        } catch { setError("Import refusé : utilisez un tableau exporté depuis cette période, avec des références et montants valides."); }
+        event.target.value = "";
+      }} /></Label>
+      {!!importRows.length && <div className="grid gap-3 py-3"><p>{importRows.length} prestations à importer. Les réservations et les agendas ne seront pas modifiés.</p><Button variant="medical" disabled={exporting} onClick={async () => { setExporting(true); let done = 0; try { for (const row of importRows) { await saveImport({ data: row }); done++; } setImportRows([]); await refresh(); } catch { setError(`${done} prestations enregistrées. Import interrompu : vérifiez votre accès avant de reprendre.`); setImportRows(previous => previous.slice(done)); } finally { setExporting(false); } }}>Confirmer l’import des montants</Button><Button variant="medicalOutline" onClick={() => setImportRows([])}>Annuler l’import</Button></div>}</details>
+    </section>
+
     {error && <p role="alert" className="text-destructive">{error}</p>}
-    {loading ? <p>Chargement…</p> : <>
-      <p className="billing-totals">Soins réalisés : <strong>{euros(total)}</strong> · Commissions / loyer : <strong>{euros(charges)}</strong> · Solde : <strong>{euros(total - charges)}</strong></p>
-      <div className="billing-list"><table className="w-full text-left text-sm"><thead className="bg-muted"><tr>{["Rendez-vous", "Patient", "Montant du soin", "Commission / loyer", "Charge", "Réalisé", "Actions"].map(h => <th key={h} className="p-3">{h}</th>)}</tr></thead><tbody>
-        {!shown.length && <tr><td className="p-3" colSpan={7}>Aucun rendez-vous accessible pour ce mois.</td></tr>}
-        {shown.map(b => <AccountRow key={`${month}-${b.id}`} booking={b} value={accounts[b.id] ?? defaultAccount(b.location)} onSaved={a => setAccounts(prev => ({ ...prev, [b.id]: a }))} />)}
-      </tbody></table></div>
+    {loading ? <p role="status">Chargement de Ma compta…</p> : <>
+      <div className="accounting-list-heading"><h3>Soins et rendez-vous de la période</h3><span>{completed.length} réalisé{completed.length > 1 ? "s" : ""} · {listRows.length} affiché{listRows.length > 1 ? "s" : ""}</span></div>
+      <div className="accounting-card-list">
+        {!listRows.length && <p className="accounting-empty">Aucun rendez-vous sur cette période.</p>}
+        {listRows.map(b => <AccountCard key={b.id} booking={b} value={accounts[b.id] ?? accountDraft(b.location)} onSaved={draft => setAccounts(previous => ({ ...previous, [b.id]: draft }))} onRefresh={() => void refresh()} />)}
+      </div>
+      <div className="accounting-period-total accounting-bottom-total"><span>Total des soins réalisés</span><strong>{euros(total)}</strong><small>Part ÔCDP : {euros(charges)} · Net praticienne : {euros(total - charges)}</small></div>
     </>}
   </section>;
 }
 
-function AccountRow({ booking: b, value, onSaved }: { booking: Booking; value: AccountValues; onSaved: (a: AccountValues) => void }) {
+function AccountCard({ booking: b, value, onSaved, onRefresh }: { booking: Booking; value: AccountDraft; onSaved: (account: AccountDraft) => void; onRefresh: () => void }) {
   const save = useServerFn(saveBookingAccount);
   const [draft, setDraft] = useState(value);
-  const [checkout,setCheckout]=useState(false);
+  const [checkout, setCheckout] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  return <>
-    <tr className="planning-account border-b border-border align-top" data-person={b.practitioner.toLowerCase()}>
-      <td data-label="Rendez-vous" className="p-3">{date.format(new Date(b.starts_at))}<span className="block capitalize">{b.location}</span>{b.status === "cancelled" && <strong>Annulé</strong>}</td>
-      <td data-label="Patient" className="p-3">{b.last_name} {b.first_name} · {new Date(`${b.birth_date}T12:00:00`).toLocaleDateString("fr-BE")}<Button variant="medicalOutline" size="sm" asChild><Link to="/anamnese/$bookingId" params={{bookingId:b.id}}>1 Identité</Link></Button><Button variant="medicalOutline" onClick={()=>setCheckout(!checkout)} aria-expanded={checkout}>Encaissement / Documents</Button></td>
-      <td data-label="Montant du soin" className="p-3"><Input aria-label={`Montant pour ${b.last_name}`} type="number" min="0" step="0.01" className="w-28" value={draft.amount_cents / 100} onChange={e => setDraft({ ...draft, amount_cents: Math.round(Number(e.target.value) * 100) })} />€</td>
-      <td data-label="Commission / loyer" className="grid gap-2 p-3"><select aria-label={`Commission ou loyer pour ${b.last_name}`} className="rounded-md border border-input bg-background p-2 text-foreground" value={draft.charge_mode} onChange={e => setDraft({ ...draft, charge_mode: e.target.value === "fixed" ? "fixed" : "percentage" })}><option value="percentage">Commission (%)</option><option value="fixed">Loyer fixe (€)</option></select><Input aria-label={`Taux ou loyer pour ${b.last_name}`} type="number" min="0" max={draft.charge_mode === "percentage" ? 100 : undefined} step="0.01" value={draft.charge_mode === "percentage" ? draft.commission_percent : draft.rent_cents / 100} onChange={e => setDraft({ ...draft, ...(draft.charge_mode === "percentage" ? { commission_percent: Number(e.target.value) } : { rent_cents: Math.round(Number(e.target.value) * 100) }) })} /></td>
-      <td data-label="Charge" className="p-3 whitespace-nowrap">{euros(chargeCents(draft))}</td>
-      <td data-label="Soin réalisé" className="p-3"><input aria-label={`Soin réalisé pour ${b.last_name}`} type="checkbox" disabled={b.status === "cancelled"} checked={draft.performed} onChange={e => setDraft({ ...draft, performed: e.target.checked })} /></td>
-      <td data-label="Actions" className="p-3"><div className="flex gap-2"><Button size="icon" variant="medical" title="Enregistrer les montants" aria-label={`Enregistrer pour ${b.last_name}`} disabled={busy} onClick={async () => {
-        setBusy(true); setMessage("");
-        try { await save({ data: { booking_id: b.id, ...draft } }); onSaved(draft); setMessage("Enregistré."); }
-        catch (e) { setMessage(e instanceof Error ? e.message : "Enregistrement impossible."); }
-        finally { setBusy(false); }
-      }}><Save /></Button></div>{message && <p role="status" className="mt-2">{message}</p>}</td>
-    </tr>
-    {checkout&&<tr className="billing-expanded"><td colSpan={7} className="p-3"><PatientCheckout bookingId={b.id} location={b.location} practitioner={b.practitioner}/></td></tr>}
-  </>;
+  useEffect(() => setDraft(value), [value]);
+  const charge = chargeCents(draft);
+  const future = Date.parse(b.starts_at) > Date.now();
+  async function saveAmounts() {
+    setBusy(true); setMessage("");
+    try {
+      await save({ data: {
+        booking_id: b.id,
+        amount_cents: draft.amount_cents,
+        charge_mode: draft.charge_mode,
+        commission_percent: draft.commission_percent,
+        rent_cents: draft.rent_cents,
+        performed: draft.performed,
+        ...(draft.payment_method ? { payment_method: draft.payment_method } : {}),
+      } });
+      onSaved(draft); setMessage("Montants enregistrés.");
+    } catch (cause) { setMessage(cause instanceof Error ? cause.message : "Enregistrement impossible."); }
+    finally { setBusy(false); }
+  }
+  return <article className="accounting-card" data-person={b.practitioner.toLowerCase()}>
+    <header className="accounting-card-head"><div><time>{date.format(new Date(b.starts_at))}</time><h4>{b.last_name.toUpperCase()} {b.first_name}</h4><p>Né(e) le {birth(b.birth_date)}</p></div><span data-person={b.practitioner.toLowerCase()}>{b.practitioner}</span></header>
+    <p className="accounting-place"><strong>{b.location === "domicile" ? "À domicile" : "Au cabinet"}</strong>{b.location === "domicile" && b.address ? ` · ${b.address}` : " · Meise"}</p>
+    <div className="accounting-card-actions"><Button variant="medicalOutline" size="sm" asChild><Link to="/anamnese/$bookingId" params={{ bookingId: b.id }}>Ouvrir la fiche</Link></Button><Button variant="medicalOutline" size="sm" onClick={() => setCheckout(v => !v)} aria-expanded={checkout}><CalendarPlus />Encaissement & documents</Button></div>
+    <div className="accounting-fields">
+      <Label>Montant encaissé (€)<Input aria-label={`Montant pour ${b.last_name}`} type="number" min="0" step="0.01" value={draft.amount_cents / 100} onChange={event => setDraft({ ...draft, amount_cents: Math.round(Number(event.target.value) * 100) })} /></Label>
+      <Label>Encaissement<select className="input" aria-label={`Encaissement pour ${b.last_name}`} value={draft.payment_method} onChange={event => { const value = event.target.value; setDraft({ ...draft, payment_method: value === "cash" || value === "payconiq" || value === "transfer" || value === "invoice" ? value : "" }); }}><option value="">À préciser</option><option value="cash">Espèces</option><option value="payconiq">Bancontact / QR / en ligne</option><option value="transfer">Virement</option><option value="invoice">Facture</option></select></Label>
+      <Label>Part ÔCDP<select className="input" value={draft.charge_mode} onChange={event => setDraft({ ...draft, charge_mode: event.target.value === "fixed" ? "fixed" : "percentage" })}><option value="percentage">Commission (%)</option><option value="fixed">Loyer fixe (€)</option></select></Label>
+      <Label>{draft.charge_mode === "percentage" ? "Commission (%)" : "Loyer fixe (€)"}<Input aria-label={`Commission ou loyer pour ${b.last_name}`} type="number" min="0" max={draft.charge_mode === "percentage" ? 100 : undefined} step="0.01" value={draft.charge_mode === "percentage" ? draft.commission_percent : draft.rent_cents / 100} onChange={event => setDraft({ ...draft, ...(draft.charge_mode === "percentage" ? { commission_percent: Number(event.target.value) } : { rent_cents: Math.round(Number(event.target.value) * 100) }) })} /></Label>
+    </div>
+    <div className="accounting-split"><span>Part ÔCDP : <strong>{euros(charge)}</strong></span><span>Net praticienne : <strong>{euros(draft.amount_cents - charge)}</strong></span></div>
+    <label className="accounting-performed"><input aria-label={`Soin réalisé pour ${b.last_name}`} type="checkbox" disabled={future} checked={draft.performed} onChange={event => setDraft({ ...draft, performed: event.target.checked })} /><span><strong>Soin réalisé</strong>{future ? " (disponible après l’heure du RDV)" : " · à cocher quand le soin est terminé"}</span></label>
+    <Button className="accounting-save" variant="medical" disabled={busy} onClick={() => void saveAmounts()}><Save />{busy ? "Enregistrement…" : "Enregistrer les montants"}</Button>
+    {message && <p role="status">{message}</p>}
+    {checkout && <PatientCheckout bookingId={b.id} location={b.location} practitioner={b.practitioner} onSaved={onRefresh} />}
+  </article>;
 }

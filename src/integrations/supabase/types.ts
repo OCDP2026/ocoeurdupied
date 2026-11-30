@@ -822,6 +822,24 @@ export type Database = {
         Args: { _booking_id: string }
         Returns: boolean
       }
+      create_completed_care: {
+        Args: {
+          _address: string
+          _amount_cents: number
+          _birth_date: string
+          _email: string
+          _ends_at: string
+          _first_name: string
+          _last_name: string
+          _location: string
+          _payment_method: string
+          _phone: string
+          _practitioner: string
+          _sector: string
+          _starts_at: string
+        }
+        Returns: string
+      }
       find_existing_patient: {
         Args: { _birth: string; _first: string; _last: string }
         Returns: Json

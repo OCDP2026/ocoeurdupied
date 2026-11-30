@@ -954,3 +954,108 @@ summary { cursor:pointer; background:var(--secondary); color:var(--secondary-for
   .tt-pill { font-size: 11px; padding: 2px 5px; }
   .tt-pill-time { display: inline; }
 }
+
+/* Modification et annulation d’un rendez-vous : étapes actives clairement visibles */
+.rdv-change-reason { padding:12px; border:2px solid var(--primary); border-radius:var(--radius); background:var(--secondary); }
+.rdv-change-reason fieldset { gap:10px; }
+.team-private .rdv-change-reason .change-reason-choice { min-height:46px; height:auto; white-space:normal; border-color:var(--primary); background:var(--secondary); color:var(--foreground); }
+.team-private .rdv-change-reason .change-reason-choice[aria-pressed="true"] { background:var(--primary); color:var(--primary-foreground); outline:2px solid var(--foreground); outline-offset:1px; }
+.team-private .rdv-cancel-arm { min-height:50px; border:2px solid var(--primary); background:var(--secondary); color:var(--foreground); font-weight:700; }
+.rdv-cancel-confirm { display:grid; gap:10px; padding:12px; border:2px solid var(--primary); border-radius:var(--radius); background:var(--secondary); }
+.rdv-cancel-confirm p { margin:0; }
+
+/* Ma compta : tableau de bord et cartes simples sur téléphone */
+.accounting-workspace { min-width:0; padding-bottom:80px; }
+.accounting-title-row h2 { margin:0; color:var(--primary); font-size:1.65rem; }
+.accounting-title-row p { margin:4px 0 0; color:var(--muted-foreground); }
+.accounting-practitioner-filter { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.accounting-practitioner-filter > button { min-height:50px; height:auto; }
+.accounting-practitioner-filter > button[data-person="sophie"] { border-color:var(--tt-sophie-bar); background:var(--tt-sophie-bg); color:var(--tt-sophie-ink); }
+.accounting-practitioner-filter > button[data-person="peggy"] { border-color:var(--tt-peggy-bar); background:var(--tt-peggy-bg); color:var(--tt-peggy-ink); }
+.accounting-practitioner-filter > button[data-person="lucie"] { border-color:var(--tt-lucie-bar); background:var(--tt-lucie-bg); color:var(--tt-lucie-ink); }
+.accounting-practitioner-filter > button[aria-pressed="true"] { outline:2px solid var(--foreground); outline-offset:1px; }
+.accounting-highlights { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.accounting-highlight { min-width:0; padding:14px; border:1px solid var(--border); border-top:5px solid var(--identity); border-radius:var(--radius); background:var(--secondary); }
+.accounting-highlight h3 { margin:0 0 8px; font-size:13px; }
+.accounting-highlight > strong { display:block; color:var(--primary); font-size:clamp(20px,5vw,28px); overflow-wrap:anywhere; }
+.accounting-highlight p { margin:8px 0 0; font-size:12px; color:var(--muted-foreground); }
+.accounting-highlight p span { display:block; margin-top:3px; font-weight:700; }
+.accounting-highlight .is-up { color:var(--primary); }
+.accounting-highlight .is-down { color:var(--destructive); }
+.accounting-period-total { display:grid; gap:4px; padding:16px; border-radius:var(--radius); background:var(--primary); color:var(--primary-foreground); }
+.accounting-period-total > strong { font-size:clamp(28px,7vw,38px); overflow-wrap:anywhere; }
+.accounting-period-total small { line-height:1.4; }
+.accounting-quick-actions { display:grid; gap:12px; }
+.accounting-quick-actions > [data-slot="button"],.forgotten-care > [data-slot="button"] { width:100%; min-height:54px; height:auto; font-size:15px; }
+.forgotten-care { min-width:0; }
+.forgotten-care-head { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; padding:12px; background:var(--secondary); border-radius:var(--radius); }
+.forgotten-care-head h3 { margin:0; }
+.forgotten-care-head [data-slot="button"] { flex-shrink:0; min-height:44px; padding-inline:12px; }
+.forgotten-care-head p { margin:4px 0 0; font-size:13px; }
+.forgotten-care-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding:14px 0; }
+.forgotten-care-form > label { display:grid; gap:6px; min-width:0; font-size:13px; font-weight:600; }
+.forgotten-care-form .input { width:100%; min-width:0; min-height:50px; }
+.forgotten-care-wide { grid-column:1/-1; }
+.accounting-import-panel { display:grid; gap:12px; padding:14px; border:2px solid var(--identity); border-radius:var(--radius); background:color-mix(in oklab,var(--identity-soft) 55%,var(--background)); }
+.accounting-import-panel h3,.accounting-import-panel p { margin:0; }
+.accounting-import-list { display:grid; gap:8px; max-height:360px; overflow:auto; }
+.accounting-import-list label { display:flex; align-items:flex-start; gap:10px; padding:12px; border:1px solid var(--border); border-radius:var(--radius); background:var(--background); }
+.accounting-import-list input { width:22px; height:22px; flex-shrink:0; }
+.accounting-import-list span { display:grid; gap:4px; }
+.accounting-import-list small { color:var(--muted-foreground); }
+.accounting-import-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.accounting-import-actions > button { min-height:50px; height:auto; }
+.accounting-success { padding:12px; border-left:4px solid var(--save); background:color-mix(in oklab,var(--save) 14%,var(--background)); font-weight:600; }
+.accounting-period { display:grid; gap:10px; padding-block:12px; border-block:1px solid var(--border); }
+.accounting-period > label { display:grid; gap:6px; max-width:260px; font-weight:600; }
+.accounting-period .billing-filters { padding-block:0; border-block:0; }
+.accounting-export-row { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.accounting-export-row > button { min-width:0; min-height:46px; padding:6px; }
+.accounting-file-import summary { min-height:48px; padding-block:12px; cursor:pointer; font-weight:600; }
+.accounting-file-import label { display:grid; gap:8px; padding-block:8px; }
+.accounting-list-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; }
+.accounting-list-heading h3 { margin:0; }
+.accounting-list-heading span { color:var(--muted-foreground); font-size:13px; }
+.accounting-card-list { display:grid; gap:14px; }
+.accounting-card { display:grid; gap:14px; min-width:0; padding:16px; border:1px solid var(--border); border-left:6px solid var(--identity); border-radius:var(--radius); background:var(--card); }
+.accounting-card[data-person="peggy"] { border-left-color:var(--tt-peggy-bar); }
+.accounting-card[data-person="lucie"] { border-left-color:var(--tt-lucie-bar); }
+.accounting-card[data-person="sophie"] { border-left-color:var(--tt-sophie-bar); }
+.accounting-card-head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+.accounting-card-head time { color:var(--primary); font-size:14px; font-weight:700; }
+.accounting-card-head h4 { margin:5px 0 2px; font-size:18px; overflow-wrap:anywhere; }
+.accounting-card-head p { margin:0; color:var(--muted-foreground); font-size:13px; }
+.accounting-card-head > span { flex-shrink:0; padding:4px 9px; border-radius:999px; background:var(--secondary); font-size:12px; font-weight:700; }
+.accounting-card-head > span[data-person="peggy"] { background:var(--tt-peggy-bg); color:var(--tt-peggy-ink); }
+.accounting-card-head > span[data-person="lucie"] { background:var(--tt-lucie-bg); color:var(--tt-lucie-ink); }
+.accounting-card-head > span[data-person="sophie"] { background:var(--tt-sophie-bg); color:var(--tt-sophie-ink); }
+.accounting-place { margin:0; line-height:1.45; overflow-wrap:anywhere; }
+.accounting-card-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.accounting-card-actions > * { min-width:0; min-height:48px; height:auto; white-space:normal; }
+.accounting-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.accounting-fields > label { display:grid; gap:6px; min-width:0; font-size:13px; font-weight:600; }
+.accounting-fields input,.accounting-fields select { width:100%; min-width:0; min-height:50px; padding:10px; border:1px solid var(--input); border-radius:var(--radius); background:var(--background); color:var(--foreground); font-size:16px; }
+.accounting-split { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:12px; border-radius:var(--radius); background:var(--secondary); }
+.accounting-split span { display:grid; gap:4px; font-size:13px; }
+.accounting-split strong { font-size:18px; overflow-wrap:anywhere; }
+.accounting-performed { display:flex; align-items:flex-start; gap:10px; min-height:52px; padding:12px; border:1px solid var(--save); border-radius:var(--radius); background:color-mix(in oklab,var(--save) 12%,var(--background)); }
+.accounting-performed input { width:24px; height:24px; flex-shrink:0; }
+.accounting-save { min-height:54px; height:auto; font-size:15px; }
+.accounting-empty { padding:16px; border:1px dashed var(--border); text-align:center; }
+.accounting-bottom-total { margin-top:4px; }
+@media (min-width:760px) {
+  .accounting-practitioner-filter { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .accounting-highlights { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .accounting-quick-actions { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; }
+  .accounting-card-list { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; }
+  .accounting-bottom-total { max-width:520px; }
+}
+@media (max-width:430px) {
+  .accounting-highlight { padding:12px 10px; }
+  .accounting-highlight > strong { font-size:20px; }
+  .forgotten-care-form,.accounting-fields { grid-template-columns:minmax(0,1fr); }
+  .forgotten-care-wide { grid-column:auto; }
+  .accounting-card { padding:14px 12px; }
+  .accounting-card-actions { grid-template-columns:minmax(0,1fr); }
+}
+
