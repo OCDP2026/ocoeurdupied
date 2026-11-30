@@ -1,3 +1,10 @@
+## Corrections du 30 novembre — annulation « ⋮ » et fiche RDV mobile (A–C, F–F3)
+- [x] Annulation depuis le menu « ⋮ » : acceptation/normalisation des dates ISO avec fuseau et reprise serveur du créneau existant sans erreur technique JSON.
+- [x] Bouton « Patient » ouvre directement l’anamnèse podologique du patient ; bouton « Galerie photo du patient » retiré sous les onglets.
+- [x] Onglet « 2 RDV » mis en valeur avec 4 actions bleues claires respectant les rôles (Modifier date & h, Modifier praticienne [Admin], Modifier adresse RDV, Créer New RDV) et barre basse nettoyée.
+- [x] « Proposer un prochain rendez-vous » : choix Au cabinet / À domicile placé en tête et adresse du rendez-vous du jour / habituelle pré-remplie par défaut et modifiable.
+- Vérifié sur GSM (390 px) et PC (1280 px) sans débordement ni erreur console, 28 tests unitaires réussis ; aucune donnée patient réelle modifiée ni e-mail envoyé. Non publié.
+
 ## Corrections du 28 novembre — dix images
 - [x] Facturation compacte, naissance, actions nettoyées et document volontaire.
 - [x] Vues praticiennes filtrées et changements compacts identifiés.

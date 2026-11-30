@@ -932,6 +932,19 @@ summary { cursor:pointer; background:var(--secondary); color:var(--secondary-for
 .p3-legend-swatch.is-today { background: var(--tt-peggy-bg); border: 1px solid var(--tt-peggy-bar); }
 .p3-legend-swatch.is-picked { background: var(--save); }
 
+/* Onglet 2 RDV dans la fiche patient : 4 actions bleues compactes et lisibles sur GSM */
+.rdv-summary-card { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--secondary); }
+.rdv-action-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rdv-action-grid.has-four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.team-private .rdv-action-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 58px; min-width: 0; padding: 8px 6px; border: 1.5px solid var(--save-appointment); border-radius: var(--radius); background: var(--save-appointment); color: var(--save-appointment-foreground); font-size: 12px; font-weight: 700; line-height: 1.2; text-align: center; cursor: pointer; white-space: normal; }
+.team-private .rdv-action-btn:hover { filter: brightness(1.06); }
+.team-private .rdv-action-btn[aria-pressed="true"] { outline: 2.5px solid var(--foreground); outline-offset: 2px; }
+.team-private .rdv-action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.rdv-focus-banner { margin: 0; padding: 8px 12px; border-left: 4px solid var(--save-appointment); border-radius: var(--radius); background: color-mix(in oklab, var(--save-appointment) 12%, var(--background)); color: var(--foreground); font-size: 13px; font-weight: 700; }
+@media (min-width: 520px) {
+  .rdv-action-grid.has-four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
 @media (min-width: 768px) {
   .locality-days-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .team-bottom-nav { max-width: 720px; left: 50%; transform: translateX(-50%); border-inline: 1px solid var(--border); border-top-left-radius: 12px; border-top-right-radius: 12px; }

@@ -9,16 +9,103 @@ import { appointmentDuration, upcomingDates, practitioners, referralOptions } fr
 import { sectorFromAddress } from './home-sectors';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({bookingId:z.string().uuid().optional(),action:z.enum(['save','cancel']),practitioner:z.enum(['Peggy','Lucie','Sophie']),location:z.enum(['cabinet','domicile']),starts:z.string().datetime(),firstName:z.string().trim().min(1).max(100),lastName:z.string().trim().min(1).max(100),birthDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),phone:z.string().min(5).max(50),email:z.string().email(),extraEmails:z.string().max(600).optional().transform(v=>[...new Set((v??'').split(/[\s,;]+/).map(e=>e.trim().toLowerCase()).filter(Boolean))]).pipe(z.array(z.string().email('Adresse e-mail supplémentaire invalide.')).max(5,'Maximum 5 adresses supplémentaires.')),address:z.string().max(400),sector:z.string().max(80),accessNotes:z.string().trim().max(500).optional(),changeReason:z.string().trim().min(1).max(500),force:z.boolean().optional(),skipPatientEmail:z.boolean().optional(),historical:z.boolean().optional(),referral:z.enum(referralOptions).optional(),referralOther:z.string().trim().max(200).optional()}).parse(d)).handler(async({data,context})=>{
+import { formatUserErrorMessage, normalizeIsoDatetime } from './user-error-message';
+
+const isoDatetimeField = z.string().transform((value, ctx) => {
+  const normalized = normalizeIsoDatetime(value);
+  if (!normalized) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'La date et l’heure du rendez-vous sont invalides.' });
+    return z.NEVER;
+  }
+  return normalized;
+});
+
+const extraEmailsField = z
+  .string()
+  .max(600)
+  .optional()
+  .transform(v => [...new Set((v ?? '').split(/[\s,;]+/).map(e => e.trim().toLowerCase()).filter(Boolean))])
+  .pipe(z.array(z.string().email('Adresse e-mail supplémentaire invalide.')).max(5, 'Maximum 5 adresses supplémentaires.'));
+
+const saveAppointmentSchema = z.object({
+  bookingId: z.string().uuid().optional(),
+  action: z.literal('save'),
+  practitioner: z.enum(['Peggy', 'Lucie', 'Sophie']),
+  location: z.enum(['cabinet', 'domicile']),
+  starts: isoDatetimeField,
+  firstName: z.string().trim().min(1).max(100),
+  lastName: z.string().trim().min(1).max(100),
+  birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  phone: z.string().min(5).max(50),
+  email: z.string().email(),
+  extraEmails: extraEmailsField,
+  address: z.string().max(400),
+  sector: z.string().max(80),
+  accessNotes: z.string().trim().max(500).optional(),
+  changeReason: z.string().trim().min(1).max(500),
+  force: z.boolean().optional(),
+  skipPatientEmail: z.boolean().optional(),
+  historical: z.boolean().optional(),
+  referral: z.enum(referralOptions).optional(),
+  referralOther: z.string().trim().max(200).optional(),
+});
+
+const cancelAppointmentSchema = z.object({
+  bookingId: z.string().uuid(),
+  action: z.literal('cancel'),
+  practitioner: z.enum(['Peggy', 'Lucie', 'Sophie']).optional(),
+  location: z.enum(['cabinet', 'domicile']).optional(),
+  starts: z.string().optional().transform(v => normalizeIsoDatetime(v) ?? undefined),
+  firstName: z.string().max(100).optional(),
+  lastName: z.string().max(100).optional(),
+  birthDate: z.string().max(20).optional(),
+  phone: z.string().max(50).optional(),
+  email: z.string().max(200).optional(),
+  extraEmails: z.string().max(600).optional(),
+  address: z.string().max(400).optional(),
+  sector: z.string().max(80).optional(),
+  accessNotes: z.string().trim().max(500).optional(),
+  changeReason: z.string().trim().min(1, 'Veuillez préciser le motif de l’annulation.').max(500),
+  force: z.boolean().optional(),
+  skipPatientEmail: z.boolean().optional(),
+  historical: z.boolean().optional(),
+  referral: z.enum(referralOptions).optional(),
+  referralOther: z.string().trim().max(200).optional(),
+});
+
+const teamAppointmentInputSchema = z.discriminatedUnion('action', [saveAppointmentSchema, cancelAppointmentSchema]);
+
+export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>{
+  const parsed = teamAppointmentInputSchema.safeParse(d);
+  if (!parsed.success) throw new Error(formatUserErrorMessage(parsed.error.message, 'Les informations du rendez-vous sont invalides.'));
+  return parsed.data;
+}).handler(async({data:rawData,context})=>{
  const {data:team,error:teamError}=await context.supabase.rpc('is_team_member',{_user_id:context.userId});if(teamError||!team)throw new Error('Accès équipe refusé.');
  const {data:member,error:memberError}=await context.supabase.from('team_members').select('display_name').eq('user_id',context.userId).eq('active',true).single();if(memberError||!member)throw new Error('Compte équipe introuvable.');
  const {data:admin,error:roleError}=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});if(roleError)throw new Error('Accès non vérifiable.');
- if(!admin&&member.display_name!==data.practitioner)throw new Error('Vous pouvez gérer uniquement vos rendez-vous.');
- const old=data.bookingId?await context.supabase.from('bookings').select('id,calendar_event_id,practitioner,status,operation_id,starts_at,ends_at,reschedule_count').eq('id',data.bookingId).single():null;
+ const old=rawData.bookingId?await context.supabase.from('bookings').select('id,calendar_event_id,practitioner,location,status,operation_id,starts_at,ends_at,reschedule_count,first_name,last_name,birth_date,phone,email,extra_emails,address,sector,access_notes').eq('id',rawData.bookingId).single():null;
  if(old&&(old.error||!old.data))throw new Error('Rendez-vous inaccessible.');
+ const data = rawData.action === 'cancel' && old?.data
+   ? {
+       ...rawData,
+       practitioner: (old.data.practitioner === 'Lucie' ? 'Lucie' : old.data.practitioner === 'Sophie' ? 'Sophie' : 'Peggy') as 'Peggy' | 'Lucie' | 'Sophie',
+       location: (old.data.location === 'domicile' ? 'domicile' : 'cabinet') as 'cabinet' | 'domicile',
+       starts: normalizeIsoDatetime(old.data.starts_at) ?? new Date(old.data.starts_at).toISOString(),
+       firstName: old.data.first_name,
+       lastName: old.data.last_name,
+       birthDate: old.data.birth_date,
+       phone: old.data.phone,
+       email: old.data.email ?? '',
+       extraEmails: (old.data.extra_emails ?? []).filter(Boolean),
+       address: old.data.address ?? '',
+       sector: old.data.sector ?? '',
+       accessNotes: rawData.accessNotes ?? old.data.access_notes ?? undefined,
+     }
+   : (rawData as z.infer<typeof saveAppointmentSchema>);
+ if(!admin&&member.display_name!==data.practitioner)throw new Error('Vous pouvez gérer uniquement vos rendez-vous.');
  if(old?.data)assertPractitionerChange(!!admin,old.data.practitioner,data.practitioner);
  if(data.bookingId){const allowed=await context.supabase.rpc('can_access_booking',{_booking_id:data.bookingId});if(allowed.error||!allowed.data)throw new Error('Modification refusée.');}
- if(old?.data&&(old.data.status!=='confirmed'||old.data.operation_id))throw new Error('La praticienne ne peut pas être changée ici, ou une opération est en cours.');
+ if(old?.data&&(old.data.status!=='confirmed'||old.data.operation_id))throw new Error(old.data.status==='cancelled'?'Ce rendez-vous est déjà annulé.':'Une opération est déjà en cours sur ce rendez-vous.');
  if(data.location==='domicile')data.sector=sectorFromAddress(data.address)?.slug??data.sector;
  const duration=appointmentDuration(data.location);
  const start=Date.parse(data.starts);const end=start+duration*60000;
@@ -69,7 +156,8 @@ const forced=(!!data.force||!!data.historical||historicalEdit)&&!!admin;
   try {
     const {sendTemplateEmail}=await import('./email-templates/send-email');
     const summary=`${new Date(data.starts).toLocaleString('fr-BE',{timeZone:'Europe/Brussels'})} avec ${data.practitioner}`;
-    let result={sent:false};if(!skipPatientEmail&&!historical)for(const [index,recipient] of [data.email,...data.extraEmails.filter(e=>e!==data.email.toLowerCase())].entries()){const sent=await sendTemplateEmail(!old?.data?'booking-confirmation':'booking-update',recipient,{templateData:{firstName:data.firstName,summary,kind:data.action==='cancel'?'annulation':'modification',location:data.location==='cabinet'?'Cabinet, Eeuwfeestlaan 6, 1860 Meise':data.address,...(!old?.data?{manageUrl:`https://ocoeurdupied.be/gerer-rendez-vous#cle=${managementToken}`}:{})},idempotencyKey:`booking-${data.action}-${id}-${operation}${index?`-${index}`:''}`});if(index===0)result=sent;}
+    const recipients=[data.email,...data.extraEmails.filter(e=>e!==data.email.toLowerCase())].filter(e=>Boolean(e&&e.includes('@')));
+    let result={sent:false};if(!skipPatientEmail&&!historical)for(const [index,recipient] of recipients.entries()){const sent=await sendTemplateEmail(!old?.data?'booking-confirmation':'booking-update',recipient,{templateData:{firstName:data.firstName,summary,kind:data.action==='cancel'?'annulation':'modification',location:data.location==='cabinet'?'Cabinet, Eeuwfeestlaan 6, 1860 Meise':data.address,...(!old?.data?{manageUrl:`https://ocoeurdupied.be/gerer-rendez-vous#cle=${managementToken}`}:{})},idempotencyKey:`booking-${data.action}-${id}-${operation}${index?`-${index}`:''}`});if(index===0)result=sent;}
     emailSent=result.sent;
   } catch(error) { console.error('Appointment email failed',error instanceof Error?error.name:'Email error'); }
   if(historical)return {ok:true,bookingId:id,driveArchived,emailSent:false,emailSkipped:true,notificationSent:false,historical:true};

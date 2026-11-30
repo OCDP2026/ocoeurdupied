@@ -18,13 +18,13 @@ import { PatientCheckout } from '@/components/patient-checkout';
 import { PatientPaymentHistory } from "@/components/patient-payment-history";
 import { TeamReview } from "@/components/team-review";
 import { patientAge, visitToday } from "@/lib/anamnesis/visit-details";
-import { CalendarPlus } from "lucide-react";
-import { PhotoGallery } from "@/components/anamnesis/photo-gallery";
-import { missingPhotoDate, updatePhotoDate } from "@/lib/anamnesis/photo-gallery";
+import { CalendarClock, CalendarPlus, MapPin, UserCog } from "lucide-react";
+import { missingPhotoDate } from "@/lib/anamnesis/photo-gallery";
 import { PatientBilanDates } from "@/components/patient-bilan-dates";
 import { TeamAppointmentEditor } from "@/components/team-appointment-editor";
 import { PractitionerField } from '@/components/practitioner-field';
 import { TeamPurgePatientDossier } from "@/components/team-purge-booking";
+import { formatUserErrorMessage } from "@/lib/user-error-message";
 
 const steps = ["Identité", "RDV", "Dossier médical", "Bilan podologique", "Facturation", "Avis"] as const;
 
@@ -64,16 +64,26 @@ function Dossier({ bookingId }: { bookingId: string }) {
   const [step, setStep] = useState(0);
   const hash=useLocation({select:l=>l.hash});
   const appliedHash=useRef('');
-  useEffect(()=>{if(appliedHash.current===hash)return;const id=hash.replace("bilan-","");if(hash.startsWith("bilan-")&&patient){const i=patient.visits.findIndex(v=>v.id===id);if(i>=0){appliedHash.current=hash;setVisitIndex(i);setStep(3);}}},[hash,patient]);
+  useEffect(()=>{
+    if(appliedHash.current===hash)return;
+    if(hash==='rdv'&&patient){appliedHash.current=hash;setStep(1);return;}
+    const id=hash.replace("bilan-","");
+    if(hash.startsWith("bilan-")&&patient){const i=patient.visits.findIndex(v=>v.id===id);if(i>=0){appliedHash.current=hash;setVisitIndex(i);setStep(3);}}
+  },[hash,patient]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [newRdv, setNewRdv] = useState(false);
-  const [editAssignment, setEditAssignment] = useState(false);
+  const [editSection, setEditSection] = useState<null | 'datetime' | 'practitioner' | 'address'>(null);
+  const rdvPanelRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (newRdv || editSection) rdvPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [newRdv, editSection]);
   const [reload, setReload] = useState(0);
   const [assigned, setAssigned] = useState('');
+  const [bookingMeta, setBookingMeta] = useState<{ address: string; location: 'cabinet' | 'domicile'; startsAt: string } | null>(null);
   const [pendingStep, setPendingStep] = useState<number | null>(null);
   useEffect(() => {
     let active = true;
@@ -82,8 +92,13 @@ function Dossier({ bookingId }: { bookingId: string }) {
       const p = record ? migratePatient(record.dossier as unknown as Patient) : { ...newPatient(), id: b.id, nom: b.last_name, prenom: b.first_name, naissance: b.birth_date, adresse: b.address, tel: b.phone, email: b.email ?? "", visits: [{ ...newVisit(), date: visitToday(), praticienne: b.practitioner === "Peggy" || b.practitioner === "Lucie" || b.practitioner === "Sophie" ? b.practitioner : "", lieu: b.location === "domicile" ? "Domicile" : "Cabinet", motif: b.care } as Visit] };
       if (!p.referral) { const ref = await supabase.from("bookings").select("referral,referral_other").eq("id", bookingId).maybeSingle(); const choice = referralChoice(ref.data?.referral); if (choice) { p.referral = choice; p.referralOther = ref.data?.referral_other ?? ""; } }
       const hydrated = await loadClinicalPhotos(p);
-      if (active) { setPatient(hydrated); setVersion(record?.version ?? 0); setAssigned(b.practitioner); }
-    }).catch(e => { if (active) setError(e instanceof Error ? e.message : "Chargement impossible."); });
+      if (active) {
+        setPatient(hydrated);
+        setVersion(record?.version ?? 0);
+        setAssigned(b.practitioner);
+        setBookingMeta({ address: b.address ?? '', location: b.location === 'domicile' ? 'domicile' : 'cabinet', startsAt: b.starts_at });
+      }
+    }).catch(e => { if (active) setError(formatUserErrorMessage(e, "Chargement impossible.")); });
     return () => { active = false; };
   }, [bookingId, load, reload]);
   useEffect(() => {
@@ -99,7 +114,7 @@ function Dossier({ bookingId }: { bookingId: string }) {
     if (clawError) { setError(clawError); setStep(2); return false; }
     setBusy(true); setError("");
     try { const stored = await storeClinicalPhotos(patient, bookingId); const result = await save({ data: { bookingId, version, dossier: stored } }); setPatient(await loadClinicalPhotos(stored)); setVersion(result.version); setDirty(false); setNotice(result.driveArchived ? "Fiche enregistrée et archivée dans Google Drive." : "Fiche enregistrée. La copie Google Drive sera réessayée à la prochaine ouverture ou sauvegarde."); if(sendAfterSave){await exportPdf({data:{bookingId,email:true}});setNotice('Fiche enregistrée et PDF envoyé au patient.');} return true; }
-    catch (e) { setError(e instanceof Error ? e.message : "Enregistrement impossible."); return false; }
+    catch (e) { setError(formatUserErrorMessage(e, "Enregistrement impossible.")); return false; }
     finally { setBusy(false); }
   };
   const goStep = (n: number) => { if (n === step) return; if (dirty) { setPendingStep(n); return; } setStep(n); window.scrollTo({ top: 0 }); };
@@ -113,10 +128,33 @@ function Dossier({ bookingId }: { bookingId: string }) {
     {patient.visits.some(v=>v.id.startsWith('drive-visit-'))&&<details className="anamnesis-fold" open><summary>Visites antérieures ({patient.visits.filter(v=>v.id.startsWith('drive-visit-')).length})</summary><div className="grid gap-4 py-3">{patient.visits.filter(v=>v.id.startsWith('drive-visit-')).map(v=><div key={v.id} className="grid gap-2 border-b border-border pb-3"><strong>{new Date(`${v.date}T12:00:00`).toLocaleDateString('fr-BE')}</strong>{v.notes&&<p className="whitespace-pre-wrap text-sm">{v.notes}</p>}{v.photosAvant.length>0?<div className="grid grid-cols-3 sm:grid-cols-4 gap-2">{v.photosAvant.map(ph=>ph.data?<a key={ph.id} href={ph.data} target="_blank" rel="noopener noreferrer"><img src={ph.data} alt={`Photo du ${new Date(`${v.date}T12:00:00`).toLocaleDateString('fr-BE')}`} className="aspect-square w-full rounded-md object-cover" loading="lazy"/></a>:null)}</div>:<p className="text-sm text-muted-foreground">Aucune photo pour cette visite.</p>}</div>)}</div></details>}
     {patient.visits.some(v=>v.id.startsWith('drive-')&&!v.id.startsWith('drive-visit-'))&&<details className="anamnesis-fold"><summary>Anamnèse antérieure · informations conservées</summary>{patient.visits.filter(v=>v.id.startsWith('drive-')&&!v.id.startsWith('drive-visit-')).map(v=><div key={v.id} className="whitespace-pre-wrap text-sm py-3">{v.anamnese}</div>)}{patient.docs?.map(d=><p key={d.id}><a className="text-primary underline" href={d.link} target="_blank" rel="noopener noreferrer">{d.name} · document original et photos</a></p>)}</details>}
     <nav className="anamnesis-steps" aria-label="Étapes de l’anamnèse">{steps.map((label, i) => <Button key={label} variant={step === i ? "medical" : "medicalOutline"} aria-current={step === i ? "step" : undefined} className={`anamnesis-step-${i + 1}`} onClick={() => goStep(i)}><span className="anamnesis-step-number">{i + 1}</span>{label}</Button>)}</nav>
-    <PhotoGallery visits={patient.visits} onDateChange={(visitId,photoId,date)=>update({...patient,visits:updatePhotoDate(patient.visits,visitId,photoId,date)})}/>
-    {(step===0||step===1)&&<section className="grid gap-3"><p className="font-semibold">Praticienne du rendez-vous : {assigned}</p>{isAdmin&&<Button variant="medicalOutline" disabled={dirty} onClick={()=>setEditAssignment(v=>!v)}>Modifier la praticienne ou le lieu du rendez-vous (Admin)</Button>}{isAdmin&&editAssignment&&<TeamAppointmentEditor bookingId={bookingId} adminView onSaved={()=>{setEditAssignment(false);setReload(v=>v+1);}}/>}</section>}
-    <div className="grid gap-5">{step === 0 && <><IdentityStep p={patient} set={set} /><div className="flex flex-wrap gap-2">{patient.tel && <Button asChild variant="medicalOutline"><a href={`tel:${patient.tel.replace(/\s/g, "")}`}>Appeler</a></Button>}{patient.adresse && <Button asChild variant="medicalOutline"><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(patient.adresse)}`} target="_blank" rel="noopener noreferrer">Google Maps</a></Button>}{patient.adresse && <Button asChild variant="medicalOutline"><a href={`https://waze.com/ul?q=${encodeURIComponent(patient.adresse)}&navigate=yes`} target="_blank" rel="noopener noreferrer">Waze</a></Button>}</div></>}{step === 1 && <><Button variant="medical" onClick={() => setNewRdv(v => !v)}><CalendarPlus />{newRdv ? "Fermer" : "Créer un RDV"}</Button>
-{newRdv && <section className="grid gap-3 rounded-lg border p-3"><h3 className="text-xl font-semibold">Proposer un prochain rendez-vous</h3><FutureAppointments render={(key, onSaved) => <TeamAppointmentEditor key={key} patient={{ firstName: patient.prenom, lastName: patient.nom, birthDate: patient.naissance, phone: patient.tel, email: patient.email, address: patient.adresse, location: visit.lieu === "Domicile" ? "domicile" : "cabinet" }} initialPractitioner={visit.praticienne === "Peggy" || visit.praticienne === "Lucie" || visit.praticienne === "Sophie" ? visit.praticienne : undefined} onSaved={onSaved} />} /></section>}<AppointmentHistory p={patient} /></>}{step === 2 && <>{sharing && <ClinicalSharing bookingId={bookingId} />}<HistoryStep p={patient} set={set} /></>}{step === 3 && <div className="grid gap-4"><PatientBilanDates patient={patient} bookingId={bookingId}/><div className="anamnesis-visit-dates flex flex-wrap gap-2">{patient.visits.map((v, i) => ({ v, i })).sort((a, b) => b.v.date.localeCompare(a.v.date)).map(({ v, i }) => <Button key={v.id} variant={i === visitIndex ? "medical" : "medicalOutline"} onClick={() => setVisitIndex(i)}>{new Date(`${v.date}T12:00:00`).toLocaleDateString("fr-BE")}</Button>)}</div><div className="flex flex-wrap items-center gap-3"><h3 className="text-xl font-semibold">{new Date(`${visit.date}T12:00:00`).toLocaleDateString('fr-BE')}</h3><Button variant="medicalOutline" disabled={busy||dirty} onClick={async()=>{setBusy(true);try{const r=await exportPdf({data:{bookingId,email:false,visitId:visit.id}});window.open(r.url,'_blank','noopener,noreferrer');}catch(e){setError(e instanceof Error?e.message:'Export impossible.');}finally{setBusy(false);}}}>PDF du bilan de cette date</Button><Button variant="medicalOutline" onClick={() => setChooseVisit(v => !v)}><CalendarPlus />Visite antérieure</Button></div>
+    {step === 0 && <p className="font-semibold">Praticienne du rendez-vous : {assigned}</p>}
+    <div className="grid gap-5">{step === 0 && <><IdentityStep p={patient} set={set} /><div className="flex flex-wrap gap-2">{patient.tel && <Button asChild variant="medicalOutline"><a href={`tel:${patient.tel.replace(/\s/g, "")}`}>Appeler</a></Button>}{patient.adresse && <Button asChild variant="medicalOutline"><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(patient.adresse)}`} target="_blank" rel="noopener noreferrer">Google Maps</a></Button>}{patient.adresse && <Button asChild variant="medicalOutline"><a href={`https://waze.com/ul?q=${encodeURIComponent(patient.adresse)}&navigate=yes`} target="_blank" rel="noopener noreferrer">Waze</a></Button>}</div></>}{step === 1 && <section className="grid gap-4" aria-label="Gestion du rendez-vous">
+      <div className="rdv-summary-card">
+        <p className="font-semibold">Praticienne du rendez-vous : {assigned}</p>
+        {bookingMeta?.startsAt && <p className="text-sm text-muted-foreground">{new Date(bookingMeta.startsAt).toLocaleString("fr-BE", { timeZone: "Europe/Brussels", weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })} · {bookingMeta.location === "domicile" ? (bookingMeta.address || "À domicile") : "Au cabinet (Eeuwfeestlaan 6, 1860 Meise)"}</p>}
+      </div>
+      <div className={`rdv-action-grid${isAdmin ? " has-four" : ""}`} role="group" aria-label="Actions sur le rendez-vous">
+        <button type="button" className="rdv-action-btn" aria-pressed={editSection === "datetime"} disabled={dirty} onClick={() => { setNewRdv(false); setEditSection(v => v === "datetime" ? null : "datetime"); }}>
+          <CalendarClock className="size-4 shrink-0" /><span>Modifier date &amp; h</span>
+        </button>
+        {isAdmin && (
+          <button type="button" className="rdv-action-btn" aria-pressed={editSection === "practitioner"} disabled={dirty} onClick={() => { setNewRdv(false); setEditSection(v => v === "practitioner" ? null : "practitioner"); }}>
+            <UserCog className="size-4 shrink-0" /><span>Modifier praticienne</span>
+          </button>
+        )}
+        <button type="button" className="rdv-action-btn" aria-pressed={editSection === "address"} disabled={dirty} onClick={() => { setNewRdv(false); setEditSection(v => v === "address" ? null : "address"); }}>
+          <MapPin className="size-4 shrink-0" /><span>Modifier adresse RDV</span>
+        </button>
+        <button type="button" className="rdv-action-btn" aria-pressed={newRdv} onClick={() => { setEditSection(null); setNewRdv(v => !v); }}>
+          <CalendarPlus className="size-4 shrink-0" /><span>{newRdv ? "Fermer" : "Créer New RDV"}</span>
+        </button>
+      </div>
+      {dirty && <p className="text-xs text-muted-foreground">Enregistrez d’abord la fiche avant de modifier ce rendez-vous.</p>}
+      {editSection && <section ref={rdvPanelRef} className="grid gap-3 rounded-lg border border-border p-3"><TeamAppointmentEditor key={`${bookingId}-${editSection}`} bookingId={bookingId} adminView={isAdmin} focusSection={editSection} onSaved={() => { setEditSection(null); setReload(v => v + 1); }} /></section>}
+      {newRdv && <section ref={rdvPanelRef} className="grid gap-3 rounded-lg border border-border p-3"><h3 className="text-xl font-semibold">Proposer un prochain rendez-vous</h3><FutureAppointments render={(key, onSaved) => <TeamAppointmentEditor key={key} patient={{ firstName: patient.prenom, lastName: patient.nom, birthDate: patient.naissance, phone: patient.tel, email: patient.email, address: patient.adresse, street: patient.adresse, postalCode: patient.cp ?? "", city: patient.commune ?? "", accessNotes: patient.adresseInfo ?? "", bookingAddress: bookingMeta?.address ?? "", location: bookingMeta?.location ?? (visit.lieu === "Domicile" ? "domicile" : "cabinet") }} initialPractitioner={assigned === "Peggy" || assigned === "Lucie" || assigned === "Sophie" ? assigned : visit.praticienne === "Peggy" || visit.praticienne === "Lucie" || visit.praticienne === "Sophie" ? visit.praticienne : undefined} adminView={isAdmin} onSaved={onSaved} />} /></section>}
+      <AppointmentHistory p={patient} />
+    </section>}{step === 2 && <>{sharing && <ClinicalSharing bookingId={bookingId} />}<HistoryStep p={patient} set={set} /></>}{step === 3 && <div className="grid gap-4"><PatientBilanDates patient={patient} bookingId={bookingId}/><div className="anamnesis-visit-dates flex flex-wrap gap-2">{patient.visits.map((v, i) => ({ v, i })).sort((a, b) => b.v.date.localeCompare(a.v.date)).map(({ v, i }) => <Button key={v.id} variant={i === visitIndex ? "medical" : "medicalOutline"} onClick={() => setVisitIndex(i)}>{new Date(`${v.date}T12:00:00`).toLocaleDateString("fr-BE")}</Button>)}</div><div className="flex flex-wrap items-center gap-3"><h3 className="text-xl font-semibold">{new Date(`${visit.date}T12:00:00`).toLocaleDateString('fr-BE')}</h3><Button variant="medicalOutline" disabled={busy||dirty} onClick={async()=>{setBusy(true);try{const r=await exportPdf({data:{bookingId,email:false,visitId:visit.id}});window.open(r.url,'_blank','noopener,noreferrer');}catch(e){setError(formatUserErrorMessage(e,'Export impossible.'));}finally{setBusy(false);}}}>PDF du bilan de cette date</Button><Button variant="medicalOutline" onClick={() => setChooseVisit(v => !v)}><CalendarPlus />Visite antérieure</Button></div>
       {chooseVisit && <section className="grid gap-3 border-b border-border pb-4"><label className="grid gap-2">Choisir une visite<select className="input" value={visitIndex} onChange={e => setVisitIndex(Number(e.target.value))}>{patient.visits.map((v, i) => <option key={v.id} value={i}>{v.date}</option>)}</select></label><label className="grid gap-2">Date de la visite antérieure<input type="date" className="input" max={visitToday()} value={pastDate} onChange={e => setPastDate(e.target.value)} /></label><Button variant="medical" disabled={!pastDate || pastDate > visitToday()} onClick={() => { const existing = patient.visits.findIndex(v => v.date === pastDate); if (existing >= 0) setVisitIndex(existing); else { update({ ...patient, visits: [...patient.visits, { ...newVisit(), date: pastDate, praticienne: visit.praticienne, lieu: visit.lieu }] }); setVisitIndex(patient.visits.length); } setChooseVisit(false); }}>Compléter cette visite</Button></section>}
       <PractitionerField label={`Praticienne ayant pris en charge le patient le ${new Date(`${visit.date}T12:00:00`).toLocaleDateString('fr-BE')}`} value={visit.praticienne} editable={isAdmin} onChange={name=>setV('praticienne',name)}/>
       <ConsultStep v={visit} setV={setV} />

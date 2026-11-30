@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dial
 import { monthGridDays } from '@/lib/timetree-agenda';
 import { toggleCopyDate, type CopyDotTone } from '@/lib/appointment-share';
 import { copyTeamAppointmentToDates, getCopyMonthDots } from '@/lib/team-appointment-actions.functions';
+import { formatUserErrorMessage } from '@/lib/user-error-message';
 
 const WEEKDAYS = ['Lu', 'Ma', 'Me', 'Jeu', 'Ve', 'Sa', 'Di'] as const;
 const todayIso = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels' }).format(new Date());
@@ -88,7 +89,7 @@ export function TeamCopyDatesDialog({
         onCopied();
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'La copie des rendez-vous a échoué.');
+      setError(formatUserErrorMessage(e, 'La copie des rendez-vous a échoué.'));
     } finally {
       setBusy(false);
     }

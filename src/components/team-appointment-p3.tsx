@@ -37,6 +37,7 @@ import { practitionerTone } from '@/lib/timetree-agenda';
 import { resendTeamAppointmentEmail, saveTeamAppointment } from '@/lib/team-appointments.functions';
 import { saveTeamAppointmentComment } from '@/lib/team-appointment-actions.functions';
 import { supabase } from '@/integrations/supabase/client';
+import { formatUserErrorMessage, normalizeIsoDatetime } from '@/lib/user-error-message';
 import type { Patient } from '@/lib/anamnesis/model';
 
 export type P3CardData = {
@@ -122,44 +123,39 @@ export function TeamAppointmentP3({
         onSaved();
       }
     } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : 'Enregistrement impossible.');
+      setErrorMsg(formatUserErrorMessage(e, 'Le commentaire n’a pas pu être enregistré.'));
     } finally {
       setBusy(false);
     }
   };
 
   const handleCancelBooking = async () => {
-    if (!data.bookingId || !data.startsAt) return;
+    if (!data.bookingId) return;
     if (!cancelReason.trim()) { setErrorMsg('Précisez le motif de l’annulation.'); return; }
     setBusy(true);
     setErrorMsg('');
+    setStatusMsg('');
     try {
       const prac = data.practitioner === 'Lucie' ? 'Lucie' : data.practitioner === 'Sophie' ? 'Sophie' : 'Peggy';
+      const normalizedStart = normalizeIsoDatetime(data.startsAt);
       await saveAppointmentFn({
         data: {
           bookingId: data.bookingId,
           action: 'cancel',
           practitioner: prac,
           location: data.location === 'domicile' ? 'domicile' : 'cabinet',
-          starts: data.startsAt,
-          firstName: data.firstName,
-          lastName: data.lastName,
-          birthDate: data.birthDate || '1900-01-01',
-          phone: data.phone || '0476794309',
-          email: data.email || 'info.ocdp@gmail.com',
-          extraEmails: '',
-          address: data.address || '',
-          sector: '',
+          ...(normalizedStart ? { starts: normalizedStart } : {}),
           accessNotes: comment,
           changeReason: cancelReason.trim(),
         },
       });
       setCancelOpen(false);
+      setHistoryRevision(v => v + 1);
       setStatusMsg('Rendez-vous annulé : créneau libéré et conservé en gris dans l’agenda.');
       onSaved();
       onClose?.();
     } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : 'Annulation impossible.');
+      setErrorMsg(formatUserErrorMessage(e, 'L’annulation du rendez-vous n’a pas pu aboutir. Réessayez.'));
     } finally {
       setBusy(false);
     }
@@ -198,7 +194,7 @@ export function TeamAppointmentP3({
         setErrorMsg('Adresse e-mail du patient non renseignée.');
       }
     } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : 'Envoi de l’e-mail impossible.');
+      setErrorMsg(formatUserErrorMessage(e, 'Envoi de l’e-mail impossible.'));
     } finally {
       setBusy(false);
     }
@@ -229,11 +225,11 @@ export function TeamAppointmentP3({
               </button>
             )}
             {(canModifyBooking || adminView) && (
-              <button type="button" className="p3-menu-item is-danger" onClick={() => { setMenuOpen(false); setCancelOpen(true); }}>
+              <button type="button" className="p3-menu-item is-danger" onClick={() => { setMenuOpen(false); setErrorMsg(''); setCancelOpen(true); }}>
                 <Trash2 className="size-4" />Supprimer
               </button>
             )}
-            <button type="button" className="p3-menu-item" onClick={() => { setMenuOpen(false); setShareOpen(true); }}>
+            <button type="button" className="p3-menu-item" onClick={() => { setMenuOpen(false); setErrorMsg(''); setShareOpen(true); }}>
               <Share2 className="size-4" />Partager
             </button>
           </PopoverContent>
@@ -365,6 +361,7 @@ export function TeamAppointmentP3({
               </Button>
             </div>
           )}
+          {errorMsg && <p role="alert" className="text-sm text-destructive">{errorMsg}</p>}
           {adminView && data.bookingId && (
             <div className="border-t border-border pt-3">
               <TeamPurgeBooking bookingId={data.bookingId} adminView onDone={() => { setCancelOpen(false); onSaved(); onClose?.(); }} />

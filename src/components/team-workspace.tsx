@@ -47,18 +47,17 @@ export function TeamWorkspace({userId,children}:{userId:string;children?:React.R
  const load=useServerFn(getTeamPeriod); const searchFn=useServerFn(searchTeamAppointments); const loadExternal=useServerFn(getTeamCalendarEvents); const [external,setExternal]=useState<Awaited<ReturnType<typeof getTeamCalendarEvents>>>({events:[],error:''}); const navigate=useNavigate(); const queryClient=useQueryClient();
  const [availabilityId,setAvailabilityId]=useState('');
  const [presetSlot,setPresetSlot]=useState<LocalitySlotPick|null>(null);
- const [patientId,setPatientId]=useState(''); const [savedPatientId,setSavedPatientId]=useState(''); const [externalFocusId,setExternalFocusId]=useState('');
+ const [savedPatientId,setSavedPatientId]=useState(''); const [externalFocusId,setExternalFocusId]=useState('');
  const searchCalendar=useServerFn(searchTeamCalendarEvents);
  const [calendarSearch,setCalendarSearch]=useState('');
 
- const goPatient=useNavigate();
- useEffect(()=>{if(patientId)void goPatient({to:'/anamnese/$bookingId',params:{bookingId:patientId}});},[patientId,goPatient]);
+ const openPatientAnamnesis=(bookingId:string)=>{void navigate({to:'/anamnese/$bookingId',params:{bookingId}});};
  const [start,setStart]=useState(localDay(Date.now())); const [data,setData]=useState<Data|null>(null); const [error,setError]=useState('');
  const [tab,setTab]=useState('agenda'); const [person,setPerson]=useState(''); const [sub,setSub]=useState('semaine'); const [search,setSearch]=useState('');
  useEffect(()=>{const timer=setTimeout(()=>setCalendarSearch(search.trim()),400);return()=>clearTimeout(timer);},[search]);
  const [review,setReview]=useState(false); const [view,setView]=useState<CalendarView>(initialAgendaView); const [practitionerView,setPractitionerView]=useState('');
  const [windows,setWindows]=useState<Window[]>([]); const [billingView,setBillingView]=useState<'documents'|'prestations'>('prestations');
- useEffect(()=>{const back=()=>{setTab('agenda');setReview(false);setPatientId('');};window.addEventListener('ocdp-team-back',back);return()=>window.removeEventListener('ocdp-team-back',back);},[]);
+ useEffect(()=>{const back=()=>{setTab('agenda');setReview(false);};window.addEventListener('ocdp-team-back',back);return()=>window.removeEventListener('ocdp-team-back',back);},[]);
  const calendarSearchQuery=useQuery({queryKey:['provider-patient-search',calendarSearch],queryFn:()=>searchCalendar({data:{query:calendarSearch}}),enabled:calendarSearch.length>=2&&tab==='dossiers'});
  const assignmentsQuery=useQuery({queryKey:['patient-assignments'],queryFn:async()=>{const r=await supabase.from('team_patients').select('id,last_name,first_name,practitioner,record->source->>rdv');if(r.error)throw r.error;return (r.data??[]) as unknown as SavedFicheRef[];},enabled:tab==='dossiers'});
  const patientQuery = useQuery({queryKey:['all-booked-patients',search],queryFn:()=>searchFn({data:{query:search}}),enabled:tab==='dossiers'});
@@ -93,26 +92,26 @@ export function TeamWorkspace({userId,children}:{userId:string;children?:React.R
    onChangeDate={setStart}
    onChangeView={setView}
    onSaved={refresh}
-   onOpenPatient={id=>setPatientId(id)}
-   onOpenSavedPatient={id=>{setPatientId('');setSearch('');setSavedPatientId(id);setTab('dossiers');}}
+   onOpenPatient={openPatientAnamnesis}
+   onOpenSavedPatient={id=>{setSearch('');setSavedPatientId(id);setTab('dossiers');}}
    onOpenAvailability={id=>{setAvailabilityId(id);setTab('horaires');}}
-   onOpenSearch={()=>{setTab('dossiers');setPatientId('');}}
+   onOpenSearch={()=>{setTab('dossiers');}}
   />
  </>;
  const bottomActions=<div className="team-bottom-actions" aria-label="Actions rapides">
-  <Button className="action-create-patient" variant="medicalOutline" onClick={()=>{setTab('nouveau');setPatientId('');}}><Plus />Créer patient</Button>
-  <Button className="action-create-appointment" variant="medicalOutline" onClick={()=>{setPresetSlot(null);setTab('nouveau-rdv');setPatientId('');}}><CalendarDays />Créer Nouveau RDV</Button>
-  <Button className="action-locality" variant="medicalOutline" onClick={()=>{setTab('localites');setPatientId('');}}><MapPin />Disponibilités par commune</Button>
+  <Button className="action-create-patient" variant="medicalOutline" onClick={()=>{setTab('nouveau');}}><Plus />Créer patient</Button>
+  <Button className="action-create-appointment" variant="medicalOutline" onClick={()=>{setPresetSlot(null);setTab('nouveau-rdv');}}><CalendarDays />Créer Nouveau RDV</Button>
+  <Button className="action-locality" variant="medicalOutline" onClick={()=>{setTab('localites');}}><MapPin />Disponibilités par commune</Button>
  </div>;
  const patientRows=(patientQuery.data??[]).filter(b=>b.status!=='saved').filter(b=>!(!adminView&&(member??own)?.display_name&&b.practitioner.toLowerCase()!==(member??own)?.display_name.toLowerCase())).filter((b,i,all)=>all.findIndex(r=>r.last_name.toLowerCase()===b.last_name.toLowerCase()&&r.first_name.toLowerCase()===b.first_name.toLowerCase()&&r.birth_date===b.birth_date)===i);
- const dossiers=<>{calendarSearchQuery.isFetching&&<p>Recherche des réservations Google…</p>}{calendarSearchQuery.error&&<p role="alert">La recherche Google est momentanément indisponible.</p>}{providerResults(calendarSearchQuery.data)}{patientQuery.isLoading&&<p role="status">Chargement des patients…</p>}{patientQuery.error&&<p role="alert">Recherche indisponible.</p>}<ul className="grid gap-3">{patientRows.map(b=><li key={b.id}><TeamAppointmentP3 data={{kind:'booking',bookingId:b.id,firstName:b.first_name,lastName:b.last_name,birthDate:b.birth_date,practitioner:b.practitioner,startsAt:b.starts_at,endsAt:b.ends_at,location:b.location==='domicile'?'domicile':'cabinet',address:b.address,phone:b.phone,email:b.email,comment:b.access_notes,archived:b.status==='cancelled'}} adminView={adminView} onOpenPatient={()=>setPatientId(b.id)} onSaved={refresh}/></li>)}</ul><TeamPatientsWithoutBooking initialOpenId={savedPatientId} search={search} adminView={adminView} practitioner={adminView?undefined:member?.display_name??own?.display_name}/></>;
- const backToAgenda=tab!=='agenda'&&<Button variant="medicalOutline" className="w-fit" onClick={()=>{setPresetSlot(null);setTab('agenda');setPatientId('');}}><ArrowLeft className="size-4"/>Retour à l’agenda</Button>;
+ const dossiers=<>{calendarSearchQuery.isFetching&&<p>Recherche des réservations Google…</p>}{calendarSearchQuery.error&&<p role="alert">La recherche Google est momentanément indisponible.</p>}{providerResults(calendarSearchQuery.data)}{patientQuery.isLoading&&<p role="status">Chargement des patients…</p>}{patientQuery.error&&<p role="alert">Recherche indisponible.</p>}<ul className="grid gap-3">{patientRows.map(b=><li key={b.id}><TeamAppointmentP3 data={{kind:'booking',bookingId:b.id,firstName:b.first_name,lastName:b.last_name,birthDate:b.birth_date,practitioner:b.practitioner,startsAt:b.starts_at,endsAt:b.ends_at,location:b.location==='domicile'?'domicile':'cabinet',address:b.address,phone:b.phone,email:b.email,comment:b.access_notes,archived:b.status==='cancelled'}} adminView={adminView} onOpenPatient={()=>openPatientAnamnesis(b.id)} onSaved={refresh}/></li>)}</ul><TeamPatientsWithoutBooking initialOpenId={savedPatientId} search={search} adminView={adminView} practitioner={adminView?undefined:member?.display_name??own?.display_name}/></>;
+ const backToAgenda=tab!=='agenda'&&<Button variant="medicalOutline" className="w-fit" onClick={()=>{setPresetSlot(null);setTab('agenda');}}><ArrowLeft className="size-4"/>Retour à l’agenda</Button>;
  const formatBrusselsInput=(ms:number)=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Brussels',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(ms)).replace(' ','T');
  return <div className="team-workspace grid gap-4">
   <header className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-semibold">{adminView?'Administration':practitionerView?`Praticienne ${practitionerView}`:`Praticienne ${own?.display_name??''}`.trim()}</h2><Button variant="ghost" onClick={()=>void handleLogout()}><LogOut />Se déconnecter</Button></header>
-  {adminView&&<div className="team-view-switcher" aria-label="Choisir la vue équipe">{['','Sophie','Peggy','Lucie'].map(name=><Button key={name||'admin'} variant={practitionerView===name?'medical':'medicalOutline'} aria-pressed={practitionerView===name} onClick={()=>{setPractitionerView(name);setPresetSlot(null);setTab('agenda');setPerson('');setPatientId('');setView(initialAgendaView);}}>{name?`Vue ${name}`:'Vue Admin'}</Button>)}</div>}
+  {adminView&&<div className="team-view-switcher" aria-label="Choisir la vue équipe">{['','Sophie','Peggy','Lucie'].map(name=><Button key={name||'admin'} variant={practitionerView===name?'medical':'medicalOutline'} aria-pressed={practitionerView===name} onClick={()=>{setPractitionerView(name);setPresetSlot(null);setTab('agenda');setPerson('');setView(initialAgendaView);}}>{name?`Vue ${name}`:'Vue Admin'}</Button>)}</div>}
   {data.isAdmin&&practitionerView&&<Button variant="medicalOutline" size="sm" className="w-fit" onClick={()=>{setPractitionerView('');setPerson('');setTab('agenda');}}>Retour à la vue Admin</Button>}
-  {tab!=='localites'&&<form className="team-top-search" role="search" onSubmit={e=>{e.preventDefault();if(tab!=='historique')setTab('dossiers');setPatientId('');}}>
+  {tab!=='localites'&&<form className="team-top-search" role="search" onSubmit={e=>{e.preventDefault();if(tab!=='historique')setTab('dossiers');}}>
    <Input aria-label="Rechercher un patient" placeholder="Rechercher un patient (nom, prénom ou naissance)" value={search} onChange={e=>{setSavedPatientId('');setSearch(e.target.value);if(tab!=='historique')setTab('dossiers');}} />
    <Button type="submit" variant="medicalOutline" size="icon" aria-label="Lancer la recherche patient"><Search /></Button>
   </form>}
@@ -123,7 +122,7 @@ export function TeamWorkspace({userId,children}:{userId:string;children?:React.R
    key={practitionerView||own?.display_name||'admin'}
    practitioner={adminView?undefined:(['peggy','lucie','sophie'] as const).find(n=>n===(member??own)?.display_name.toLowerCase())}
    adminView={adminView}
-   onChoose={pick=>{setPresetSlot(pick);setTab('nouveau-rdv');setPatientId('');}}
+   onChoose={pick=>{setPresetSlot(pick);setTab('nouveau-rdv');}}
   />
   {backToAgenda}
  </>}
@@ -142,7 +141,7 @@ export function TeamWorkspace({userId,children}:{userId:string;children?:React.R
   <nav className="team-bottom-nav" aria-label="Navigation principale de l’espace équipe">
    {bottomNavTabs.map(t=>{
     const active=tab===t.id||(t.id==='horaires'&&tab==='demi');
-    return <button key={t.id} type="button" data-tab={t.id} aria-pressed={active} onClick={()=>{setTab(t.id);setPatientId('');setPerson('');setSub('semaine');if(t.id==='agenda'){setView(initialAgendaView);setStart(localDay(Date.now()));}}}><t.icon className="size-4 shrink-0" /><span>{t.label}</span></button>;
+   return <button key={t.id} type="button" data-tab={t.id} aria-pressed={active} onClick={()=>{setTab(t.id);setPerson('');setSub('semaine');if(t.id==='agenda'){setView(initialAgendaView);setStart(localDay(Date.now()));}}}><t.icon className="size-4 shrink-0" /><span>{t.label}</span></button>;
    })}
   </nav>
  </div>;

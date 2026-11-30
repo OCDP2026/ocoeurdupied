@@ -75,7 +75,7 @@ export const searchTeamCalendarEvents = createServerFn({method:'POST'}).middlewa
   });
 
 export const saveGoogleUnavailability = createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
-  .inputValidator(d=>z.union([z.object({allDay:z.literal(false).optional(),practitioner:z.enum(['peggy','lucie','sophie']),eventId:z.string().min(1).max(1024),start:z.string().datetime(),end:z.string().datetime(),expectedStart:z.string().datetime({offset:true}),expectedEnd:z.string().datetime({offset:true})}),z.object({allDay:z.literal(true),practitioner:z.enum(['peggy','lucie','sophie']),eventId:z.string().min(1).max(1024),start:z.string().date(),end:z.string().date(),expectedStart:z.string().date(),expectedEnd:z.string().date()})]).refine(d=>Date.parse(d.end)>Date.parse(d.start)&&Date.parse(d.end)-Date.parse(d.start)<=62*86400000,'La fin doit suivre le début.').parse(d))
+  .inputValidator(d=>z.union([z.object({allDay:z.literal(false).optional(),practitioner:z.enum(['peggy','lucie','sophie']),eventId:z.string().min(1).max(1024),start:z.string().datetime({offset:true}),end:z.string().datetime({offset:true}),expectedStart:z.string().datetime({offset:true}),expectedEnd:z.string().datetime({offset:true})}),z.object({allDay:z.literal(true),practitioner:z.enum(['peggy','lucie','sophie']),eventId:z.string().min(1).max(1024),start:z.string().date(),end:z.string().date(),expectedStart:z.string().date(),expectedEnd:z.string().date()})]).refine(d=>Date.parse(d.end)>Date.parse(d.start)&&Date.parse(d.end)-Date.parse(d.start)<=62*86400000,'La fin doit suivre le début.').parse(d))
   .handler(async({data,context})=>{
     const [{data:allowed},{data:admin},{data:me}]=await Promise.all([
       context.supabase.rpc('is_team_member',{_user_id:context.userId}),
