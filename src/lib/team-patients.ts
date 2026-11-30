@@ -51,3 +51,37 @@ export async function deleteTeamPatient(id: string) {
   if (error) throw error;
   if (!data?.length) throw new Error('Suppression réservée à Admin.');
 }
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Finds the saved booking dossier or patient fiche matching an unlinked agenda identity (read-only). */
+export async function findPhotoFicheMatch(patient: Pick<Patient, 'nom' | 'prenom' | 'naissance'>): Promise<{ kind: 'booking' | 'patient'; id: string } | null> {
+  if (!patient.nom.trim() || !patient.prenom.trim() || !ISO_DAY.test(patient.naissance)) return null;
+  const matches = await findExistingPatient(patient);
+  const hit = matches.find((m) => m.kind === 'patient' && m.id) ?? matches.find((m) => m.id);
+  return hit?.id ? { kind: hit.kind, id: hit.id } : null;
+}
+
+/** Creates a « Fiche à compléter » for an unlinked agenda appointment so its photos have a protected owner. */
+export async function createPendingPhotoFiche(patient: Patient, practitioner: string | null | undefined): Promise<string> {
+  const lastName = patient.nom.trim() || 'À compléter';
+  const firstName = patient.prenom.trim() || 'À compléter';
+  const record = { ...patient, nom: lastName, prenom: firstName, visits: [], ficheACompleter: true };
+  const res = await supabase
+    .from('team_patients')
+    .insert({ record: JSON.parse(JSON.stringify(record)), last_name: lastName, first_name: firstName, practitioner: practitioner ?? null })
+    .select('id')
+    .single();
+  if (res.error?.code === '23505') throw new PatientExistsError(await findExistingPatient(patient));
+  if (res.error || !res.data) throw new Error('La fiche patient n’a pas pu être créée pour les photos. Réessayez.');
+  return res.data.id;
+}
+
+/** Saves photos into a pending fiche without requiring the identity fields it still lacks. */
+export async function updatePendingPhotoFiche(id: string, patient: Patient): Promise<void> {
+  const res = await supabase
+    .from('team_patients')
+    .update({ record: JSON.parse(JSON.stringify({ ...patient, ficheACompleter: true })) }, { count: 'exact' })
+    .eq('id', id);
+  if (res.error || !res.count) throw new Error('Les photos n’ont pas pu être enregistrées dans la fiche. Réessayez.');
+}

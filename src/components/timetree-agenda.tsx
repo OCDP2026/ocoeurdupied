@@ -342,18 +342,12 @@ export function TimeTreeAgenda({
                 onClose={() => setSelected(null)}
               />
             ) : (
-              <>
-                <Button variant="medical" onClick={() => { onOpenPatient(selected.bookingId!); setSelected(null); }}>
-                  Dossier patient · informations, RDV, facturation, anamnèse
+              <div className="grid gap-2">
+                <p role="status" className="text-sm text-muted-foreground">Ce rendez-vous n’est plus affiché dans cet agenda (déplacé ou attribué à une autre praticienne).</p>
+                <Button variant="medicalOutline" onClick={() => { onOpenPatient(selected.bookingId!); setSelected(null); }}>
+                  Ouvrir le dossier patient
                 </Button>
-                <TeamAppointmentEditor
-                  key={selected.bookingId}
-                  bookingId={selected.bookingId}
-                  readOnly={selected.archived}
-                  onSaved={() => { setSelected(null); onSaved(); }}
-                  adminView={adminView}
-                />
-              </>
+              </div>
             )
           )}
 

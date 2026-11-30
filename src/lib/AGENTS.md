@@ -16,7 +16,7 @@
 
 - Deduplicate live attributed Google copies; edit own/admin Google off periods with optimistic source checks, updating matching copies together without touching notes or iCal.
 - Project dated and weekly off windows into the team agenda; mirror unscoped windows to Google with deterministic IDs after RLS saves, clear obsolete date/recurrence fields, retain retired rows for removal retries, and never write on reads or globally block zone-specific off periods.
-- Search saved identities and provider reservations separately; create « Fiche à compléter » identities only from Doctoranytime confirmation e-mails (idempotent per e-mail, name/birth-date dedupe), never from calendar-only events, which lack birth dates.
+- Search saved identities and provider reservations separately; create « Fiche à compléter » identities from Doctoranytime confirmation e-mails (idempotent per e-mail, name/birth-date dedupe) or when a team member saves photos on an unlinked agenda event (existing name/birth-date match linked first); never automatically on calendar reads.
 - Preserve an entered house number when completing a street-only address suggestion.
 - Read-only provider agenda events open their matching saved fiche (same Brussels start and practitioner, else full name in title) for editing; the event time itself stays managed by its source.
 - Ma compta reads authorized bookings and accounts together, counts only non-cancelled care explicitly marked performed, and compares matching Brussels periods with N-1.

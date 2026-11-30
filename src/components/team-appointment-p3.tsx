@@ -300,7 +300,7 @@ export function TeamAppointmentP3({
               className="p3-menu-item"
               onClick={() => {
                 setMenuOpen(false);
-                if ((data.bookingId && agendaContext) || isExternalOnly) {
+                if (data.bookingId || isExternalOnly) {
                   setCommentOpen(false);
                   setEditOpen(true);
                 } else {
@@ -389,7 +389,13 @@ export function TeamAppointmentP3({
       {editOpen && (data.bookingId || (isExternalOnly && data.externalEvent)) && (
         <div ref={editBoxRef} className="p3-edit-box" aria-label="Modifier le rendez-vous">
           <div className="p3-edit-head">
-            <strong className="text-sm">Modifier le rendez-vous</strong>
+            <div className="p3-edit-recap min-w-0">
+              <strong className="text-sm">Modifier le rendez-vous</strong>
+              <span className="p3-edit-recap-line">
+                {data.practitioner && <span className="p3-prac-pill" data-tone={tone}>{data.practitioner}</span>}
+                <span className="min-w-0 truncate">{fullName}{dateLine ? ` · ${dateLine.dayLabel} ${dateLine.timeRange}` : ''}</span>
+              </span>
+            </div>
             <Button type="button" variant="medicalOutline" size="sm" onClick={() => setEditOpen(false)}>
               Fermer
             </Button>
@@ -567,6 +573,15 @@ export function TeamAppointmentP3({
         visitDate={data.startsAt ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels' }).format(new Date(data.startsAt)) : undefined}
         practitioner={data.practitioner}
         patientLabel={fullName}
+        identity={{
+          firstName: data.firstName,
+          lastName: data.lastName || fullName,
+          birthDate: data.birthDate ?? null,
+          phone: data.phone ?? null,
+          email: data.email ?? null,
+          address: data.address ?? null,
+          location: data.location ?? null,
+        }}
         onSaved={onSaved}
       />
     </article>

@@ -10,8 +10,18 @@ import { migratePatient, newPatient, newVisit, type Patient, type Visit } from '
 import { visitToday } from '@/lib/anamnesis/visit-details';
 import { photoConsentError } from '@/lib/anamnesis/photo-policy';
 import { missingPhotoDate } from '@/lib/anamnesis/photo-gallery';
-import { saveTeamPatient } from '@/lib/team-patients';
+import { createPendingPhotoFiche, findPhotoFicheMatch, saveTeamPatient, updatePendingPhotoFiche } from '@/lib/team-patients';
 import { supabase } from '@/integrations/supabase/client';
+
+export type PhotoIdentity = {
+  firstName: string;
+  lastName: string;
+  birthDate?: string | null | undefined;
+  phone?: string | null | undefined;
+  email?: string | null | undefined;
+  address?: string | null | undefined;
+  location?: 'cabinet' | 'domicile' | null | undefined;
+};
 
 export function TeamPhotoModal({
   open,
@@ -21,6 +31,7 @@ export function TeamPhotoModal({
   visitDate,
   practitioner,
   patientLabel,
+  identity,
   onSaved,
 }: {
   open: boolean;
@@ -30,6 +41,8 @@ export function TeamPhotoModal({
   visitDate?: string | undefined;
   practitioner?: string | undefined;
   patientLabel: string;
+  /** Identity shown on an agenda appointment that has no linked fiche yet. */
+  identity?: PhotoIdentity | undefined;
   onSaved?: (() => void) | undefined;
 }) {
   const loadBooking = useServerFn(getAnamnesis);
@@ -41,6 +54,11 @@ export function TeamPhotoModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [info, setInfo] = useState('');
+  /** Fiche found or created for an appointment opened without one. */
+  const [linked, setLinked] = useState<{ kind: 'booking' | 'patient' | 'pending'; id: string } | null>(null);
+  const effBookingId = bookingId ?? (linked?.kind === 'booking' ? linked.id : undefined);
+  const effPatientId = bookingId ? undefined : patientId ?? (linked && linked.kind !== 'booking' ? linked.id : undefined);
 
   useEffect(() => {
     if (!open) return;
@@ -58,53 +76,85 @@ export function TeamPhotoModal({
       return { p: next, idx: next.visits.length - 1 };
     };
 
-    if (bookingId) {
-      void loadBooking({ data: { bookingId } })
-        .then(async ({ booking: b, record }) => {
-          if (!active) return;
-          const base = record
-            ? migratePatient(record.dossier as unknown as Patient)
-            : {
-                ...newPatient(),
-                id: b.id,
-                nom: b.last_name,
-                prenom: b.first_name,
-                naissance: b.birth_date,
-                adresse: b.address,
-                tel: b.phone,
-                email: b.email ?? '',
-                visits: [],
-              };
-          const hydrated = await loadClinicalPhotos(base);
-          const { p, idx } = pickVisit(hydrated, b.practitioner, b.location === 'domicile' ? 'Domicile' : 'Cabinet');
-          if (active) {
-            setPatient(p);
-            setVersion(record?.version ?? 0);
-            setVisitIndex(idx);
-          }
-        })
-        .catch((e) => { if (active) setError(e instanceof Error ? e.message : 'Chargement des photos impossible.'); })
-        .finally(() => { if (active) setLoading(false); });
-    } else if (patientId) {
-      void (async () => {
-        try {
-          const { data, error: err } = await supabase.from('team_patients').select('id,practitioner,record').eq('id', patientId).single();
-          if (!active) return;
-          if (err || !data) { setError('Fiche patient inaccessible.'); return; }
-          const base = migratePatient({ ...newPatient(), ...(data.record as unknown as Patient) });
-          const hydrated = await loadClinicalPhotos(base);
-          const { p, idx } = pickVisit(hydrated, data.practitioner ?? practitioner ?? '', 'Cabinet');
-          if (active) { setPatient(p); setVisitIndex(idx); }
-        } finally {
-          if (active) setLoading(false);
-        }
-      })();
-    } else {
-      setLoading(false);
-      setError('Fiche clinique non reliée à ce rendez-vous.');
-    }
+    setInfo('');
+    setLinked(null);
+
+    const fromBooking = async (id: string) => {
+      const { booking: b, record } = await loadBooking({ data: { bookingId: id } });
+      if (!active) return;
+      const base = record
+        ? migratePatient(record.dossier as unknown as Patient)
+        : {
+            ...newPatient(),
+            id: b.id,
+            nom: b.last_name,
+            prenom: b.first_name,
+            naissance: b.birth_date,
+            adresse: b.address,
+            tel: b.phone,
+            email: b.email ?? '',
+            visits: [],
+          };
+      const hydrated = await loadClinicalPhotos(base);
+      const { p, idx } = pickVisit(hydrated, b.practitioner, b.location === 'domicile' ? 'Domicile' : 'Cabinet');
+      if (active) {
+        setPatient(p);
+        setVersion(record?.version ?? 0);
+        setVisitIndex(idx);
+      }
+    };
+
+    const fromPatient = async (id: string) => {
+      const { data, error: err } = await supabase.from('team_patients').select('id,practitioner,record').eq('id', id).single();
+      if (!active) return;
+      if (err || !data) throw new Error('Fiche patient inaccessible.');
+      const base = migratePatient({ ...newPatient(), ...(data.record as unknown as Patient) });
+      const hydrated = await loadClinicalPhotos(base);
+      const { p, idx } = pickVisit(hydrated, data.practitioner ?? practitioner ?? '', 'Cabinet');
+      if (active) { setPatient(p); setVisitIndex(idx); }
+    };
+
+    const fromIdentity = async (who: PhotoIdentity) => {
+      const draft: Patient = {
+        ...newPatient(),
+        nom: who.lastName.trim(),
+        prenom: who.firstName.trim(),
+        naissance: who.birthDate && /^\d{4}-\d{2}-\d{2}$/.test(who.birthDate) ? who.birthDate : '',
+        adresse: who.address ?? '',
+        tel: who.phone ?? '',
+        email: who.email ?? '',
+        ficheACompleter: true,
+        visits: [],
+      };
+      const match = await findPhotoFicheMatch(draft).catch(() => null);
+      if (!active) return;
+      if (match) {
+        setLinked(match);
+        setInfo('Fiche existante de ce patient reliée automatiquement à ce rendez-vous.');
+        if (match.kind === 'booking') await fromBooking(match.id);
+        else await fromPatient(match.id);
+        return;
+      }
+      const { p, idx } = pickVisit(draft, practitioner ?? '', who.location === 'domicile' ? 'Domicile' : 'Cabinet');
+      setPatient(p);
+      setVisitIndex(idx);
+      setInfo('Aucune fiche n’était reliée à ce rendez-vous : une « Fiche à compléter » sera créée et reliée automatiquement lors de l’enregistrement des photos.');
+    };
+
+    void (async () => {
+      try {
+        if (bookingId) await fromBooking(bookingId);
+        else if (patientId) await fromPatient(patientId);
+        else await fromIdentity(identity ?? { firstName: '', lastName: patientLabel });
+      } catch (e) {
+        if (active) setError(e instanceof Error ? e.message : 'Chargement des photos impossible.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
 
     return () => { active = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity is read when the window opens
   }, [open, bookingId, patientId, visitDate, practitioner, loadBooking]);
 
   const visit = patient?.visits[visitIndex];
@@ -121,17 +171,25 @@ export function TeamPhotoModal({
     setBusy(true);
     setError('');
     try {
-      if (bookingId) {
-        const stored = await storeClinicalPhotos(patient, bookingId);
-        const res = await saveBooking({ data: { bookingId, version, dossier: stored } });
+      if (effBookingId) {
+        const stored = await storeClinicalPhotos(patient, effBookingId);
+        const res = await saveBooking({ data: { bookingId: effBookingId, version, dossier: stored } });
         setPatient(await loadClinicalPhotos(stored));
         setVersion(res.version);
         setNotice(res.driveArchived ? 'Photos enregistrées et archivées dans Google Drive.' : 'Photos enregistrées.');
-      } else if (patientId) {
-        const stored = await storeClinicalPhotos(patient, patientId);
-        await saveTeamPatient(stored, practitioner ?? null, patientId);
+      } else if (effPatientId && linked?.kind !== 'pending') {
+        const stored = await storeClinicalPhotos(patient, effPatientId);
+        await saveTeamPatient(stored, practitioner ?? null, effPatientId);
         setPatient(await loadClinicalPhotos(stored));
         setNotice('Photos enregistrées dans la fiche patient.');
+      } else {
+        const ficheId = effPatientId ?? await createPendingPhotoFiche(patient, practitioner ?? null);
+        setLinked({ kind: 'pending', id: ficheId });
+        const stored = await storeClinicalPhotos(patient, ficheId);
+        await updatePendingPhotoFiche(ficheId, stored);
+        setPatient(await loadClinicalPhotos(stored));
+        setInfo('');
+        setNotice('Photos enregistrées. Une « Fiche à compléter » a été créée et reliée à ce rendez-vous dans Patients.');
       }
       onSaved?.();
     } catch (e) {
@@ -150,10 +208,11 @@ export function TeamPhotoModal({
         {loading && <p role="status" className="text-sm">Chargement des photos…</p>}
         {!loading && visit && (
           <div className="podology-section podology-photos rounded-lg p-3">
-            <PhotoAssistance v={visit} setV={setV} bookingId={bookingId} />
+            <PhotoAssistance v={visit} setV={setV} bookingId={effBookingId} />
           </div>
         )}
 
+        {info && <p role="status" className="text-sm text-muted-foreground">{info}</p>}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {notice && <p role="status" className="text-sm font-semibold text-primary">{notice}</p>}
 
