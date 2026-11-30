@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import {
   Camera,
@@ -19,11 +19,11 @@ import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { TeamAppointmentEditor } from './team-appointment-editor';
+import { ExternalAppointmentEditor } from './external-appointment-editor';
 import { TeamCopyDatesDialog, type ExternalCopySource } from './team-copy-dates-dialog';
 import { TeamPhotoModal } from './team-photo-modal';
 import { PatientActionHistory } from './patient-action-history';
 import { TeamPurgeBooking, TeamPurgePatientDossier } from './team-purge-booking';
-import { ExternalAppointmentAssignment } from './external-appointment-assignment';
 import { ChangeReasonPicker } from './change-reason-picker';
 import { TEAM_CHANGE_REASONS } from '@/lib/change-reasons';
 import { navigationLinks } from '@/lib/navigation-links';
@@ -93,6 +93,7 @@ export function TeamAppointmentP3({
   const [photoOpen, setPhotoOpen] = useState(false);
   const [commentOpen, setCommentOpen] = useState(false);
   const [historyRevision, setHistoryRevision] = useState(0);
+  const editBoxRef = useRef<HTMLDivElement | null>(null);
 
   const [comment, setComment] = useState(data.comment ?? '');
   const [cancelReason, setCancelReason] = useState('');
@@ -103,6 +104,12 @@ export function TeamAppointmentP3({
   useEffect(() => {
     if (!commentOpen) setComment(data.comment ?? '');
   }, [data.comment, commentOpen]);
+
+  useEffect(() => {
+    if (editOpen) {
+      editBoxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [editOpen]);
 
   const fullName = data.displayName?.trim() || `${data.lastName.toUpperCase()} ${data.firstName}`.trim();
   const birthAge = formatBirthAndAge(data.birthDate);
@@ -265,7 +272,19 @@ export function TeamAppointmentP3({
             </button>
           </PopoverTrigger>
           <PopoverContent align="end" className="p3-menu-popover" onCloseAutoFocus={event => event.preventDefault()}>
-            <button type="button" className="p3-menu-item" onClick={() => { setMenuOpen(false); if ((data.bookingId && agendaContext) || isExternalOnly) setEditOpen(true); else handlePatientAction(); }}>
+            <button
+              type="button"
+              className="p3-menu-item"
+              onClick={() => {
+                setMenuOpen(false);
+                if ((data.bookingId && agendaContext) || isExternalOnly) {
+                  setCommentOpen(false);
+                  setEditOpen(true);
+                } else {
+                  handlePatientAction();
+                }
+              }}
+            >
               <Pencil className="size-4" />Modifier
             </button>
             {canCopyDates && (
@@ -334,7 +353,7 @@ export function TeamAppointmentP3({
           <Camera className="size-4" /><span>Photo</span>
         </button>
 
-        <button type="button" className={`p3-act p3-act-comment${comment.trim() ? ' has-note' : ''}`} aria-expanded={commentOpen} onClick={() => setCommentOpen((v) => !v)}>
+        <button type="button" className={`p3-act p3-act-comment${comment.trim() ? ' has-note' : ''}`} aria-expanded={commentOpen} onClick={() => { setEditOpen(false); setCommentOpen((v) => !v); }}>
           <MessageSquare className="size-4" /><span>Commen&#x00AD;taire</span>
         </button>
       </div>
@@ -343,6 +362,46 @@ export function TeamAppointmentP3({
         <MapPin className="size-4 shrink-0" />
         <span>{placeLabel}</span>
       </p>
+
+      {editOpen && (data.bookingId || (isExternalOnly && data.externalEvent)) && (
+        <div ref={editBoxRef} className="p3-edit-box" aria-label="Modifier le rendez-vous">
+          <div className="p3-edit-head">
+            <strong className="text-sm">Modifier le rendez-vous</strong>
+            <Button type="button" variant="medicalOutline" size="sm" onClick={() => setEditOpen(false)}>
+              Fermer
+            </Button>
+          </div>
+          {data.bookingId ? (
+            <>
+              <TeamAppointmentEditor
+                key={data.bookingId}
+                bookingId={data.bookingId}
+                readOnly={false}
+                adminView={adminView}
+                onlyPractitioner={data.practitioner.toLowerCase() === 'lucie' ? 'lucie' : data.practitioner.toLowerCase() === 'sophie' ? 'sophie' : 'peggy'}
+                onSaved={() => { setHistoryRevision((v) => v + 1); setEditOpen(false); onSaved(); }}
+              />
+              <div className="flex flex-wrap gap-2 border-t border-border pt-2">
+                <Button type="button" variant="medicalOutline" size="sm" onClick={handlePatientAction}>
+                  Ouvrir la fiche patient
+                </Button>
+              </div>
+            </>
+          ) : isExternalOnly && data.externalEvent ? (
+            <ExternalAppointmentEditor
+              key={data.externalEvent.id}
+              event={data.externalEvent}
+              patientId={data.patientId}
+              patientLabel={fullName}
+              initialLocation={data.location === 'domicile' ? 'domicile' : 'cabinet'}
+              initialAddress={data.location === 'domicile' ? (data.address ?? '') : ''}
+              onOpenPatient={data.patientId ? () => { setEditOpen(false); onOpenPatient(); } : undefined}
+              onCreatePatient={onCreatePatient ? () => { setEditOpen(false); onClose?.(); onCreatePatient(); } : undefined}
+              onSaved={() => { setEditOpen(false); onSaved(); onClose?.(); }}
+            />
+          ) : null}
+        </div>
+      )}
 
       {commentOpen && (
         <div className="p3-comment-box">
@@ -387,61 +446,6 @@ export function TeamAppointmentP3({
             </Button>
           )}
         </div>
-      )}
-
-      {data.bookingId && (
-        <Dialog open={editOpen} onOpenChange={setEditOpen}>
-          <DialogContent className="patient-calendar-dialog">
-            <DialogTitle>Modifier le rendez-vous</DialogTitle>
-            <DialogDescription>{fullName} · date, heure, identité et adresse</DialogDescription>
-            <TeamAppointmentEditor
-              key={data.bookingId}
-              bookingId={data.bookingId}
-              readOnly={false}
-              adminView={adminView}
-              onlyPractitioner={data.practitioner.toLowerCase() === "lucie" ? "lucie" : data.practitioner.toLowerCase() === "sophie" ? "sophie" : "peggy"}
-              onSaved={() => { setHistoryRevision(v => v + 1); onSaved(); }}
-            />
-            <Button type="button" variant="medicalOutline" onClick={() => setEditOpen(false)}>Fermer</Button>
-          </DialogContent>
-        </Dialog>
-      )}
-
-      {isExternalOnly && data.externalEvent && (
-        <Dialog open={editOpen} onOpenChange={setEditOpen}>
-          <DialogContent className="patient-calendar-dialog">
-            <DialogTitle className="pr-8">Modifier le rendez-vous</DialogTitle>
-            <DialogDescription>{fullName}{dateLine ? ` · ${dateLine.dayLabel} (${dateLine.timeRange})` : ''} · Agenda Google</DialogDescription>
-            {data.externalEvent.description && (
-              <p className="whitespace-pre-line rounded-md border border-border bg-secondary/50 p-3 text-sm">{data.externalEvent.description}</p>
-            )}
-            <ExternalAppointmentAssignment
-              key={data.externalEvent.id}
-              event={data.externalEvent}
-              onSaved={() => { setEditOpen(false); onSaved(); onClose?.(); }}
-            />
-            {data.patientId ? (
-              <div className="grid gap-2 border-t border-border pt-3">
-                <p className="text-sm font-semibold">
-                  Praticienne de la fiche : {data.fichePractitioner ?? 'Non renseignée'} · Agenda Google : {data.externalEvent.practitioner ?? 'Cabinet'}
-                </p>
-                <Button variant="medical" className="action-identity-edit" onClick={() => { setEditOpen(false); onOpenPatient(); }}>
-                  Ouvrir et modifier la fiche · {fullName}
-                </Button>
-              </div>
-            ) : (
-              <div className="grid gap-2 border-t border-border pt-3">
-                <p className="text-sm text-muted-foreground">Aucune fiche patient enregistrée pour ce rendez-vous.</p>
-                {onCreatePatient && (
-                  <Button type="button" variant="medicalOutline" onClick={() => { setEditOpen(false); onClose?.(); onCreatePatient(); }}>
-                    Créer la fiche patient
-                  </Button>
-                )}
-              </div>
-            )}
-            <Button type="button" variant="medicalOutline" onClick={() => setEditOpen(false)}>Fermer</Button>
-          </DialogContent>
-        </Dialog>
       )}
 
       {canCopyDates && data.startsAt && (

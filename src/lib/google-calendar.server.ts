@@ -265,6 +265,99 @@ export async function reassignCalendarEvent(source:string,target:string,eventId:
   const mirrorSynced=await syncMirror(target,movedId);
   return {id:movedId,colorUpdated:patch.ok,colorStatus:patch.status,mirrorSynced,title:(event.summary??'Rendez-vous').split(/\s*\/\s*(?:Phone|Email):/i)[0]??'Rendez-vous'};
 }
+/** Updates a live Google Agenda appointment (practitioner transfer, time and/or location) while preserving notes and attachments. */
+export async function updateCalendarAppointment(
+  source: string,
+  target: string,
+  eventId: string,
+  opts: {
+    expectedStart: string;
+    expectedEnd: string;
+    start: string;
+    end: string;
+    location?: string | undefined;
+    colorId: string;
+  },
+) {
+  const event = await getCalendarEvent(source, eventId);
+  if (event.status === 'cancelled' || isCalendarUnavailability(event.summary ?? '') || !event.start.dateTime || !event.end.dateTime) {
+    throw new Error('Ce rendez-vous ne peut pas être modifié.');
+  }
+  if (Date.parse(event.start.dateTime) !== Date.parse(opts.expectedStart) || Date.parse(event.end.dateTime) !== Date.parse(opts.expectedEnd)) {
+    throw new Error('Le rendez-vous a changé. Rechargez l’agenda.');
+  }
+  const destination = writeCalendarId(target);
+  if (!destination || !event.calendarId || !event.etag) {
+    throw new Error('Modification non vérifiable. Rechargez l’agenda.');
+  }
+
+  let activeId = eventId;
+  let activeEtag = event.etag;
+  const movedPractitioner = source !== target;
+
+  if (movedPractitioner) {
+    const moveRes = await fetch(
+      `${GATEWAY_URL}/calendars/${encodeURIComponent(event.calendarId)}/events/${encodeURIComponent(eventId)}/move?${new URLSearchParams({ destination, sendUpdates: 'none' })}`,
+      { method: 'POST', headers: { ...headers(), 'If-Match': event.etag } },
+    );
+    if (!moveRes.ok) {
+      throw new Error(`Le transfert Google a été refusé [${moveRes.status}]. Le rendez-vous d’origine est conservé.`);
+    }
+    const moved = (await moveRes.json()) as CalEvent;
+    activeId = moved.id || eventId;
+    if (moved.etag) activeEtag = moved.etag;
+    if (source === 'sophie') {
+      await fetch(
+        `${GATEWAY_URL}/calendars/${encodeURIComponent(TEAM_CALENDAR)}/events/${encodeURIComponent(await calendarMirrorId(eventId))}`,
+        { method: 'DELETE', headers: headers() },
+      );
+    }
+  }
+
+  const patchBody: Record<string, unknown> = {};
+  const timeChanged = Date.parse(opts.start) !== Date.parse(opts.expectedStart) || Date.parse(opts.end) !== Date.parse(opts.expectedEnd);
+  if (timeChanged) {
+    patchBody['start'] = { dateTime: opts.start, timeZone: 'Europe/Brussels' };
+    patchBody['end'] = { dateTime: opts.end, timeZone: 'Europe/Brussels' };
+  }
+  if (opts.location !== undefined) {
+    patchBody['location'] = opts.location;
+  }
+  if (movedPractitioner) {
+    patchBody['colorId'] = opts.colorId;
+    patchBody['description'] = [
+      event.description,
+      ...((event.description ?? '').includes('[Coordonnées ÔCDP]') ? [] : ['[Coordonnées ÔCDP]\nRendez-vous réattribué.\n[Fin coordonnées ÔCDP]']),
+      ...((event.description ?? '').includes(CALENDAR_REASSIGNED_MARKER) ? [] : [CALENDAR_REASSIGNED_MARKER]),
+    ].filter(Boolean).join('\n\n');
+  }
+
+  let colorUpdated = true;
+  let colorStatus = 200;
+  if (Object.keys(patchBody).length > 0) {
+    const patchRes = await fetch(
+      `${GATEWAY_URL}/calendars/${encodeURIComponent(destination)}/events/${encodeURIComponent(activeId)}`,
+      { method: 'PATCH', headers: { ...headers(), ...(activeEtag ? { 'If-Match': activeEtag } : {}) }, body: JSON.stringify(patchBody) },
+    );
+    if (!patchRes.ok) {
+      if (movedPractitioner && !timeChanged && opts.location === undefined) {
+        return repairReassignedCalendarEvent(target, activeId, opts.colorId, opts.expectedStart, opts.expectedEnd);
+      }
+      throw new Error(`La mise à jour Google a échoué [${patchRes.status}]. Rechargez l’agenda.`);
+    }
+    colorUpdated = patchRes.ok;
+    colorStatus = patchRes.status;
+  }
+
+  const mirrorSynced = await syncMirror(target, activeId);
+  return {
+    id: activeId,
+    colorUpdated,
+    colorStatus,
+    mirrorSynced,
+    title: (event.summary ?? 'Rendez-vous').split(/\s*\/\s*(?:Phone|Email):/i)[0] ?? 'Rendez-vous',
+  };
+}
 export async function repairReassignedCalendarEvent(target:string,eventId:string,colorId:string,expectedStart:string,expectedEnd:string) {
   const event=await getCalendarEvent(target,eventId);
   if(event.status==='cancelled'||Date.parse(event.start.dateTime??'')!==Date.parse(expectedStart)||Date.parse(event.end.dateTime??'')!==Date.parse(expectedEnd))throw new Error('Le rendez-vous transféré a changé. Rechargez l’agenda.');

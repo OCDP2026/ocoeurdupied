@@ -904,6 +904,8 @@ summary { cursor:pointer; background:var(--secondary); color:var(--secondary-for
 
 .p3-address { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: 13px; color: var(--muted-foreground); line-height: 1.35; }
 .p3-comment-box { display: grid; gap: 8px; padding: 10px; border-radius: var(--radius); background: var(--secondary); border: 1px solid var(--border); }
+.p3-edit-box { display: grid; gap: 12px; padding: 12px; border-radius: var(--radius); background: var(--secondary); border: 1px solid var(--border); min-width: 0; }
+.p3-edit-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
 @media (max-width: 480px) {
   .patient-calendar-dialog { width: calc(100vw - 16px); padding: 16px; }
 }
