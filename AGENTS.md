@@ -58,4 +58,3 @@
 - Group patient visit navigation by exact name and birth date, read every source through audited clinical authorization, and edit/export each source booking without copying its history.
 - Search known patients across saved standalone identities and all booking dates, retaining assignment-scoped reads so newly saved patients remain selectable before a first appointment.
 - Reuse locality lookup, real slots and patient quick actions across team views; keep practitioner-scoped availability.
-- Unchanged time/place keeps a booking's stored length; 1 h/1 h 15 minimums apply only to new or moved slots (server and triggers).
