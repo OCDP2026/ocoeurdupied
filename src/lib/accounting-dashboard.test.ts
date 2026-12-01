@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { defaultAccount } from "./accounting";
-import { canMarkCarePerformed, chronologicalBookings, buildAccountingHighlights, monthBounds, sumAccountingPeriod } from "./accounting-dashboard";
+import { canMarkCarePerformed, chronologicalBookings, buildAccountingHighlights, monthBounds, periodImportEntries, sumAccountingPeriod } from "./accounting-dashboard";
 
 const current = { ...defaultAccount("cabinet"), performed: true };
 const previous = { ...current, amount_cents: 4000 };
@@ -43,6 +43,19 @@ describe('corrections Ma compta', () => {
     expect(canMarkCarePerformed('2026-12-01T10:15:00+01:00', Date.parse('2026-12-01T09:06:00Z'))).toBe(true);
     expect(canMarkCarePerformed('2026-12-01T10:15:00+01:00', Date.parse('2026-12-01T10:15:00Z'))).toBe(true);
     expect(canMarkCarePerformed('2026-12-02T09:00:00+01:00', Date.parse('2026-12-01T22:59:59Z'))).toBe(false);
+  });
+
+  it('inclut les rendez-vous futurs du mois dans la liste bleu ciel tout en réservant la validation au jour du RDV', () => {
+    const now = Date.parse('2026-12-01T11:30:00Z');
+    const entries = periodImportEntries([
+      { id: 'future', starts_at: '2026-12-22T09:00:00+01:00', status: 'confirmed' },
+      { id: 'cancelled', starts_at: '2026-12-02T09:00:00+01:00', status: 'cancelled' },
+      { id: 'today', starts_at: '2026-12-01T10:15:00+01:00', status: 'confirmed' },
+    ], now);
+    expect(entries.map(e => ({ id: e.booking.id, selectable: e.selectable }))).toEqual([
+      { id: 'today', selectable: true },
+      { id: 'future', selectable: false },
+    ]);
   });
 });
 

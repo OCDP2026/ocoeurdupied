@@ -121,3 +121,13 @@ export function canMarkCarePerformed(startsAt: string, now: number): boolean {
   if (!Number.isFinite(start)) return false;
   return brusselsDateKey(startsAt) <= brusselsDateKey(new Date(now));
 }
+
+export function periodImportEntries<T extends { id: string; starts_at: string; status: string }>(
+  bookings: T[],
+  now: number,
+): { booking: T; selectable: boolean }[] {
+  return chronologicalBookings(bookings.filter(b => b.status !== "cancelled")).map(booking => ({
+    booking,
+    selectable: canMarkCarePerformed(booking.starts_at, now),
+  }));
+}

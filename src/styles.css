@@ -1008,9 +1008,11 @@ summary { cursor:pointer; background:var(--secondary); color:var(--secondary-for
 .accounting-period-total > span { font-size:11.5px; line-height:1.25; }
 .accounting-period-total > strong { font-size:clamp(18px,2.4vw,24px); overflow-wrap:anywhere; }
 .accounting-period-total small { font-size:11px; line-height:1.3; }
-.accounting-controls-bar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; align-items:end; }
+.accounting-controls-stack { display:grid; gap:8px; }
+.accounting-period-dates { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; align-items:end; }
+.accounting-period-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
 .accounting-control-field { display:grid; gap:4px; min-width:0; font-size:12px; font-weight:600; }
-.accounting-control-field > input { min-height:44px; }
+.accounting-control-field > input { min-height:44px; min-width:0; width:100%; }
 .accounting-control-btn { min-height:44px; height:auto; white-space:normal; font-size:13px; padding-inline:10px; }
 .accounting-exports-bar { display:grid; gap:8px; padding-top:8px; border-top:1px solid var(--border); }
 .forgotten-care { min-width:0; }
@@ -1025,9 +1027,13 @@ summary { cursor:pointer; background:var(--secondary); color:var(--secondary-for
 .accounting-import-panel { display:grid; gap:12px; padding:14px; border:2px solid var(--identity); border-radius:var(--radius); background:color-mix(in oklab,var(--identity-soft) 55%,var(--background)); }
 .accounting-import-panel h3,.accounting-import-panel p { margin:0; }
 .accounting-import-list { display:grid; gap:8px; max-height:360px; overflow:auto; }
-.accounting-import-list label { display:flex; align-items:flex-start; gap:10px; padding:12px; border:1px solid var(--border); border-radius:var(--radius); background:var(--background); }
+.accounting-import-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; border:1px solid var(--border); border-radius:var(--radius); background:var(--background); }
+.accounting-import-row.is-future { background:color-mix(in oklab,var(--secondary) 70%,var(--background)); }
+.accounting-import-row > label { display:flex; align-items:flex-start; gap:10px; flex:1; min-width:0; cursor:pointer; }
+.accounting-import-row.is-future > label { cursor:default; }
+.accounting-import-row > button { flex-shrink:0; min-height:38px; padding-inline:10px; }
 .accounting-import-list input { width:22px; height:22px; flex-shrink:0; }
-.accounting-import-list span { display:grid; gap:4px; }
+.accounting-import-list span { display:grid; gap:4px; min-width:0; }
 .accounting-import-list small { color:var(--muted-foreground); }
 .accounting-import-actions { display:flex; flex-wrap:wrap; gap:8px; }
 .accounting-import-actions > button { min-height:50px; height:auto; }
@@ -1041,21 +1047,25 @@ summary { cursor:pointer; background:var(--secondary); color:var(--secondary-for
 .accounting-list-heading h3 { margin:0; }
 .accounting-list-heading span { color:var(--muted-foreground); font-size:13px; }
 .accounting-card-list { display:grid; gap:14px; }
-.accounting-card { display:grid; gap:14px; min-width:0; padding:16px; border:1px solid var(--border); border-left:6px solid var(--identity); border-radius:var(--radius); background:var(--card); }
+.accounting-card { display:grid; gap:12px; min-width:0; padding:16px; border:1px solid var(--border); border-left:6px solid var(--identity); border-radius:var(--radius); background:var(--card); overflow:hidden; }
+.accounting-card.is-highlighted { outline:2px solid var(--primary); outline-offset:2px; }
 .accounting-card[data-person="peggy"] { border-left-color:var(--tt-peggy-bar); }
 .accounting-card[data-person="lucie"] { border-left-color:var(--tt-lucie-bar); }
 .accounting-card[data-person="sophie"] { border-left-color:var(--tt-sophie-bar); }
-.accounting-card-head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
-.accounting-card-head time { color:var(--primary); font-size:14px; font-weight:700; }
-.accounting-card-head h4 { margin:5px 0 2px; font-size:18px; overflow-wrap:anywhere; }
-.accounting-card-head p { margin:0; color:var(--muted-foreground); font-size:13px; }
+.accounting-card-head { display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; }
+.accounting-card-identity { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 6px; min-width:0; line-height:1.35; }
+.accounting-card-identity time { color:var(--primary); font-size:14px; font-weight:600; white-space:nowrap; }
+.accounting-card-name { font-size:15px; font-weight:800; color:var(--foreground); overflow-wrap:anywhere; }
+.accounting-card-birth { color:var(--muted-foreground); font-size:13px; white-space:nowrap; }
+.accounting-card-head-right { display:flex; align-items:center; gap:6px; flex-shrink:0; }
 .accounting-card-head span[data-person] { flex-shrink:0; padding:4px 9px; border-radius:999px; background:var(--secondary); font-size:12px; font-weight:700; }
 .accounting-card-head span[data-person][data-person="peggy"] { background:var(--tt-peggy-bg); color:var(--tt-peggy-ink); }
 .accounting-card-head span[data-person][data-person="lucie"] { background:var(--tt-lucie-bg); color:var(--tt-lucie-ink); }
 .accounting-card-head span[data-person][data-person="sophie"] { background:var(--tt-sophie-bg); color:var(--tt-sophie-ink); }
 .accounting-place { margin:0; line-height:1.45; overflow-wrap:anywhere; }
-.accounting-card-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-.accounting-card-actions > * { min-width:0; min-height:48px; height:auto; white-space:normal; }
+.accounting-checkout-section { display:grid; gap:10px; min-width:0; padding-top:6px; border-top:1px solid var(--border); }
+.accounting-checkout-toggle { width:100%; justify-content:space-between; min-height:46px; height:auto; }
+.accounting-card .patient-checkout-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .accounting-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .accounting-fields > label { display:grid; gap:6px; min-width:0; font-size:13px; font-weight:600; }
 .accounting-fields input,.accounting-fields select { width:100%; min-width:0; min-height:50px; padding:10px; border:1px solid var(--input); border-radius:var(--radius); background:var(--background); color:var(--foreground); font-size:16px; }
@@ -1064,6 +1074,7 @@ summary { cursor:pointer; background:var(--secondary); color:var(--secondary-for
 .accounting-split strong { font-size:18px; overflow-wrap:anywhere; }
 .accounting-performed { display:flex; align-items:center; gap:10px; min-height:52px; padding:12px; border:1px solid var(--save); border-radius:var(--radius); background:color-mix(in oklab,var(--save) 12%,var(--background)); }
 .accounting-performed.is-active { cursor:pointer; }
+.accounting-performed.is-checked { border-width:2px; background:color-mix(in oklab,var(--save) 22%,var(--background)); }
 .accounting-performed.is-locked { opacity:0.65; cursor:not-allowed; }
 .accounting-performed input { width:24px; height:24px; flex-shrink:0; cursor:inherit; }
 .accounting-save { min-height:54px; height:auto; font-size:15px; }
@@ -1075,17 +1086,19 @@ summary { cursor:pointer; background:var(--secondary); color:var(--secondary-for
 }
 @media (min-width:760px) {
   .accounting-practitioner-filter { grid-template-columns:repeat(4,minmax(0,1fr)); }
-  .accounting-controls-bar { grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.2fr); }
   .accounting-card-list { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; }
   .accounting-bottom-total { max-width:520px; }
+}
+@media (max-width:520px) {
+  .accounting-period-dates { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .accounting-period-dates > :first-child { grid-column:1 / -1; }
 }
 @media (max-width:430px) {
   .accounting-highlight { padding:10px 8px; }
   .accounting-highlight > strong { font-size:18px; }
-  .accounting-controls-bar { grid-template-columns:minmax(0,1fr); }
   .forgotten-care-form,.accounting-fields { grid-template-columns:minmax(0,1fr); }
+  .accounting-card .patient-checkout-grid { grid-template-columns:minmax(0,1fr); }
   .forgotten-care-wide { grid-column:auto; }
   .accounting-card { padding:14px 12px; }
-  .accounting-card-actions { grid-template-columns:minmax(0,1fr); }
 }
 
