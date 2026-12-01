@@ -852,7 +852,6 @@ summary { cursor:pointer; background:var(--secondary); color:var(--secondary-for
 .team-private .tt-day-cell.is-outside { opacity: 0.45; }
 .team-private .tt-day-cell.is-selected { background: color-mix(in oklab, var(--secondary) 65%, var(--background)); }
 .tt-day-num { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin: 0 auto 2px; border-radius: 999px; font-size: 12px; font-weight: 700; }
-.team-private .tt-day-num[data-slot="button"] { padding:0; min-width:28px; width:28px; height:28px; }
 .tt-day-num.is-today { background: var(--foreground); color: var(--background); }
 .tt-day-pills { display: grid; gap: 2px; width: 100%; min-width: 0; }
 .tt-pill { display: block; width: 100%; padding: 2px 3px; border-radius: 3px; font-size: 10px; font-weight: 600; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
@@ -1025,12 +1024,12 @@ summary { cursor:pointer; background:var(--secondary); color:var(--secondary-for
 .accounting-workspace { min-width:0; padding-bottom:80px; }
 .accounting-title-row h2 { margin:0; color:var(--primary); font-size:1.65rem; }
 .accounting-title-row p { margin:4px 0 0; color:var(--muted-foreground); }
-.accounting-practitioner-filter { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-.accounting-practitioner-filter > button { min-height:50px; height:auto; }
+.accounting-practitioner-filter { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+.accounting-practitioner-filter > button { min-height:44px; min-width:0; height:auto; padding:6px 6px; font-size:13px; font-weight:700; line-height:1.2; white-space:normal; }
 .accounting-practitioner-filter > button[data-person="sophie"] { border-color:var(--tt-sophie-bar); background:var(--tt-sophie-bg); color:var(--tt-sophie-ink); }
 .accounting-practitioner-filter > button[data-person="peggy"] { border-color:var(--tt-peggy-bar); background:var(--tt-peggy-bg); color:var(--tt-peggy-ink); }
 .accounting-practitioner-filter > button[data-person="lucie"] { border-color:var(--tt-lucie-bar); background:var(--tt-lucie-bg); color:var(--tt-lucie-ink); }
-.accounting-practitioner-filter > button[aria-pressed="true"] { outline:2px solid var(--foreground); outline-offset:1px; }
+.accounting-practitioner-filter > button[aria-pressed="true"] { outline:2.5px solid var(--foreground); outline-offset:1px; }
 .accounting-summary-strip { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
 .accounting-summary-strip > .accounting-period-total { grid-column:1 / -1; }
 .accounting-highlight { min-width:0; padding:10px; border:1px solid var(--border); border-top:4px solid var(--identity); border-radius:var(--radius); background:var(--secondary); display:grid; align-content:start; gap:4px; }
@@ -1062,8 +1061,13 @@ summary { cursor:pointer; background:var(--secondary); color:var(--secondary-for
 .forgotten-care-wide { grid-column:1/-1; }
 .accounting-import-panel { display:grid; gap:12px; padding:14px; border:2px solid var(--identity); border-radius:var(--radius); background:color-mix(in oklab,var(--identity-soft) 55%,var(--background)); }
 .accounting-import-panel h3,.accounting-import-panel p { margin:0; }
+.accounting-import-head { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:8px; }
+.accounting-import-quick { display:flex; flex-wrap:wrap; gap:6px; }
 .accounting-import-list { display:grid; gap:8px; max-height:360px; overflow:auto; }
-.accounting-import-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; border:1px solid var(--border); border-radius:var(--radius); background:var(--background); }
+.accounting-import-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; border:1px solid var(--border); border-left:5px solid var(--border); border-radius:var(--radius); background:var(--background); }
+.accounting-import-row[data-person="sophie"] { border-left-color:var(--tt-sophie-bar); background:color-mix(in oklab,var(--tt-sophie-bg) 45%,var(--background)); }
+.accounting-import-row[data-person="peggy"] { border-left-color:var(--tt-peggy-bar); background:color-mix(in oklab,var(--tt-peggy-bg) 45%,var(--background)); }
+.accounting-import-row[data-person="lucie"] { border-left-color:var(--tt-lucie-bar); background:color-mix(in oklab,var(--tt-lucie-bg) 45%,var(--background)); }
 .accounting-import-row.is-future { background:color-mix(in oklab,var(--secondary) 70%,var(--background)); }
 .accounting-import-row > label { display:flex; align-items:flex-start; gap:10px; flex:1; min-width:0; cursor:pointer; }
 .accounting-import-row.is-future > label { cursor:default; }
@@ -1071,8 +1075,25 @@ summary { cursor:pointer; background:var(--secondary); color:var(--secondary-for
 .accounting-import-list input { width:22px; height:22px; flex-shrink:0; }
 .accounting-import-list span { display:grid; gap:4px; min-width:0; }
 .accounting-import-list small { color:var(--muted-foreground); }
+.accounting-import-title { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.accounting-import-prac { display:inline-flex; align-items:center; padding:2px 8px; border-radius:999px; font-style:normal; font-size:11px; font-weight:700; line-height:1.25; white-space:nowrap; background:var(--secondary); color:var(--foreground); }
+.accounting-import-prac[data-person="sophie"] { background:var(--tt-sophie-bg); color:var(--tt-sophie-ink); border:1px solid var(--tt-sophie-bar); }
+.accounting-import-prac[data-person="peggy"] { background:var(--tt-peggy-bg); color:var(--tt-peggy-ink); border:1px solid var(--tt-peggy-bar); }
+.accounting-import-prac[data-person="lucie"] { background:var(--tt-lucie-bg); color:var(--tt-lucie-ink); border:1px solid var(--tt-lucie-bar); }
 .accounting-import-actions { display:flex; flex-wrap:wrap; gap:8px; }
 .accounting-import-actions > button { min-height:50px; height:auto; }
+.accounting-google-banner { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; border:1px solid var(--identity); border-radius:var(--radius); background:color-mix(in oklab,var(--identity-soft) 50%,var(--background)); font-size:13px; font-weight:600; }
+.accounting-practitioner-recap { display:grid; gap:8px; padding:12px; border:1px solid var(--border); border-radius:var(--radius); background:var(--secondary); }
+.accounting-practitioner-recap h3 { margin:0; font-size:14px; font-weight:700; }
+.accounting-recap-grid { display:grid; gap:8px; }
+.accounting-recap-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; width:100%; padding:10px 12px; border:1px solid var(--border); border-left:5px solid var(--identity); border-radius:var(--radius); background:var(--background); color:var(--foreground); text-align:left; cursor:pointer; }
+.accounting-recap-row[data-person="sophie"] { border-left-color:var(--tt-sophie-bar); }
+.accounting-recap-row[data-person="peggy"] { border-left-color:var(--tt-peggy-bar); }
+.accounting-recap-row[data-person="lucie"] { border-left-color:var(--tt-lucie-bar); }
+.accounting-recap-row[aria-pressed="true"] { outline:2px solid var(--foreground); outline-offset:1px; }
+.accounting-recap-who, .accounting-recap-nums { display:grid; gap:2px; min-width:0; }
+.accounting-recap-nums { text-align:right; }
+.accounting-recap-who small, .accounting-recap-nums small { color:var(--muted-foreground); font-size:12px; }
 .accounting-success { padding:12px; border-left:4px solid var(--save); background:color-mix(in oklab,var(--save) 14%,var(--background)); font-weight:600; }
 .accounting-period { display:grid; gap:12px; padding-block:12px; border-block:1px solid var(--border); }
 .accounting-export-row { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
@@ -1121,7 +1142,6 @@ summary { cursor:pointer; background:var(--secondary); color:var(--secondary-for
   .accounting-summary-strip > .accounting-period-total { grid-column:auto; }
 }
 @media (min-width:760px) {
-  .accounting-practitioner-filter { grid-template-columns:repeat(4,minmax(0,1fr)); }
   .accounting-card-list { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; }
   .accounting-bottom-total { max-width:520px; }
 }

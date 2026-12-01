@@ -5,10 +5,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { getAccountingBookings, saveBookingAccount } from "@/lib/team-accounts.functions";
+import { getAccountingBookings, getAccountingCalendarAppointments, importCalendarCareAccount, saveBookingAccount } from "@/lib/team-accounts.functions";
 import { chargeCents, csvCell, defaultAccount, type AccountValues } from "@/lib/accounting";
 import { downloadTeamBlob, exportTeamPdf, exportTeamExcel } from "@/lib/team-exports";
-import { chronologicalBookings, canMarkCarePerformed, brusselsDateKey, buildAccountingHighlights, monthBounds, paymentMethodLabel, periodImportEntries } from "@/lib/accounting-dashboard";
+import { chronologicalBookings, canMarkCarePerformed, brusselsDateKey, buildAccountingHighlights, combinePeriodImportEntries, monthBounds, paymentMethodLabel, summarizeByPractitioner, UNKNOWN_BIRTH_DATE, type AccountingCalendarAppointment } from "@/lib/accounting-dashboard";
 import { PatientCheckout } from "./patient-checkout";
 import { TeamForgottenCare } from "./team-forgotten-care";
 import { TeamAppointmentEditor } from './team-appointment-editor';
@@ -64,7 +64,9 @@ export function BookingHistory({ bookingId }: { bookingId: string }) {
 
 export function TeamBookings({ selectedName, onAppointmentsChanged }: { selectedName?: string | undefined; onAppointmentsChanged?: () => void } = {}) {
   const load = useServerFn(getAccountingBookings);
+  const loadCalendar = useServerFn(getAccountingCalendarAppointments);
   const saveImport = useServerFn(saveBookingAccount);
+  const importGoogle = useServerFn(importCalendarCareAccount);
   const [today] = useState(() => brusselsDateKey(new Date()));
   const initialMonth = today.slice(0, 7);
   const initialRange = monthBounds(initialMonth);
@@ -73,6 +75,8 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
   const [until, setUntil] = useState(initialRange.until);
   const [practitionerFilter, setPractitionerFilter] = useState("");
   const [allBookings, setAllBookings] = useState<Booking[]>([]);
+  const [calendarEvents, setCalendarEvents] = useState<AccountingCalendarAppointment[]>([]);
+  const [calendarWarning, setCalendarWarning] = useState("");
   const [accounts, setAccounts] = useState<Record<string, AccountDraft>>({});
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -86,20 +90,28 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
   const activePractitioner = selectedName || practitionerFilter;
 
   const refresh = useCallback(async () => {
-    setLoading(true); setError("");
+    setLoading(true); setError(""); setCalendarWarning("");
     const currentYear = Number(today.slice(0, 4));
     const overviewFrom = from < `${currentYear - 1}-01-01` ? from : `${currentYear - 1}-01-01`;
     const overviewUntil = until > `${currentYear}-12-31` ? until : `${currentYear}-12-31`;
     try {
-      const result = await load({ data: { from: overviewFrom, until: overviewUntil, practitioners: activePractitioner ? [activePractitioner] : [] } });
+      const [result, calendarResult] = await Promise.all([
+        load({ data: { from: overviewFrom, until: overviewUntil, practitioners: activePractitioner ? [activePractitioner] : [] } }),
+        loadCalendar({ data: { from, until, practitioners: activePractitioner ? [activePractitioner] : [] } }).catch(() => ({
+          events: [] as AccountingCalendarAppointment[],
+          error: "Les rendez-vous Google Agenda ne peuvent pas être lus pour le moment.",
+        })),
+      ]);
       const values: Record<string, AccountDraft> = {};
       for (const booking of result.bookings) values[booking.id] = accountDraft(booking.location);
       for (const account of result.accounts) values[account.booking_id] = accountDraft(result.bookings.find(b => b.id === account.booking_id)?.location ?? "cabinet", account);
       setAllBookings(result.bookings); setAccounts(values);
+      setCalendarEvents(calendarResult.events);
+      setCalendarWarning(calendarResult.error);
     } catch (cause) {
-      setAllBookings([]); setAccounts({}); setError(cause instanceof Error ? cause.message : "Chargement impossible.");
+      setAllBookings([]); setCalendarEvents([]); setAccounts({}); setError(cause instanceof Error ? cause.message : "Chargement impossible.");
     } finally { setLoading(false); }
-  }, [load, from, until, activePractitioner, today]);
+  }, [load, loadCalendar, from, until, activePractitioner, today]);
   useEffect(() => { void refresh(); }, [refresh]);
 
   const shown = chronologicalBookings(allBookings.filter(b => {
@@ -111,8 +123,10 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
   const total = completed.reduce((sum, b) => sum + (accounts[b.id]?.amount_cents ?? 0), 0);
   const charges = completed.reduce((sum, b) => sum + chargeCents(accounts[b.id] ?? defaultAccount(b.location)), 0);
   const highlights = buildAccountingHighlights(allBookings, accounts, today);
-  const importEntries = periodImportEntries(listRows, Date.now());
-  const selectableImportBookings = importEntries.filter(entry => entry.selectable).map(entry => entry.booking);
+  const importEntries = combinePeriodImportEntries(shown, calendarEvents, Date.now());
+  const selectableImportEntries = importEntries.filter(entry => entry.selectable);
+  const unimportedGoogleCount = importEntries.filter(entry => entry.source === "google").length;
+  const practitionerRecap = summarizeByPractitioner(listRows, accounts, defaultAccount);
   const headers = ["Référence", "Date", "Patient", "Praticienne", "Lieu", "Situation", "Soin réalisé", "Montant EUR", "Commission ou loyer", "Pourcentage", "Charge EUR", "Solde EUR", "Encaissement", "Adresse"];
 
   function exportRows() {
@@ -121,6 +135,42 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
       return [b.id, date.format(new Date(b.starts_at)), `${b.last_name} ${b.first_name}`, b.practitioner, b.location, "Prévu", a.performed ? "Oui" : "Non", (a.amount_cents / 100).toFixed(2), a.charge_mode === "fixed" ? "Loyer fixe" : "Commission", a.charge_mode === "fixed" ? "" : a.commission_percent, (chargeCents(a) / 100).toFixed(2), ((a.amount_cents - chargeCents(a)) / 100).toFixed(2), paymentMethodLabel(a.payment_method), b.address];
     });
   }
+  function pdfRows() {
+    const base = exportRows().map(r => r.filter((_, i) => i !== 0 && i !== 13));
+    if (!selectedName && !practitionerFilter && practitionerRecap.length > 1) {
+      for (const row of practitionerRecap) {
+        base.push([
+          `Récap ${row.practitioner}`,
+          `${row.performedCount} soin(s) réalisé(s)`,
+          row.practitioner,
+          "",
+          "",
+          "Oui",
+          (row.totalCents / 100).toFixed(2),
+          "Part ÔCDP",
+          "",
+          (row.chargeCents / 100).toFixed(2),
+          (row.netCents / 100).toFixed(2),
+          "",
+        ]);
+      }
+    }
+    base.push([
+      "TOTAL RÉALISÉS",
+      `${completed.length} soin(s)`,
+      activePractitioner || "Toute l’équipe",
+      "",
+      "",
+      "Oui",
+      (total / 100).toFixed(2),
+      "Part ÔCDP",
+      "",
+      (charges / 100).toFixed(2),
+      ((total - charges) / 100).toFixed(2),
+      "",
+    ]);
+    return base;
+  }
   function download() {
     downloadTeamBlob(new Blob(["\uFEFF" + [headers, ...exportRows()].map(line => line.map(csvCell).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" }), `ma-compta-${from}-${until}.csv`);
   }
@@ -128,29 +178,85 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) return;
     const range = monthBounds(value); setMonth(value); setFrom(range.from); setUntil(range.until);
   }
+  function openImportPanel() {
+    setImportOpen(true);
+    setForgottenOpen(false);
+    setImportSelection(
+      selectableImportEntries
+        .filter(entry => entry.source === "booking" && Boolean(accounts[entry.booking.id]?.performed))
+        .map(entry => entry.key),
+    );
+    setImportMessage("");
+  }
   async function importAgendaCare() {
     setExporting(true); setError(""); setImportMessage("");
     let done = 0;
     try {
-      for (const booking of selectableImportBookings) {
-        const shouldBePerformed = importSelection.includes(booking.id);
-        const draft = accounts[booking.id] ?? accountDraft(booking.location);
-        if (draft.performed === shouldBePerformed) continue;
-        await saveImport({ data: {
-          booking_id: booking.id,
-          amount_cents: draft.amount_cents,
-          charge_mode: draft.charge_mode,
-          commission_percent: draft.commission_percent,
-          rent_cents: draft.rent_cents,
-          performed: shouldBePerformed,
-          ...(draft.payment_method ? { payment_method: draft.payment_method } : {}),
-        } });
-        done++;
+      for (const entry of selectableImportEntries) {
+        const shouldBePerformed = importSelection.includes(entry.key);
+        if (entry.source === "booking") {
+          const booking = entry.booking;
+          const draft = accounts[booking.id] ?? accountDraft(booking.location);
+          if (draft.performed === shouldBePerformed) continue;
+          await saveImport({ data: {
+            booking_id: booking.id,
+            amount_cents: draft.amount_cents,
+            charge_mode: draft.charge_mode,
+            commission_percent: draft.commission_percent,
+            rent_cents: draft.rent_cents,
+            performed: shouldBePerformed,
+            ...(draft.payment_method ? { payment_method: draft.payment_method } : {}),
+          } });
+          done++;
+        } else if (shouldBePerformed) {
+          const ev = entry.calendar;
+          await importGoogle({ data: {
+            calendar_event_id: ev.calendarEventId,
+            practitioner: ev.practitioner,
+            location: ev.location,
+            starts_at: ev.starts_at,
+            ends_at: ev.ends_at,
+            first_name: ev.first_name,
+            last_name: ev.last_name,
+            birth_date: ev.birth_date,
+            address: ev.address,
+            phone: ev.phone,
+            email: ev.email,
+            amount_cents: ev.amount_cents,
+            performed: true,
+          } });
+          done++;
+        }
       }
       setImportMessage(done ? `${done} soin${done > 1 ? "s" : ""} mis à jour dans Ma compta.` : "Sélection confirmée.");
-      setImportSelection([]); setImportOpen(false); await refresh();
+      setImportSelection([]); setImportOpen(false); await refresh(); onAppointmentsChanged?.();
     } catch {
       setError(`${done} soin(s) importé(s). Vérifiez la liste avant de reprendre.`);
+    } finally { setExporting(false); }
+  }
+  async function manageGoogleCalendarEntry(ev: AccountingCalendarAppointment) {
+    setExporting(true); setError("");
+    try {
+      const imported = await importGoogle({ data: {
+        calendar_event_id: ev.calendarEventId,
+        practitioner: ev.practitioner,
+        location: ev.location,
+        starts_at: ev.starts_at,
+        ends_at: ev.ends_at,
+        first_name: ev.first_name,
+        last_name: ev.last_name,
+        birth_date: ev.birth_date,
+        address: ev.address,
+        phone: ev.phone,
+        email: ev.email,
+        amount_cents: ev.amount_cents,
+        performed: false,
+      } });
+      await refresh();
+      onAppointmentsChanged?.();
+      focusBookingCard(imported.bookingId);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Ce rendez-vous Google Agenda n’a pas pu être importé.");
     } finally { setExporting(false); }
   }
   function focusBookingCard(bookingId: string) {
@@ -165,7 +271,7 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
     <div className="accounting-title-row"><div><h2 id="team-bookings-title">Ma compta</h2><p>Vos soins, vos montants et votre part, simplement.</p></div></div>
     {!selectedName && <div className="accounting-practitioner-filter" aria-label="Filtrer Ma compta par praticienne">
       <Button type="button" variant={!practitionerFilter ? "medical" : "medicalOutline"} aria-pressed={!practitionerFilter} onClick={() => setPractitionerFilter("")}>Toute l’équipe</Button>
-      {(["Sophie", "Peggy", "Lucie"] as const).map(name => <Button type="button" key={name} data-person={name.toLowerCase()} variant={practitionerFilter === name ? "medical" : "medicalOutline"} aria-pressed={practitionerFilter === name} onClick={() => setPractitionerFilter(name)}>{name}</Button>)}
+      {(["Sophie", "Peggy", "Lucie"] as const).map(name => <Button type="button" key={name} data-person={name.toLowerCase()} variant="medicalOutline" aria-pressed={practitionerFilter === name} onClick={() => setPractitionerFilter(name)}>{name}</Button>)}
     </div>}
 
     <div className="accounting-summary-strip" aria-label="Totaux et comparaison avec l’année précédente">
@@ -185,37 +291,58 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
         </div>
         <div className="accounting-period-actions">
           <Button type="button" variant="medical" className="accounting-control-btn" disabled={loading || !!error} onClick={() => {
-            const nextOpen = !importOpen;
-            setImportOpen(nextOpen);
-            if (nextOpen) {
-              setForgottenOpen(false);
-              setImportSelection(selectableImportBookings.filter(b => accounts[b.id]?.performed).map(b => b.id));
-            }
-            setImportMessage("");
-          }}><Upload />Importer mes RDV</Button>
+            if (importOpen) { setImportOpen(false); setImportMessage(""); }
+            else openImportPanel();
+          }}><Upload />{unimportedGoogleCount > 0 ? `Importer mes RDV (+${unimportedGoogleCount} Google)` : "Importer mes RDV"}</Button>
           <Button type="button" variant="medical" className="accounting-control-btn" onClick={() => { setForgottenOpen(v => !v); if (!forgottenOpen) setImportOpen(false); }}>+ Ajouter un RDV oublié</Button>
         </div>
       </div>
 
       {importOpen && <section className="accounting-import-panel" aria-label="Importer les soins depuis l’agenda">
-        <h3>Rendez-vous et soins de la période</h3>
-        <p>Cochez les soins déjà réalisés (y compris les RDV oubliés). Les rendez-vous prévus dans le futur sur la période s’affichent aussi pour les consulter et les gérer.</p>
-        {!importEntries.length ? <p>Aucun rendez-vous sur cette période.</p> : <div className="accounting-import-list">{importEntries.map(({ booking: b, selectable }) => {
-          const already = Boolean(accounts[b.id]?.performed);
-          return <div key={b.id} className={`accounting-import-row${selectable ? "" : " is-future"}`}>
+        <div className="accounting-import-head">
+          <div>
+            <h3>Rendez-vous et soins de la période</h3>
+            <p>Cochez les soins déjà réalisés (rendez-vous du site, Google Agenda et RDV oubliés).</p>
+          </div>
+          {!!selectableImportEntries.length && <div className="accounting-import-quick">
+            <Button type="button" size="sm" variant="medicalOutline" onClick={() => setImportSelection(selectableImportEntries.map(e => e.key))}>Tout cocher</Button>
+            <Button type="button" size="sm" variant="medicalOutline" onClick={() => setImportSelection([])}>Tout décocher</Button>
+          </div>}
+        </div>
+        {calendarWarning && <p role="status" className="text-sm text-muted-foreground">{calendarWarning}</p>}
+        {!importEntries.length ? <p>Aucun rendez-vous sur cette période.</p> : <div className="accounting-import-list">{importEntries.map(entry => {
+          const isBooking = entry.source === "booking";
+          const already = isBooking && Boolean(accounts[entry.booking.id]?.performed);
+          const labelName = isBooking
+            ? `${entry.booking.last_name.toUpperCase()} ${entry.booking.first_name}`
+            : entry.calendar.title;
+          const locationLabel = (isBooking ? entry.booking.location : entry.calendar.location) === "domicile" ? "Domicile" : "Cabinet";
+          const amountCents = isBooking
+            ? (accounts[entry.booking.id] ?? accountDraft(entry.booking.location)).amount_cents
+            : entry.calendar.amount_cents;
+          const personKey = entry.practitioner.toLowerCase();
+          return <div key={entry.key} className={`accounting-import-row${entry.selectable ? "" : " is-future"}`} data-person={!selectedName ? personKey : undefined}>
             <label>
-              <input type="checkbox" disabled={!selectable} checked={selectable && importSelection.includes(b.id)} onChange={event => setImportSelection(current => event.target.checked ? [...new Set([...current, b.id])] : current.filter(id => id !== b.id))} />
+              <input type="checkbox" disabled={!entry.selectable} checked={entry.selectable && importSelection.includes(entry.key)} onChange={event => setImportSelection(current => event.target.checked ? [...new Set([...current, entry.key])] : current.filter(id => id !== entry.key))} />
               <span>
-                <strong>{date.format(new Date(b.starts_at))} · {b.last_name.toUpperCase()} {b.first_name}</strong>
-                <small>{b.location === "domicile" ? "Domicile" : "Cabinet"} · {euros((accounts[b.id] ?? accountDraft(b.location)).amount_cents)}{selectable ? (already ? " · Déjà compté ✓" : "") : " · Prévu (validable le jour du RDV)"}</small>
+                <strong className="accounting-import-title">
+                  <span>{date.format(new Date(entry.starts_at))} · {labelName}</span>
+                  {!selectedName && <em className="accounting-import-prac" data-person={personKey}>{entry.practitioner}</em>}
+                </strong>
+                <small>{locationLabel} · {euros(amountCents)}{!isBooking ? " · Google Agenda" : ""}{entry.selectable ? (already ? " · Déjà compté ✓" : "") : " · Prévu (validable le jour du RDV)"}</small>
               </span>
             </label>
-            <Button type="button" size="sm" variant="medicalOutline" onClick={() => focusBookingCard(b.id)}>Gérer</Button>
+            <Button type="button" size="sm" variant="medicalOutline" disabled={exporting} onClick={() => { if (isBooking) focusBookingCard(entry.booking.id); else void manageGoogleCalendarEntry(entry.calendar); }}>Gérer</Button>
           </div>;
         })}</div>}
-        <div className="accounting-import-actions"><Button type="button" variant="medical" disabled={exporting || !selectableImportBookings.length} onClick={() => void importAgendaCare()}>{exporting ? "Enregistrement…" : `Confirmer ${importSelection.length} soin${importSelection.length > 1 ? "s" : ""}`}</Button><Button type="button" variant="medicalOutline" onClick={() => setImportOpen(false)}>Fermer</Button></div>
+        <div className="accounting-import-actions"><Button type="button" variant="medical" disabled={exporting || !selectableImportEntries.length} onClick={() => void importAgendaCare()}>{exporting ? "Enregistrement…" : `Confirmer ${importSelection.length} soin${importSelection.length > 1 ? "s" : ""}`}</Button><Button type="button" variant="medicalOutline" onClick={() => setImportOpen(false)}>Fermer</Button></div>
       </section>}
       {importMessage && <p role="status" className="accounting-success">{importMessage}</p>}
+      {!importOpen && unimportedGoogleCount > 0 && <div className="accounting-google-banner" role="status">
+        <span>{unimportedGoogleCount} rendez-vous Google Agenda sur cette période sont prêts à être importés et validés.</span>
+        <Button type="button" size="sm" variant="medical" onClick={openImportPanel}>Afficher et importer</Button>
+      </div>}
+      {!importOpen && calendarWarning && <p role="status" className="text-sm text-muted-foreground">{calendarWarning}</p>}
 
       <TeamForgottenCare hideTrigger open={forgottenOpen} onOpenChange={setForgottenOpen} selectedName={activePractitioner || undefined} adminView={!selectedName} onSaved={starts => { chooseMonth(brusselsDateKey(starts).slice(0, 7)); void refresh(); onAppointmentsChanged?.(); }} />
 
@@ -223,7 +350,7 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
         <div className="accounting-export-row" aria-label="Exporter la comptabilité">
           <Button size="sm" variant="medicalOutline" onClick={download} disabled={loading || !!error || !listRows.length}><Download />CSV</Button>
           <Button size="sm" variant="medicalOutline" disabled={exporting || loading || !!error || !listRows.length} onClick={async () => { setExporting(true); try { await exportTeamExcel(headers, exportRows(), `ma-compta-${from}-${until}.xlsx`); } catch { setError("Le téléchargement Excel a échoué."); } finally { setExporting(false); } }}><Download />Excel</Button>
-          <Button size="sm" variant="medicalOutline" disabled={exporting || loading || !!error || !listRows.length} onClick={async () => { setExporting(true); try { await exportTeamPdf(`Ma compta · ${from} au ${until}`, headers.filter((_, i) => i !== 0 && i !== 13), exportRows().map(r => r.filter((_, i) => i !== 0 && i !== 13)), `ma-compta-${from}-${until}.pdf`); } catch { setError("Le téléchargement PDF a échoué."); } finally { setExporting(false); } }}><Download />PDF</Button>
+          <Button size="sm" variant="medicalOutline" disabled={exporting || loading || !!error || !listRows.length} onClick={async () => { setExporting(true); try { await exportTeamPdf(`Ma compta · ${from} au ${until}`, headers.filter((_, i) => i !== 0 && i !== 13), pdfRows(), `ma-compta-${from}-${until}.pdf`); } catch { setError("Le téléchargement PDF a échoué."); } finally { setExporting(false); } }}><Download />PDF</Button>
         </div>
         <details className="accounting-file-import"><summary>Importer un tableau CSV ou Excel (optionnel)</summary><Label>Choisir le tableau exporté<Input type="file" accept=".csv,.xlsx" onChange={async event => {
           const file = event.target.files?.[0]; if (!file) return; setError(""); setImportRows([]);
@@ -252,6 +379,15 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
 
     {error && <p role="alert" className="text-destructive">{error}</p>}
     {loading ? <p role="status">Chargement de Ma compta…</p> : <>
+      {!selectedName && practitionerRecap.length > 0 && <section className="accounting-practitioner-recap" aria-label="Récapitulatif par praticienne sur la période">
+        <h3>Récapitulatif par praticienne ({from.split("-").reverse().join("/")} au {until.split("-").reverse().join("/")})</h3>
+        <div className="accounting-recap-grid">
+          {practitionerRecap.map(row => <button key={row.practitioner} type="button" className="accounting-recap-row" data-person={row.practitioner.toLowerCase()} aria-pressed={practitionerFilter === row.practitioner} onClick={() => setPractitionerFilter(current => current === row.practitioner ? "" : row.practitioner)}>
+            <span className="accounting-recap-who"><strong className="accounting-import-prac" data-person={row.practitioner.toLowerCase()}>{row.practitioner}</strong><small>{row.performedCount} réalisé{row.performedCount > 1 ? "s" : ""} / {row.totalCount} RDV</small></span>
+            <span className="accounting-recap-nums"><strong>{euros(row.totalCents)}</strong><small>Part ÔCDP : {euros(row.chargeCents)} · Net : {euros(row.netCents)}</small></span>
+          </button>)}
+        </div>
+      </section>}
       <div className="accounting-list-heading"><h3>Soins et rendez-vous de la période</h3><span>{completed.length} réalisé{completed.length > 1 ? "s" : ""} · {listRows.length} affiché{listRows.length > 1 ? "s" : ""}</span></div>
       <div className="accounting-card-list">
         {!listRows.length && <p className="accounting-empty">Aucun rendez-vous sur cette période.</p>}
@@ -324,8 +460,7 @@ function AccountCard({ booking: b, value, highlighted, onSaved, onRefresh, admin
         <time>{date.format(new Date(b.starts_at))}</time>
         <span aria-hidden="true">·</span>
         <strong className="accounting-card-name">{b.last_name.toUpperCase()} {b.first_name}</strong>
-        <span aria-hidden="true">·</span>
-        <span className="accounting-card-birth">Né(e) le {birth(b.birth_date)}</span>
+        {b.birth_date && b.birth_date !== UNKNOWN_BIRTH_DATE && <><span aria-hidden="true">·</span><span className="accounting-card-birth">Né(e) le {birth(b.birth_date)}</span></>}
       </div>
       <div className="accounting-card-head-right"><span data-person={b.practitioner.toLowerCase()}>{b.practitioner}</span><Popover open={menuOpen} onOpenChange={setMenuOpen}><PopoverTrigger asChild><Button type="button" variant="medicalOutline" size="icon" aria-label={`Actions pour ${b.last_name.toUpperCase()} ${b.first_name}`}><MoreVertical /></Button></PopoverTrigger><PopoverContent align="end" className="grid gap-1"><Button variant="ghost" className="justify-start" onClick={()=>{setMenuOpen(false);setEdit('datetime');}}><CalendarClock />Modifier date &amp; heure</Button><Button variant="ghost" className="justify-start" onClick={()=>{setMenuOpen(false);setEdit('cancel');}}><XCircle />Annuler cette PEC</Button><Button variant="ghost" className="h-auto whitespace-normal justify-start text-left" onClick={()=>{setMenuOpen(false);setEdit('address');}}><MapPin />Modifier adresse PEC : cabinet ou domicile</Button></PopoverContent></Popover></div>
     </header>

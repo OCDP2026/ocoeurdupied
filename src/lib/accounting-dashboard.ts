@@ -1,4 +1,5 @@
 import { chargeCents, type AccountValues } from "./accounting";
+import { practitioners } from "./booking-rules";
 
 export type AccountingBookingLike = {
   id: string;
@@ -6,6 +7,30 @@ export type AccountingBookingLike = {
   status: string;
 };
 export type AccountingAccountLike = AccountValues & { booking_id: string };
+export type AccountingCalendarAppointment = {
+  calendarEventId: string;
+  practitioner: "Peggy" | "Lucie" | "Sophie";
+  starts_at: string;
+  ends_at: string;
+  last_name: string;
+  first_name: string;
+  birth_date: string | null;
+  location: "cabinet" | "domicile";
+  address: string;
+  phone: string;
+  email: string;
+  title: string;
+  amount_cents: number;
+};
+export type AccountingPractitionerSummary = {
+  practitioner: string;
+  performedCount: number;
+  totalCount: number;
+  totalCents: number;
+  chargeCents: number;
+  netCents: number;
+};
+export const UNKNOWN_BIRTH_DATE = "1900-01-01";
 export type AccountingPeriod = "day" | "week" | "month" | "year";
 export type AccountingHighlight = {
   id: AccountingPeriod;
@@ -130,4 +155,99 @@ export function periodImportEntries<T extends { id: string; starts_at: string; s
     booking,
     selectable: canMarkCarePerformed(booking.starts_at, now),
   }));
+}
+
+export function inferCalendarPractitioner(event: {
+  practitioner?: string | null | undefined;
+  colorId?: string | null | undefined;
+}): "Peggy" | "Lucie" | "Sophie" | null {
+  const direct = (event.practitioner ?? "").trim().toLowerCase();
+  if (direct === "peggy") return "Peggy";
+  if (direct === "lucie") return "Lucie";
+  if (direct === "sophie") return "Sophie";
+  if (event.colorId) {
+    const matched = practitioners.find(p => (p.colorIds as readonly string[]).includes(event.colorId!));
+    if (matched) return matched.name;
+  }
+  return null;
+}
+
+export type CombinedImportEntry<T extends { id: string; starts_at: string; status: string; practitioner: string }> =
+  | { key: string; source: "booking"; booking: T; starts_at: string; practitioner: string; selectable: boolean }
+  | { key: string; source: "google"; calendar: AccountingCalendarAppointment; starts_at: string; practitioner: string; selectable: boolean };
+
+export function combinePeriodImportEntries<T extends { id: string; starts_at: string; status: string; practitioner: string; calendar_event_id?: string | null }>(
+  bookings: T[],
+  calendarEvents: AccountingCalendarAppointment[],
+  now: number,
+): CombinedImportEntry<T>[] {
+  const activeBookings = bookings.filter(b => b.status !== "cancelled");
+  const linkedIds = new Set(
+    bookings.flatMap(b => [b.calendar_event_id, b.id.replaceAll("-", "")].filter((v): v is string => Boolean(v))),
+  );
+  const bookingEntries: CombinedImportEntry<T>[] = activeBookings.map(booking => ({
+    key: `b:${booking.id}`,
+    source: "booking",
+    booking,
+    starts_at: booking.starts_at,
+    practitioner: booking.practitioner,
+    selectable: canMarkCarePerformed(booking.starts_at, now),
+  }));
+  const calendarEntries: CombinedImportEntry<T>[] = calendarEvents
+    .filter(ev => {
+      const cleanId = ev.calendarEventId.replace(/ocdp$/, "");
+      if (linkedIds.has(ev.calendarEventId) || linkedIds.has(cleanId)) return false;
+      const evMs = Date.parse(ev.starts_at);
+      return !activeBookings.some(
+        b =>
+          b.practitioner.toLowerCase() === ev.practitioner.toLowerCase()
+          && Math.abs(Date.parse(b.starts_at) - evMs) < 60000,
+      );
+    })
+    .map(calendar => ({
+      key: `g:${calendar.calendarEventId}`,
+      source: "google",
+      calendar,
+      starts_at: calendar.starts_at,
+      practitioner: calendar.practitioner,
+      selectable: canMarkCarePerformed(calendar.starts_at, now),
+    }));
+  return [...bookingEntries, ...calendarEntries].sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
+}
+
+export function summarizeByPractitioner<T extends { id: string; practitioner: string; location: string; status: string }>(
+  bookings: T[],
+  accounts: Record<string, AccountValues>,
+  defaultAccountForLocation: (location: string) => AccountValues,
+): AccountingPractitionerSummary[] {
+  const order = ["Sophie", "Peggy", "Lucie"];
+  const buckets = new Map<string, AccountingPractitionerSummary>();
+  for (const b of bookings) {
+    if (b.status === "cancelled") continue;
+    const name = b.practitioner || "Autre";
+    const current = buckets.get(name) ?? {
+      practitioner: name,
+      performedCount: 0,
+      totalCount: 0,
+      totalCents: 0,
+      chargeCents: 0,
+      netCents: 0,
+    };
+    current.totalCount += 1;
+    const acc = accounts[b.id] ?? defaultAccountForLocation(b.location);
+    if (acc.performed) {
+      const fee = chargeCents(acc);
+      current.performedCount += 1;
+      current.totalCents += acc.amount_cents;
+      current.chargeCents += fee;
+      current.netCents += acc.amount_cents - fee;
+    }
+    buckets.set(name, current);
+  }
+  return [...buckets.values()].sort((a, b) => {
+    const ia = order.indexOf(a.practitioner);
+    const ib = order.indexOf(b.practitioner);
+    if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    return a.practitioner.localeCompare(b.practitioner, "fr");
+  });
 }

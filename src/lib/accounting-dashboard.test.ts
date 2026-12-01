@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { defaultAccount } from "./accounting";
-import { canMarkCarePerformed, chronologicalBookings, buildAccountingHighlights, monthBounds, periodImportEntries, sumAccountingPeriod } from "./accounting-dashboard";
+import {
+  canMarkCarePerformed,
+  chronologicalBookings,
+  combinePeriodImportEntries,
+  buildAccountingHighlights,
+  inferCalendarPractitioner,
+  monthBounds,
+  periodImportEntries,
+  summarizeByPractitioner,
+  sumAccountingPeriod,
+} from "./accounting-dashboard";
 
 const current = { ...defaultAccount("cabinet"), performed: true };
 const previous = { ...current, amount_cents: 4000 };
@@ -61,4 +71,77 @@ describe('corrections Ma compta', () => {
 
 it('un soin futur oublié ne compte pas tant qu’il n’est pas réalisé', () => {
  expect(sumAccountingPeriod([{id:'future',starts_at:'2096-12-30T02:00:00Z',status:'confirmed'}],{future:{...current,performed:false}},'2096-12-01','2096-12-31')).toBe(0);
+});
+
+describe('comptes de novembre 2026 et import Google Agenda', () => {
+  it('fusionne les rendez-vous enregistrés et Google Agenda de novembre 2026 sans doublon ni filtre date du jour', () => {
+    const dec1 = Date.parse('2026-12-01T14:45:00Z');
+    const novBookings = [
+      { id: 'b-peggy-1', starts_at: '2026-11-01T08:00:00Z', status: 'confirmed', practitioner: 'Peggy', calendar_event_id: null },
+      { id: 'b-lucie-1', starts_at: '2026-11-12T10:00:00Z', status: 'confirmed', practitioner: 'Lucie', calendar_event_id: 'ev-lucie-linked' },
+    ];
+    const googleEvents = [
+      {
+        calendarEventId: 'ev-lucie-linked',
+        practitioner: 'Lucie' as const,
+        starts_at: '2026-11-12T10:00:00Z',
+        ends_at: '2026-11-12T11:00:00Z',
+        last_name: 'DE LESTRE',
+        first_name: 'Brigitte',
+        birth_date: null,
+        location: 'domicile' as const,
+        address: 'Meise',
+        phone: '',
+        email: '',
+        title: 'DE LESTRE Brigitte',
+        amount_cents: 6000,
+      },
+      {
+        calendarEventId: 'ev-sophie-nov',
+        practitioner: 'Sophie' as const,
+        starts_at: '2026-11-05T09:00:00Z',
+        ends_at: '2026-11-05T10:00:00Z',
+        last_name: 'DUPONT',
+        first_name: 'Claire',
+        birth_date: null,
+        location: 'cabinet' as const,
+        address: 'Eeuwfeestlaan 6, 1860 Meise',
+        phone: '',
+        email: '',
+        title: 'DUPONT Claire',
+        amount_cents: 5000,
+      },
+    ];
+    const merged = combinePeriodImportEntries(novBookings, googleEvents, dec1);
+    expect(merged.map(m => ({ key: m.key, practitioner: m.practitioner, selectable: m.selectable }))).toEqual([
+      { key: 'b:b-peggy-1', practitioner: 'Peggy', selectable: true },
+      { key: 'g:ev-sophie-nov', practitioner: 'Sophie', selectable: true },
+      { key: 'b:b-lucie-1', practitioner: 'Lucie', selectable: true },
+    ]);
+  });
+
+  it('identifie la praticienne par son nom ou sa couleur Google Agenda', () => {
+    expect(inferCalendarPractitioner({ practitioner: 'peggy' })).toBe('Peggy');
+    expect(inferCalendarPractitioner({ colorId: '5' })).toBe('Peggy');
+    expect(inferCalendarPractitioner({ colorId: '3' })).toBe('Lucie');
+    expect(inferCalendarPractitioner({ colorId: '7' })).toBe('Sophie');
+    expect(inferCalendarPractitioner({ colorId: '8' })).toBeNull();
+  });
+
+  it('calcule le récapitulatif par praticienne avec commission 20 %', () => {
+    const rows = [
+      { id: '1', practitioner: 'Peggy', location: 'domicile', status: 'confirmed' },
+      { id: '2', practitioner: 'Lucie', location: 'cabinet', status: 'confirmed' },
+      { id: '3', practitioner: 'Lucie', location: 'domicile', status: 'confirmed' },
+    ];
+    const recap = summarizeByPractitioner(rows, {
+      '1': { ...defaultAccount('domicile'), performed: true },
+      '2': { ...defaultAccount('cabinet'), performed: true },
+      '3': { ...defaultAccount('domicile'), performed: false },
+    }, defaultAccount);
+    expect(recap).toEqual([
+      { practitioner: 'Peggy', performedCount: 1, totalCount: 1, totalCents: 6000, chargeCents: 1200, netCents: 4800 },
+      { practitioner: 'Lucie', performedCount: 1, totalCount: 2, totalCents: 5000, chargeCents: 1000, netCents: 4000 },
+    ]);
+  });
 });

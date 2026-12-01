@@ -3,7 +3,15 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { inBrusselsPeriod, periodSchema } from "./team-period";
 import { appointmentDuration } from "./booking-rules";
-import { canMarkCarePerformed } from "./accounting-dashboard";
+import {
+  canMarkCarePerformed,
+  inferCalendarPractitioner,
+  type AccountingCalendarAppointment,
+} from "./accounting-dashboard";
+import { defaultAccount } from "./accounting";
+import { availabilityEventId } from "./availability-calendar";
+import { isCalendarUnavailability } from "./external-calendar-policy";
+import { cleanExternalEventTitle, parseExternalEventDetails, savedFicheForEvent, splitExternalPatientName, type SavedFicheRef } from "./external-event-fiche";
 import { sectorFromAddress } from "./home-sectors";
 
 const paymentMethod = z.enum(["cash", "payconiq", "transfer", "invoice"]);
@@ -44,11 +52,12 @@ export const getAccountingBookings = createServerFn({ method: "POST" })
       ? requested
       : requested.length && requested.includes(own.toLowerCase()) ? [own.toLowerCase()] : [own.toLowerCase()];
     const { data: rows, error } = await context.supabase.from("bookings")
-      .select("id,starts_at,ends_at,practitioner,location,first_name,last_name,birth_date,address,status,phone,email,access_notes")
+      .select("id,starts_at,ends_at,practitioner,location,first_name,last_name,birth_date,address,status,phone,email,access_notes,calendar_event_id")
       .is("purged_at", null)
       .gte("starts_at", new Date(Date.parse(data.from) - 7200000).toISOString())
       .lt("starts_at", new Date(Date.parse(data.until) + 86400000).toISOString())
-      .order("starts_at", { ascending: true });
+      .order("starts_at", { ascending: true })
+      .limit(5000);
     if (error) throw new Error("Les rendez-vous de Ma compta n’ont pas pu être chargés.");
     const bookings = (rows ?? []).filter(b =>
       inBrusselsPeriod(b.starts_at, data.from, data.until)
@@ -149,4 +158,180 @@ export const createCompletedCareAccount = createServerFn({ method: "POST" })
       } else identitySaved = false;
     }
     return { ok: true, bookingId: result.data, identitySaved };
+  });
+
+/** Reads Google Agenda appointments for the selected accounting period (not yet stored in bookings). */
+export const getAccountingCalendarAppointments = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(d => periodSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: allowed, error: accessError } = await context.supabase.rpc("is_team_member", { _user_id: context.userId });
+    if (accessError || !allowed) throw new Error("Votre accès à Ma compta est refusé.");
+    const [{ data: admin }, { data: member }] = await Promise.all([
+      context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" }),
+      context.supabase.from("team_members").select("display_name").eq("user_id", context.userId).eq("active", true).maybeSingle(),
+    ]);
+    const own = member?.display_name ?? "";
+    if (!admin && !own) throw new Error("Votre profil de praticienne est introuvable.");
+    const requested = data.practitioners.map(name => name.toLowerCase());
+    const selected = admin
+      ? requested
+      : [own.toLowerCase()];
+
+    const startMs = Date.parse(`${data.from}T00:00:00Z`);
+    const endMs = Date.parse(`${data.until}T00:00:00Z`) + 86400000;
+    if (endMs - startMs > 95 * 86400000) {
+      return { events: [] as AccountingCalendarAppointment[], error: "Sélectionnez une période de 3 mois maximum pour afficher les rendez-vous Google Agenda." };
+    }
+
+    const { listTeamEvents } = await import("./google-calendar.server");
+    const sliceMs = 31 * 86400000;
+    const rawEvents: Awaited<ReturnType<typeof listTeamEvents>>["events"] = [];
+    let calendarError = "";
+    for (let cursor = startMs; cursor < endMs; cursor += sliceMs) {
+      const sliceMin = new Date(cursor - 7200000).toISOString();
+      const sliceMax = new Date(Math.min(endMs, cursor + sliceMs) + 7200000).toISOString();
+      try {
+        const chunk = await listTeamEvents(sliceMin, sliceMax);
+        rawEvents.push(...chunk.events);
+        if (chunk.error && !calendarError) calendarError = chunk.error;
+      } catch {
+        calendarError = "Les rendez-vous Google Agenda ne peuvent pas être lus pour le moment.";
+      }
+    }
+
+    const [{ data: existingBookings }, { data: windows }, { data: fiches }] = await Promise.all([
+      context.supabase
+        .from("bookings")
+        .select("id,calendar_event_id,starts_at,practitioner,status")
+        .is("purged_at", null)
+        .gte("starts_at", new Date(startMs - 86400000).toISOString())
+        .lt("starts_at", new Date(endMs + 86400000).toISOString())
+        .limit(5000),
+      context.supabase.from("availability_windows").select("id").eq("active", true).eq("kind", "indisponible"),
+      context.supabase.from("team_patients").select("id,last_name,first_name,practitioner,record").limit(2000),
+    ]);
+
+    const localIds = new Set((windows ?? []).map(w => availabilityEventId(w.id)));
+    const linkedBookings = existingBookings ?? [];
+    const savedFiches = (fiches ?? []) as unknown as SavedFicheRef[];
+    const seen = new Set<string>();
+    const events: AccountingCalendarAppointment[] = [];
+
+    for (const e of rawEvents) {
+      if (e.holiday) continue;
+      const colorId = "colorId" in e ? e.colorId : undefined;
+      if (e.status === "cancelled" || colorId === "8") continue;
+      if (!e.start.dateTime) continue;
+      if (isCalendarUnavailability(e.summary ?? "")) continue;
+      const uid = (e.iCalUID ?? "").split("@")[0] ?? "";
+      if (localIds.has(e.id.split("_")[0] ?? "") || localIds.has(uid)) continue;
+
+      const practitioner = inferCalendarPractitioner({ practitioner: e.practitioner, colorId });
+      if (!practitioner) continue;
+      if (selected.length > 0 && !selected.includes(practitioner.toLowerCase())) continue;
+      if (!inBrusselsPeriod(e.start.dateTime, data.from, data.until)) continue;
+
+      const startParsed = Date.parse(e.start.dateTime);
+      if (!Number.isFinite(startParsed)) continue;
+      const alreadyLinked = linkedBookings.some(b => {
+        const idMatch = [b.calendar_event_id, b.id.replaceAll("-", "")].some(
+          id => id && [e.id, uid, e.id.replace(/ocdp$/, ""), uid.replace(/ocdp$/, "")].includes(id),
+        );
+        if (idMatch) return true;
+        return (
+          b.status !== "cancelled"
+          && b.practitioner.toLowerCase() === practitioner.toLowerCase()
+          && Math.abs(Date.parse(b.starts_at) - startParsed) < 60000
+        );
+      });
+      if (alreadyLinked) continue;
+
+      const title = cleanExternalEventTitle(e.summary ?? "");
+      const dedupKey = `${practitioner.toLowerCase()}|${Math.round(startParsed / 60000)}|${title.toLowerCase()}`;
+      if (seen.has(dedupKey)) continue;
+      seen.add(dedupKey);
+
+      const parsed = parseExternalEventDetails({
+        title: e.summary ?? "",
+        description: e.description ?? "",
+        location: e.location ?? "",
+      });
+      const fiche = savedFicheForEvent({ start: e.start.dateTime, title: e.summary ?? "", practitioner }, savedFiches, Boolean(admin));
+      const split = splitExternalPatientName(parsed.displayName);
+      const rec = fiche?.record ?? null;
+      const ficheAddress = rec ? [rec.adresse, [rec.cp, rec.commune].filter(Boolean).join(" ")].filter(Boolean).join(", ") : "";
+      const endParsed = e.end.dateTime ? Date.parse(e.end.dateTime) : NaN;
+      const endsAt = Number.isFinite(endParsed) && endParsed > startParsed
+        ? new Date(endParsed).toISOString()
+        : new Date(startParsed + appointmentDuration(parsed.location) * 60000).toISOString();
+
+      events.push({
+        calendarEventId: e.id,
+        practitioner,
+        starts_at: new Date(startParsed).toISOString(),
+        ends_at: endsAt,
+        last_name: fiche?.last_name?.trim() || split.lastName,
+        first_name: fiche?.first_name?.trim() || split.firstName,
+        birth_date: rec?.naissance && /^\d{4}-\d{2}-\d{2}$/.test(rec.naissance) ? rec.naissance : null,
+        location: parsed.location,
+        address: parsed.location === "domicile" ? (parsed.address || ficheAddress || "") : "Eeuwfeestlaan 6, 1860 Meise",
+        phone: rec?.tel?.trim() || parsed.phone || "",
+        email: rec?.email?.trim() || parsed.email || "",
+        title,
+        amount_cents: defaultAccount(parsed.location).amount_cents,
+      });
+    }
+
+    events.sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
+    return { events, error: calendarError };
+  });
+
+const importCalendarCareSchema = z.object({
+  calendar_event_id: z.string().trim().min(1).max(1024),
+  practitioner: z.enum(["Peggy", "Lucie", "Sophie"]),
+  location: z.enum(["cabinet", "domicile"]),
+  starts_at: z.string().refine(v => Number.isFinite(Date.parse(v)), "Date invalide."),
+  ends_at: z.string().refine(v => Number.isFinite(Date.parse(v)), "Date de fin invalide."),
+  first_name: z.string().trim().max(100),
+  last_name: z.string().trim().max(100),
+  birth_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  address: z.string().trim().max(400),
+  phone: z.string().trim().max(50),
+  email: z.string().trim().max(160),
+  amount_cents: z.number().int().min(0).max(10000000),
+  performed: z.boolean(),
+  payment_method: paymentMethod.optional(),
+});
+
+/** Imports a Google Agenda appointment into local bookings & booking_accounts without writing back to Google. */
+export const importCalendarCareAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(d => importCalendarCareSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    if (data.performed && !canMarkCarePerformed(data.starts_at, Date.now())) {
+      throw new Error("Le soin pourra être marqué réalisé à partir du jour du rendez-vous.");
+    }
+    const sector = data.location === "domicile" && data.address ? sectorFromAddress(data.address)?.slug ?? "" : "";
+    const result = await context.supabase.rpc("import_calendar_care", {
+      _practitioner: data.practitioner,
+      _calendar_event_id: data.calendar_event_id,
+      _location: data.location,
+      _starts_at: new Date(Date.parse(data.starts_at)).toISOString(),
+      _ends_at: new Date(Date.parse(data.ends_at)).toISOString(),
+      _first_name: data.first_name || "À compléter",
+      _last_name: data.last_name || "Patient",
+      _birth_date: data.birth_date ?? "1900-01-01",
+      _address: data.address,
+      _phone: data.phone,
+      _email: data.email,
+      _sector: sector,
+      _amount_cents: data.amount_cents,
+      _performed: data.performed,
+      ...(data.payment_method ? { _payment_method: data.payment_method } : {}),
+    });
+    if (result.error || !result.data) {
+      throw new Error(result.error?.message || "Ce rendez-vous Google Agenda n’a pas pu être importé.");
+    }
+    return { ok: true, bookingId: result.data };
   });

@@ -19,7 +19,7 @@
 - Search saved identities and provider reservations separately; create « Fiche à compléter » identities from Doctoranytime confirmation e-mails (idempotent per e-mail, name/birth-date dedupe) or when a team member saves photos on an unlinked agenda event (existing name/birth-date match linked first); never automatically on calendar reads.
 - Preserve an entered house number when completing a street-only address suggestion.
 - Read-only provider agenda events open their matching saved fiche (same Brussels start and practitioner, else full name in title) for editing; the event time itself stays managed by its source.
-- Ma compta reads authorized bookings and accounts together, counts only non-cancelled care explicitly marked performed, and compares matching Brussels periods with N-1.
+- Ma compta reads authorized bookings, accounts, and unlinked Google Agenda appointments for the chosen period; importing a calendar appointment uses the transaction-locked `import_calendar_care` RPC (own practitioner or admin, idempotent, no Google write-back) while counting only non-cancelled care marked performed and comparing matching Brussels periods with N-1.
 - Forgotten care uses the authenticated create_completed_care operation at any date for the assigned practitioner or an admin; the local agenda updates without Google writes or email, with duplicate and single-chair guards retained.
 - Forgotten-care creation writes booking/account atomically at any valid date, bypasses public availability only inside its authorized transaction, and does not mark future care performed.
 - Unchanged time/place keeps a booking's stored length; 1 h/1 h 15 minimums apply only to new or moved slots, in saveTeamAppointment and the locked triggers.

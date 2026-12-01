@@ -882,6 +882,26 @@ export type Database = {
         }
         Returns: boolean
       }
+      import_calendar_care: {
+        Args: {
+          _address: string
+          _amount_cents: number
+          _birth_date: string
+          _calendar_event_id: string
+          _email: string
+          _ends_at: string
+          _first_name: string
+          _last_name: string
+          _location: string
+          _payment_method?: string
+          _performed: boolean
+          _phone: string
+          _practitioner: string
+          _sector: string
+          _starts_at: string
+        }
+        Returns: string
+      }
       initial_booking_dossier: {
         Args: {
           b: Omit<
