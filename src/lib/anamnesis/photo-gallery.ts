@@ -7,7 +7,7 @@ export function photoDate(value?: string): string {
   return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Brussels'}).format(new Date(value));
 }
 export function galleryPhotos(visits: Visit[]): GalleryPhoto[] {
-  return visits.flatMap(v => (['photosAvant','photosApres','photosPansement'] as const).flatMap((key) => (v[key] ?? []).map((photo,i) => ({photo,visitId:v.id,visitDate:v.date,stage:key==='photosAvant'?'Avant':key==='photosApres'?'Après':'Pansement',view:photo.title?.trim() || (key==='photosAvant'?BEFORE_PHOTO_TITLES[photo.slot ?? i]:'') || 'Vue libre',date:photoDate(photo.takenAt)})))).sort((a,b)=>b.date.localeCompare(a.date));
+  return visits.flatMap(v => (['photosAvant','photosApres','photosPansement'] as const).flatMap((key) => (v[key] ?? []).map((photo,i) => ({photo,visitId:v.id,visitDate:v.date,stage:key==='photosAvant'?'Avant':key==='photosApres'?'Après':'Pansement',view:photo.title?.trim() || (photo.source==='timetree'?'Photo TimeTree':key==='photosAvant'?BEFORE_PHOTO_TITLES[photo.slot ?? i]:'') || 'Vue libre',date:photoDate(photo.takenAt)})))).sort((a,b)=>b.date.localeCompare(a.date));
 }
 export function filterGallery(photos: GalleryPhoto[], date: string, view: string): GalleryPhoto[] {
   return photos.filter(p => (!date || (date==='sans-date'?!p.date:p.date===date)) && (!view || p.view===view));

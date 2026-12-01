@@ -902,6 +902,25 @@ export type Database = {
         }
         Returns: string
       }
+      import_timetree_booking: {
+        Args: {
+          _address?: string
+          _amount_cents?: number
+          _birth_date?: string
+          _comments?: string
+          _ends_at: string
+          _first_name: string
+          _last_name: string
+          _location: string
+          _performed?: boolean
+          _practitioner: string
+          _referral?: string
+          _sector?: string
+          _starts_at: string
+          _status: string
+        }
+        Returns: Json
+      }
       initial_booking_dossier: {
         Args: {
           b: Omit<

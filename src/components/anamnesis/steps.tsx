@@ -11,6 +11,7 @@ import { AddressSuggest } from "@/components/address-suggest";
 import { citiesForPostalCode } from "@/lib/postal-codes";
 import { CARE_PHOTO_LIMIT } from "@/lib/anamnesis/podology";
 import { AFTER_PHOTO_TITLES, BEFORE_PHOTO_TITLES } from "@/lib/anamnesis/photo-policy";
+import { extractUrlsFromText } from "@/lib/timetree-import";
 import type { ReactNode } from 'react';
 type SetP = <K extends keyof Patient>(k: K, v: Patient[K]) => void;
 type SetV = <K extends keyof Visit>(k: K, v: Visit[K]) => void;
@@ -153,7 +154,25 @@ export function ActsStep({ v, setV, part = 'all' }: { v: Visit; setV: SetV; part
         <Field label="Protocole / consignes entre les séances"><textarea className="input" value={v.consignes} onChange={(e) => setV("consignes", e.target.value)} /></Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Suivi proposé"><input className="input" placeholder="ex. toutes les 6 semaines" value={v.suivi} onChange={(e) => setV("suivi", e.target.value)} /></Field>
-          </div>
+        </div>
+        {(() => {
+          const links = [...new Set([...(v.externalPhotoLinks ?? []), ...extractUrlsFromText(`${v.suivi ?? ""} ${v.notes ?? ""}`)])];
+          if (!links.length) return null;
+          return (
+            <div className="grid gap-1.5 rounded-lg border border-border bg-secondary/40 p-3">
+              <p className="text-xs font-semibold text-foreground">Liens photos TimeTree (suivi du soin)</p>
+              <ul className="grid gap-1 text-sm">
+                {links.map((url, idx) => (
+                  <li key={url} className="truncate">
+                    <a href={url} target="_blank" rel="noopener noreferrer" className="text-primary underline break-all">
+                      Photo TimeTree {links.length > 1 ? idx + 1 : ""} ↗ ({url})
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })()}
       </Card>}
     </>
   );

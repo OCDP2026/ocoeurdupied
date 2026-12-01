@@ -23,3 +23,4 @@
 - Forgotten care uses the authenticated create_completed_care operation at any date for the assigned practitioner or an admin; the local agenda updates without Google writes or email, with duplicate and single-chair guards retained.
 - Forgotten-care creation writes booking/account atomically at any valid date, bypasses public availability only inside its authorized transaction, and does not mark future care performed.
 - Unchanged time/place keeps a booking's stored length; 1 h/1 h 15 minimums apply only to new or moved slots, in saveTeamAppointment and the locked triggers.
+- TimeTree batch imports run admin-only via the locked `import_timetree_booking` RPC (idempotent per patient/start/practitioner, grey/black rows excluded from accounting), store fetched or local photos under private `clinical-photos` without framing constraints, and preserve unreachable attachment URLs as clickable visit suivi links.

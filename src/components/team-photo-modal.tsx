@@ -11,6 +11,7 @@ import { visitToday } from '@/lib/anamnesis/visit-details';
 import { photoConsentError } from '@/lib/anamnesis/photo-policy';
 import { missingPhotoDate } from '@/lib/anamnesis/photo-gallery';
 import { createPendingPhotoFiche, findPhotoFicheMatch, saveTeamPatient, updatePendingPhotoFiche } from '@/lib/team-patients';
+import { extractUrlsFromText } from '@/lib/timetree-import';
 import { supabase } from '@/integrations/supabase/client';
 
 export type PhotoIdentity = {
@@ -209,6 +210,20 @@ export function TeamPhotoModal({
         {!loading && visit && (
           <div className="podology-section podology-photos rounded-lg p-3">
             <PhotoAssistance v={visit} setV={setV} bookingId={effBookingId} />
+            {(() => {
+              const links = [...new Set([...(visit.externalPhotoLinks ?? []), ...extractUrlsFromText(`${visit.suivi ?? ''} ${visit.notes ?? ''}`)])];
+              if (!links.length) return null;
+              return (
+                <div className="mt-3 grid gap-1 rounded-lg border border-border bg-secondary/40 p-2.5">
+                  <p className="text-xs font-semibold">Liens photos TimeTree (suivi du soin)</p>
+                  {links.map((url, idx) => (
+                    <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="text-xs text-primary underline break-all">
+                      Photo TimeTree {links.length > 1 ? idx + 1 : ''} ↗ ({url})
+                    </a>
+                  ))}
+                </div>
+              );
+            })()}
           </div>
         )}
 

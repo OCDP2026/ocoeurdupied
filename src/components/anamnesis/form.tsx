@@ -108,7 +108,11 @@ export function PhotoPicker({ label, photos, onChange, max = 4, titles }: { labe
   );
 
   if (titles) {
-    const at = (i: number) => photos.find((p, idx) => (p.slot ?? idx) === i);
+    const isFreeImport = (p: Photo) =>
+      p.source === "timetree" || (p.slot !== undefined && (p.slot < 0 || p.slot >= titles.length));
+    const slotted = photos.filter((p) => !isFreeImport(p));
+    const importedFree = photos.filter(isFreeImport);
+    const at = (i: number) => slotted.find((p, idx) => (p.slot ?? idx) === i);
     const renderSlot = (t: string, i: number) => {
       const p = at(i);
       if (p) return photoCard(p, i, t);
@@ -141,6 +145,14 @@ export function PhotoPicker({ label, photos, onChange, max = 4, titles }: { labe
               </div>
             </section>
           </div>
+          {importedFree.length > 0 && (
+            <div className="space-y-2 border-t border-border pt-2">
+              <p className="text-xs font-semibold text-foreground">Photos importées (TimeTree / vue libre) — {importedFree.length}</p>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {importedFree.map((p, i) => photoCard(p, i, ""))}
+              </div>
+            </div>
+          )}
           {feedback}
         </div>
       );

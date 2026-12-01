@@ -1,6 +1,6 @@
 // Original Care Compass field model; persistence is handled by authenticated server functions.
 import { emptyFoot, type FootEvaluation } from "./podology";
-export type Photo = { id: string; data: string; storagePath?: string; takenAt?: string; recordedAt?: string; title?: string; slot?: number };
+export type Photo = { id: string; data: string; storagePath?: string; takenAt?: string; recordedAt?: string; title?: string; slot?: number; source?: "timetree" };
 export type Medication = { name: string; start: string; reason: string };
 export type Chirurgie = { id: string; label: string; annee: string };
 export type Pathologie = { id: string; label: string; periode: "Antérieure" | "Actuelle"; date?: string; annee?: string };
@@ -18,6 +18,8 @@ export type Visit = {
   agendaFingerprint?: string | undefined;
   agendaError?: string | undefined;
   notes?: string;
+  /** External photo URLs (e.g. TimeTree attachments that could not be fetched automatically). */
+  externalPhotoLinks?: string[];
   compteRendu?: string;
   compteRenduValideLe?: string;
   id: string;
