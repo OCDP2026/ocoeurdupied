@@ -17,12 +17,15 @@ type Practitioner = 'Peggy' | 'Lucie' | 'Sophie';
 type PaymentMethod = 'cash' | 'payconiq' | 'transfer' | 'invoice';
 type Match = Awaited<ReturnType<typeof searchTeamAppointments>>[number];
 
-export function TeamForgottenCare({ selectedName, adminView, onSaved }: {
+export function TeamForgottenCare({ selectedName, adminView, onSaved, open: controlledOpen, onOpenChange, hideTrigger = false }: {
   selectedName?: string | undefined; adminView: boolean; onSaved: (starts: string) => void;
+  open?: boolean; onOpenChange?: (open: boolean) => void; hideTrigger?: boolean;
 }) {
   const create = useServerFn(createCompletedCareAccount);
   const search = useServerFn(searchTeamAppointments);
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = (next: boolean) => { setInternalOpen(next); onOpenChange?.(next); };
   const [practitioner, setPractitioner] = useState<Practitioner>(selectedName === 'Lucie' || selectedName === 'Sophie' ? selectedName : 'Peggy');
   const [dayTime, setDayTime] = useState('');
   const [patient, setPatient] = useState(() => newPatient());
@@ -47,7 +50,7 @@ export function TeamForgottenCare({ selectedName, adminView, onSaved }: {
         const rows = await search({ data: { query: searchField } });
         const seen = new Set<string>();
         const allowed = fixedPractitioner ?? practitioner;
-        const suggestions = rows.filter(row => adminView || row.practitioner.toLowerCase() === allowed.toLowerCase()).filter(row => {
+        const suggestions = rows.filter(row => adminView || (row.related_practitioners ?? [row.practitioner.toLowerCase()]).includes(allowed.toLowerCase())).filter(row => {
           const key = `${row.last_name.toLowerCase()}|${row.first_name.toLowerCase()}|${row.birth_date}`;
           if (seen.has(key)) return false; seen.add(key); return true;
         }).slice(0, 8);
@@ -92,8 +95,9 @@ export function TeamForgottenCare({ selectedName, adminView, onSaved }: {
     finally { setBusy(false); }
   }
   const formattedDate = dayTime ? new Date(dayTime).toLocaleString('fr-BE', { dateStyle: 'short', timeStyle: 'short' }) : '';
+  if (hideTrigger && !open && !message) return null;
   return <section className="forgotten-care" aria-label="Ajouter un rendez-vous oublié">
-    {!open ? <Button type="button" variant="medical" onClick={() => { setOpen(true); setError(''); setMessage(''); }}>+ Ajouter un RDV oublié</Button> : <>
+    {!open ? (!hideTrigger && <Button type="button" variant="medical" onClick={() => { setOpen(true); setError(''); setMessage(''); }}>+ Ajouter un RDV oublié</Button>) : <>
       <div className="forgotten-care-head"><h3>Ajouter un RDV oublié</h3><Button type="button" variant="ghost" onClick={() => setOpen(false)}>Fermer</Button></div>
       <form className="forgotten-care-form" onSubmit={event => void submit(event)}>
         {!fixedPractitioner && adminView && <Label>Praticienne<select className="input" value={practitioner} onChange={event => { const name = event.target.value; if (name === 'Peggy' || name === 'Lucie' || name === 'Sophie') setPractitioner(name); }}><option>Peggy</option><option>Lucie</option><option>Sophie</option></select></Label>}

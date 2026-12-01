@@ -8,6 +8,8 @@ export type CalendarBooking = {
 export type CalendarHistory = {
   id: string; booking_id: string; old_start: string | null;
   first_name: string; last_name: string; practitioner: string;
+  old_practitioner?: string | null;
+  new_practitioner?: string | null;
 };
 
 export function patientCalendarEvents(bookings: CalendarBooking[], history: CalendarHistory[]) {
@@ -35,16 +37,18 @@ export type ExternalCalendarEvent = {
   localWindowId?: string;
   /** Cancelled in Google (grey colour): shown greyed and no longer blocks the slot. */
   cancelled?: boolean;
+  /** Reassigned to another practitioner: shown greyed on the original practitioner's calendar. */
+  reassignedTo?: string;
 };
 export function externalCalendarEvents(events: ExternalCalendarEvent[]) {
   return events.map(e => ({
     id: e.id, title: e.title || 'Occupé', start: e.start, end: e.end, allDay: e.allDay,
     classNames: ['patient-event', 'patient-external', e.practitioner ? `patient-${e.practitioner.toLowerCase()}` : 'patient-central', ...(e.cancelled ? ['patient-archived'] : [])],
-    extendedProps: { external: true, bookingId:e.bookingId, practitioner: e.practitioner ?? 'Cabinet', statusLabel: e.cancelled ? 'Annulé' : e.localWindowId ? 'Indisponibilité enregistrée' : 'Agenda Google', archived: Boolean(e.cancelled) },
+    extendedProps: { external: true, bookingId:e.bookingId, practitioner: e.practitioner ?? 'Cabinet', statusLabel: e.reassignedTo ? `Réattribué à ${e.reassignedTo}` : e.cancelled ? 'Annulé' : e.localWindowId ? 'Indisponibilité enregistrée' : 'Agenda Google', archived: Boolean(e.cancelled) },
   }));
 }
 
 export function withoutLiveCalendarDuplicates(bookings: CalendarBooking[], external: ExternalCalendarEvent[]) {
-  const liveIds=new Set(external.map(e=>e.bookingId).filter(Boolean));
+  const liveIds=new Set(external.filter(e=>!e.cancelled).map(e=>e.bookingId).filter(Boolean));
   return bookings.filter(b=>!liveIds.has(b.id));
 }

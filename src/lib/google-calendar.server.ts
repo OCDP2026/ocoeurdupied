@@ -80,7 +80,7 @@ export type CalEvent = {
   end: { date?: string; dateTime?: string };
 };
 
-async function list(calendarId: string, timeMin: string, timeMax: string, query?: string, includeCancelled = false): Promise<CalEvent[]> {
+async function list(calendarId: string, timeMin: string, timeMax: string, query?: string, includeCancelled = false, includeGreyTransparent = false): Promise<CalEvent[]> {
   const events: CalEvent[] = [];
   let pageToken: string | undefined;
   do {
@@ -101,17 +101,17 @@ async function list(calendarId: string, timeMin: string, timeMax: string, query?
     events.push(...(json.items ?? []).map(e=>({...e,calendarId})));
     pageToken = json.nextPageToken;
   } while (pageToken);
-  return events.filter((e) => (includeCancelled || e.status !== "cancelled") && e.transparency !== "transparent");
+  return events.filter((e) => (includeCancelled || e.status !== "cancelled") && (e.transparency !== "transparent" || (includeGreyTransparent && e.colorId === "8")));
 }
 
-async function readCalendarSources(timeMin: string, timeMax: string, allowPartial: boolean) {
+async function readCalendarSources(timeMin: string, timeMax: string, allowPartial: boolean, includeGreyTransparent = false) {
   const { listIcalEvents } = await import("./ical-calendar.server");
   const sources = await Promise.allSettled([
     listIcalEvents(timeMin, timeMax),
-    list(TEAM_CALENDAR, timeMin, timeMax),
+    list(TEAM_CALENDAR, timeMin, timeMax, undefined, false, includeGreyTransparent),
     list(HOLIDAYS, timeMin, timeMax),
     ...PRACTITIONER_CALENDARS.map(async (c) =>
-      (await list(c.id, timeMin, timeMax)).map((e) => ({ ...e, practitioner: c.practitioner })),
+      (await list(c.id, timeMin, timeMax, undefined, false, includeGreyTransparent)).map((e) => ({ ...e, practitioner: c.practitioner })),
     ),
   ]);
   const failures = sources.filter(source => source.status === 'rejected');
@@ -158,7 +158,7 @@ export async function listEvents(timeMin: string, timeMax: string) {
 }
 
 export async function listTeamEvents(timeMin: string, timeMax: string) {
-  return readCalendarSources(timeMin, timeMax, true);
+  return readCalendarSources(timeMin, timeMax, true, true);
 }
 
 /** Idempotent mirror of a saved dated off window, never an extra patient reservation. */
@@ -244,7 +244,7 @@ export async function searchCalendarEvents(query: string, practitioner?: string)
   const min = new Date(Date.now() - 366 * 86400000).toISOString();
   const max = new Date(Date.now() + 366 * 86400000).toISOString();
   const sources = PRACTITIONER_CALENDARS.filter(c=>!practitioner || c.practitioner === practitioner);
-  const rows = await Promise.all(sources.map(async c=>(await list(c.id,min,max,query,true)).map(e=>({...e,practitioner:c.practitioner}))));
+  const rows = await Promise.all(sources.map(async c=>(await list(c.id,min,max,query,true,true)).map(e=>({...e,practitioner:c.practitioner}))));
   return deduplicateCalendarOccurrences(rows.flat().filter(e=>e.practitioner!=='sophie'||(e.description??'').includes('[Coordonnées ÔCDP]')||isAvailabilityMirror(e.id,e.iCalUID)));
 }
 /** An atomic Google ownership transfer keeps the same time, notes, attendees and attachments. */

@@ -5,7 +5,7 @@ import type { Visit } from './model';
 export const photoAnalysisSchema = z.object({
   observations: z.array(z.object({ side: z.enum(['gauche', 'droit', 'indetermine']), group: z.enum(['lesions','ongles','orteils','avantPied','medioPied','arrierePied','cheville']), item: z.string(), localisation: z.array(z.string()), details: z.string(), view: z.enum(['plantaire','dorsale']) }).strict()),
   report: z.string(), warnings: z.array(z.string()),
-  photoIssues: z.array(z.object({stage:z.enum(['AVANT','APRÈS']),index:z.number().int().min(1).max(8),defect:z.string(),guidance:z.string()}).strict()).optional(),
+  photoIssues: z.array(z.object({stage:z.enum(['AVANT','APRÈS']),index:z.number().int().min(1).max(16),defect:z.string(),guidance:z.string()}).strict()).optional(),
 }).strict();
 export type PhotoAnalysis = z.infer<typeof photoAnalysisSchema>;
 export type FootMarker = { id: string; source: string; side: 'gauche' | 'droit'; view: 'plantaire' | 'dorsale'; x: number; y: number; label: string };

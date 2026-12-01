@@ -2,10 +2,10 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
-import { BEFORE_PHOTO_TITLES, photoAcceptanceError } from './anamnesis/photo-policy';
+import { FOOT_VIEW_TITLES, photoAcceptanceError } from './anamnesis/photo-policy';
 
 export const validatePodologyPhoto = createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
-  .inputValidator(d => z.object({image:z.string().max(2500000),title:z.enum(BEFORE_PHOTO_TITLES)}).parse(d))
+  .inputValidator(d => z.object({image:z.string().max(2500000),title:z.enum(FOOT_VIEW_TITLES)}).parse(d))
   .handler(async ({data,context}) => {
     const member=await context.supabase.rpc('is_team_member',{_user_id:context.userId});
     const roles=await context.supabase.from('user_roles').select('role').eq('user_id',context.userId);
@@ -16,7 +16,7 @@ export const validatePodologyPhoto = createServerFn({method:'POST'}).middleware(
   });
 
 export const analyzePodologyPhotos = createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
-  .inputValidator(d => z.object({ bookingId:z.string().uuid().optional(), before:z.array(z.string().max(2500000)).min(1).max(8), after:z.array(z.string().max(2500000)).max(8), beforeViews:z.array(z.string().max(120)).max(8).optional(), afterViews:z.array(z.string().max(120)).max(8).optional() }).parse(d))
+  .inputValidator(d => z.object({ bookingId:z.string().uuid().optional(), before:z.array(z.string().max(2500000)).min(1).max(16), after:z.array(z.string().max(2500000)).max(16), beforeViews:z.array(z.string().max(120)).max(16).optional(), afterViews:z.array(z.string().max(120)).max(16).optional() }).parse(d))
   .handler(async ({data,context}) => {
     if (data.bookingId) {
       const r = await context.supabase.rpc('read_clinical_dossier',{_booking_id:data.bookingId});

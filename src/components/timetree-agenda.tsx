@@ -427,10 +427,10 @@ export function TimeTreeAgenda({
               initialPractitioner={defaultPractitioner}
               {...(!adminView && defaultPractitioner ? { onlyPractitioner: defaultPractitioner.toLowerCase() as 'peggy' | 'lucie' | 'sophie' } : {})}
               onSaved={() => { setCreating(null); onSaved(); }}
+              onClose={() => setCreating(null)}
               adminView={adminView}
             />
           )}
-          <Button variant="medicalOutline" onClick={() => setCreating(null)}>Fermer</Button>
         </DialogContent>
       </Dialog>
     </section>

@@ -39,9 +39,10 @@ describe('corrections Ma compta', () => {
     expect(chronologicalBookings(rows).map(r => r.starts_at)).toEqual(['2026-11-01T09:00:00+01:00','2026-11-30T11:00:00+01:00','2026-11-30T16:00:00+01:00']);
     expect(rows[0]?.starts_at).toBe('2026-11-30T16:00:00+01:00');
   });
-  it('autorise la case dès le début du rendez-vous en heure belge', () => {
-    expect(canMarkCarePerformed('2026-11-30T11:00:00+01:00', Date.parse('2026-11-30T10:00:00Z'))).toBe(true);
-    expect(canMarkCarePerformed('2026-11-30T11:00:00+01:00', Date.parse('2026-11-30T09:59:59Z'))).toBe(false);
+  it('autorise la case dès le jour du rendez-vous en heure belge et bloque les jours suivants', () => {
+    expect(canMarkCarePerformed('2026-12-01T10:15:00+01:00', Date.parse('2026-12-01T09:06:00Z'))).toBe(true);
+    expect(canMarkCarePerformed('2026-12-01T10:15:00+01:00', Date.parse('2026-12-01T10:15:00Z'))).toBe(true);
+    expect(canMarkCarePerformed('2026-12-02T09:00:00+01:00', Date.parse('2026-12-01T22:59:59Z'))).toBe(false);
   });
 });
 

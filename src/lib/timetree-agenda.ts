@@ -95,12 +95,14 @@ export function buildAgendaItems(
   const dedupHistory = history.filter(
     (h, i, all) =>
       h.old_start &&
-      !bookings.some((b) => b.id === h.booking_id && Date.parse(b.starts_at) === Date.parse(h.old_start ?? '')) &&
-      all.findIndex((other) => other.booking_id === h.booking_id && other.old_start === h.old_start) === i,
+      !bookings.some((b) => b.id === h.booking_id && b.practitioner.toLowerCase() === h.practitioner.toLowerCase() && Date.parse(b.starts_at) === Date.parse(h.old_start ?? '')) &&
+      !external.some((e) => e.cancelled && e.bookingId === h.booking_id && (e.practitioner ?? '').toLowerCase() === h.practitioner.toLowerCase() && Date.parse(e.start) === Date.parse(h.old_start ?? '')) &&
+      all.findIndex((other) => other.booking_id === h.booking_id && other.old_start === h.old_start && other.practitioner.toLowerCase() === h.practitioner.toLowerCase()) === i,
   );
   for (const h of dedupHistory) {
     if (!h.old_start) continue;
     const endIso = new Date(Date.parse(h.old_start) + 45 * 60000).toISOString();
+    const reassigned = Boolean(h.old_practitioner && h.new_practitioner && h.old_practitioner.toLowerCase() !== h.new_practitioner.toLowerCase());
     items.push({
       id: `history-${h.id}`,
       day: brusselsDay(h.old_start),
@@ -108,21 +110,28 @@ export function buildAgendaItems(
       endTime: brusselsTime(endIso),
       allDay: false,
       title: `${h.last_name.toUpperCase()} ${h.first_name}`,
-      subtitle: `${h.practitioner} · Modifié / déplacé`,
+      subtitle: reassigned ? `${h.practitioner} · Réattribué à ${h.new_practitioner}` : `${h.practitioner} · Modifié / déplacé`,
       practitioner: h.practitioner,
       tone: 'grey',
       badge: practitionerBadge(h.practitioner),
       kind: 'history',
       archived: true,
-      statusLabel: 'Déplacé',
+      statusLabel: reassigned ? `Réattribué à ${h.new_practitioner}` : 'Déplacé',
       bookingId: h.booking_id,
       historyId: h.id,
     });
   }
 
   for (const e of external) {
-    const tone = practitionerTone(e.practitioner, { off: Boolean(e.unavailability) });
+    const tone = practitionerTone(e.practitioner, { off: Boolean(e.unavailability), archived: Boolean(e.cancelled) });
     const badge = practitionerBadge(e.practitioner);
+    const externalStatusLabel = e.reassignedTo
+      ? `Réattribué à ${e.reassignedTo}`
+      : e.cancelled
+        ? 'Annulé'
+        : e.localWindowId
+          ? 'Indisponibilité enregistrée'
+          : 'Agenda Google';
     if (e.allDay) {
       let cur = e.start.slice(0, 10);
       const limit = e.end.slice(0, 10);
@@ -140,7 +149,7 @@ export function buildAgendaItems(
           badge,
           kind: 'external',
           archived: Boolean(e.cancelled),
-          statusLabel: e.cancelled ? 'Annulé' : e.localWindowId ? 'Indisponibilité enregistrée' : 'Agenda Google',
+          statusLabel: externalStatusLabel,
           ...(e.bookingId ? { bookingId: e.bookingId } : {}),
           external: e,
         });
@@ -156,13 +165,13 @@ export function buildAgendaItems(
         endTime: brusselsTime(e.end),
         allDay: false,
         title: e.title || 'Rendez-vous',
-        subtitle: e.location || e.description.split('\n')[0] || 'Agenda Google',
+        subtitle: e.reassignedTo ? `Réattribué à ${e.reassignedTo}` : e.location || e.description.split('\n')[0] || 'Agenda Google',
         practitioner: e.practitioner ?? 'Cabinet',
         tone,
         badge,
         kind: 'external',
         archived: Boolean(e.cancelled),
-        statusLabel: e.cancelled ? 'Annulé' : e.localWindowId ? 'Indisponibilité enregistrée' : 'Agenda Google',
+        statusLabel: externalStatusLabel,
         location: externalIsHome(e) ? 'domicile' : 'cabinet',
         ...(e.bookingId ? { bookingId: e.bookingId } : {}),
         external: e,

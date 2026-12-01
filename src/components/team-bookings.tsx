@@ -78,6 +78,7 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [forgottenOpen, setForgottenOpen] = useState(false);
   const [importSelection, setImportSelection] = useState<string[]>([]);
   const [importMessage, setImportMessage] = useState("");
   const [importRows, setImportRows] = useState<{ booking_id: string; amount_cents: number; commission_percent: number; rent_cents: number; charge_mode: "fixed" | "percentage"; performed: boolean; payment_method?: PaymentMethod }[]>([]);
@@ -109,7 +110,7 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
   const total = completed.reduce((sum, b) => sum + (accounts[b.id]?.amount_cents ?? 0), 0);
   const charges = completed.reduce((sum, b) => sum + chargeCents(accounts[b.id] ?? defaultAccount(b.location)), 0);
   const highlights = buildAccountingHighlights(allBookings, accounts, today);
-  const importCandidates = listRows.filter(b => !accounts[b.id]?.performed && Date.parse(b.starts_at) <= Date.now());
+  const importCandidates = listRows.filter(b => canMarkCarePerformed(b.starts_at, Date.now()));
   const headers = ["Référence", "Date", "Patient", "Praticienne", "Lieu", "Situation", "Soin réalisé", "Montant EUR", "Commission ou loyer", "Pourcentage", "Charge EUR", "Solde EUR", "Encaissement", "Adresse"];
 
   function exportRows() {
@@ -129,22 +130,22 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
     setExporting(true); setError(""); setImportMessage("");
     let done = 0;
     try {
-      for (const id of importSelection) {
-        const booking = listRows.find(b => b.id === id);
-        if (!booking) continue;
-        const draft = accounts[id] ?? accountDraft(booking.location);
+      for (const booking of importCandidates) {
+        const shouldBePerformed = importSelection.includes(booking.id);
+        const draft = accounts[booking.id] ?? accountDraft(booking.location);
+        if (draft.performed === shouldBePerformed) continue;
         await saveImport({ data: {
-          booking_id: id,
+          booking_id: booking.id,
           amount_cents: draft.amount_cents,
           charge_mode: draft.charge_mode,
           commission_percent: draft.commission_percent,
           rent_cents: draft.rent_cents,
-          performed: true,
+          performed: shouldBePerformed,
           ...(draft.payment_method ? { payment_method: draft.payment_method } : {}),
         } });
         done++;
       }
-      setImportMessage(`${done} soin${done > 1 ? "s" : ""} importé${done > 1 ? "s" : ""} et marqué${done > 1 ? "s" : ""} comme réalisé${done > 1 ? "s" : ""}.`);
+      setImportMessage(done ? `${done} soin${done > 1 ? "s" : ""} mis à jour dans Ma compta.` : "Sélection confirmée.");
       setImportSelection([]); setImportOpen(false); await refresh();
     } catch {
       setError(`${done} soin(s) importé(s). Vérifiez la liste avant de reprendre.`);
@@ -158,61 +159,73 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
       {(["Sophie", "Peggy", "Lucie"] as const).map(name => <Button type="button" key={name} data-person={name.toLowerCase()} variant={practitionerFilter === name ? "medical" : "medicalOutline"} aria-pressed={practitionerFilter === name} onClick={() => setPractitionerFilter(name)}>{name}</Button>)}
     </div>}
 
-    <div className="accounting-highlights" aria-label="Totaux et comparaison avec l’année précédente">
+    <div className="accounting-summary-strip" aria-label="Totaux et comparaison avec l’année précédente">
       {highlights.map(item => <article key={item.id} className="accounting-highlight">
         <h3>{item.label}</h3><strong>{euros(item.amountCents)}</strong>
         {item.id !== "week" && <p>N-1 : {euros(item.previousCents)}<span className={item.differenceCents >= 0 ? "is-up" : "is-down"}>{item.differenceCents >= 0 ? "+" : ""}{euros(item.differenceCents)}{item.variationPercent !== null ? ` · ${item.variationPercent > 0 ? "+" : ""}${item.variationPercent} %` : ""}</span></p>}
       </article>)}
+      <article className="accounting-period-total"><span>Total des soins réalisés sur la période choisie</span><strong>{euros(total)}</strong><small>Part ÔCDP : {euros(charges)} · Net praticienne : {euros(total - charges)}</small></article>
     </div>
 
-    <div className="accounting-period-total"><span>Total des soins réalisés sur la période choisie</span><strong>{euros(total)}</strong><small>Part ÔCDP : {euros(charges)} · Net praticienne : {euros(total - charges)}</small></div>
-
-    <div className="accounting-quick-actions">
-      <Button type="button" variant="medical" disabled={loading || !!error} onClick={() => { setImportOpen(v => !v); setImportSelection([]); setImportMessage(""); }}><Upload />Importer mes RDV</Button>
-      <TeamForgottenCare selectedName={activePractitioner || undefined} adminView={!selectedName} onSaved={starts => { chooseMonth(brusselsDateKey(starts).slice(0, 7)); void refresh(); onAppointmentsChanged?.(); }} />
-    </div>
-
-    {importOpen && <section className="accounting-import-panel" aria-label="Importer les soins depuis l’agenda">
-      <h3>Quels soins sont réellement effectués ?</h3>
-      <p>Cochez les rendez-vous passés à ajouter aux totaux. Les montants proposés restent modifiables ensuite.</p>
-      {!importCandidates.length ? <p>Aucun rendez-vous passé en attente sur cette période.</p> : <div className="accounting-import-list">{importCandidates.map(b => <label key={b.id}><input type="checkbox" checked={importSelection.includes(b.id)} onChange={event => setImportSelection(current => event.target.checked ? [...current, b.id] : current.filter(id => id !== b.id))} /><span><strong>{date.format(new Date(b.starts_at))} · {b.last_name} {b.first_name}</strong><small>{b.location === "domicile" ? "Domicile" : "Cabinet"} · {euros((accounts[b.id] ?? accountDraft(b.location)).amount_cents)}</small></span></label>)}</div>}
-      <div className="accounting-import-actions"><Button type="button" variant="medical" disabled={exporting || !importSelection.length} onClick={() => void importAgendaCare()}>{exporting ? "Import en cours…" : `Confirmer ${importSelection.length || ""} soin${importSelection.length > 1 ? "s" : ""}`}</Button><Button type="button" variant="medicalOutline" onClick={() => setImportOpen(false)}>Fermer</Button></div>
-    </section>}
-    {importMessage && <p role="status" className="accounting-success">{importMessage}</p>}
-
-    <section className="accounting-period" aria-label="Choisir la période et exporter">
-      <Label>Mois à afficher<Input type="month" value={month} onChange={event => chooseMonth(event.target.value)} /></Label>
-      <div className="billing-filters">
-        <div className="grid gap-1"><Label htmlFor="account-from">Du</Label><Input id="account-from" type="date" value={from} onChange={event => setFrom(event.target.value)} /></div>
-        <div className="grid gap-1"><Label htmlFor="account-until">Au (inclus)</Label><Input id="account-until" type="date" min={from} value={until} onChange={event => setUntil(event.target.value)} /></div>
+    <section className="accounting-period" aria-label="Choisir la période, importer et exporter">
+      <div className="accounting-controls-bar">
+        <label className="accounting-control-field"><span>Mois à afficher</span><Input type="month" value={month} onChange={event => chooseMonth(event.target.value)} /></label>
+        <label className="accounting-control-field" htmlFor="account-from"><span>Du</span><Input id="account-from" type="date" value={from} onChange={event => setFrom(event.target.value)} /></label>
+        <label className="accounting-control-field" htmlFor="account-until"><span>Au (inclus)</span><Input id="account-until" type="date" min={from} value={until} onChange={event => setUntil(event.target.value)} /></label>
+        <Button type="button" variant="medical" className="accounting-control-btn" disabled={loading || !!error} onClick={() => {
+          const nextOpen = !importOpen;
+          setImportOpen(nextOpen);
+          if (nextOpen) {
+            setForgottenOpen(false);
+            setImportSelection(importCandidates.filter(b => accounts[b.id]?.performed).map(b => b.id));
+          }
+          setImportMessage("");
+        }}><Upload />Importer mes RDV</Button>
+        <Button type="button" variant="medical" className="accounting-control-btn" onClick={() => { setForgottenOpen(v => !v); if (!forgottenOpen) setImportOpen(false); }}>+ Ajouter un RDV oublié</Button>
       </div>
-      <div className="accounting-export-row" aria-label="Exporter la comptabilité">
-        <Button size="sm" variant="medicalOutline" onClick={download} disabled={loading || !!error || !listRows.length}><Download />CSV</Button>
-        <Button size="sm" variant="medicalOutline" disabled={exporting || loading || !!error || !listRows.length} onClick={async () => { setExporting(true); try { await exportTeamExcel(headers, exportRows(), `ma-compta-${from}-${until}.xlsx`); } catch { setError("Le téléchargement Excel a échoué."); } finally { setExporting(false); } }}><Download />Excel</Button>
-        <Button size="sm" variant="medicalOutline" disabled={exporting || loading || !!error || !listRows.length} onClick={async () => { setExporting(true); try { await exportTeamPdf(`Ma compta · ${from} au ${until}`, headers.filter((_, i) => i !== 0 && i !== 13), exportRows().map(r => r.filter((_, i) => i !== 0 && i !== 13)), `ma-compta-${from}-${until}.pdf`); } catch { setError("Le téléchargement PDF a échoué."); } finally { setExporting(false); } }}><Download />PDF</Button>
+
+      {importOpen && <section className="accounting-import-panel" aria-label="Importer les soins depuis l’agenda">
+        <h3>Quels soins sont réellement effectués ?</h3>
+        <p>Cochez les soins réalisés sur cette période (y compris les RDV oubliés ajoutés). Les montants restent modifiables ensuite.</p>
+        {!importCandidates.length ? <p>Aucun rendez-vous jusqu’à aujourd’hui sur cette période.</p> : <div className="accounting-import-list">{importCandidates.map(b => {
+          const already = Boolean(accounts[b.id]?.performed);
+          return <label key={b.id}><input type="checkbox" checked={importSelection.includes(b.id)} onChange={event => setImportSelection(current => event.target.checked ? [...new Set([...current, b.id])] : current.filter(id => id !== b.id))} /><span><strong>{date.format(new Date(b.starts_at))} · {b.last_name} {b.first_name}</strong><small>{b.location === "domicile" ? "Domicile" : "Cabinet"} · {euros((accounts[b.id] ?? accountDraft(b.location)).amount_cents)}{already ? " · Déjà compté ✓" : ""}</small></span></label>;
+        })}</div>}
+        <div className="accounting-import-actions"><Button type="button" variant="medical" disabled={exporting || !importCandidates.length} onClick={() => void importAgendaCare()}>{exporting ? "Enregistrement…" : `Confirmer ${importSelection.length} soin${importSelection.length > 1 ? "s" : ""}`}</Button><Button type="button" variant="medicalOutline" onClick={() => setImportOpen(false)}>Fermer</Button></div>
+      </section>}
+      {importMessage && <p role="status" className="accounting-success">{importMessage}</p>}
+
+      <TeamForgottenCare hideTrigger open={forgottenOpen} onOpenChange={setForgottenOpen} selectedName={activePractitioner || undefined} adminView={!selectedName} onSaved={starts => { chooseMonth(brusselsDateKey(starts).slice(0, 7)); void refresh(); onAppointmentsChanged?.(); }} />
+
+      <div className="accounting-exports-bar">
+        <div className="accounting-export-row" aria-label="Exporter la comptabilité">
+          <Button size="sm" variant="medicalOutline" onClick={download} disabled={loading || !!error || !listRows.length}><Download />CSV</Button>
+          <Button size="sm" variant="medicalOutline" disabled={exporting || loading || !!error || !listRows.length} onClick={async () => { setExporting(true); try { await exportTeamExcel(headers, exportRows(), `ma-compta-${from}-${until}.xlsx`); } catch { setError("Le téléchargement Excel a échoué."); } finally { setExporting(false); } }}><Download />Excel</Button>
+          <Button size="sm" variant="medicalOutline" disabled={exporting || loading || !!error || !listRows.length} onClick={async () => { setExporting(true); try { await exportTeamPdf(`Ma compta · ${from} au ${until}`, headers.filter((_, i) => i !== 0 && i !== 13), exportRows().map(r => r.filter((_, i) => i !== 0 && i !== 13)), `ma-compta-${from}-${until}.pdf`); } catch { setError("Le téléchargement PDF a échoué."); } finally { setExporting(false); } }}><Download />PDF</Button>
+        </div>
+        <details className="accounting-file-import"><summary>Importer un tableau CSV ou Excel (optionnel)</summary><Label>Choisir le tableau exporté<Input type="file" accept=".csv,.xlsx" onChange={async event => {
+          const file = event.target.files?.[0]; if (!file) return; setError(""); setImportRows([]);
+          try {
+            let matrix: unknown[][] = [];
+            if (file.name.toLowerCase().endsWith(".xlsx")) { const { default: ExcelJS } = await import("exceljs"); const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await file.arrayBuffer()); const sheet = wb.worksheets[0]; if (!sheet) throw new Error(); sheet.eachRow(row => { matrix.push(Array.from({ length: 14 }, (_, i) => row.getCell(i + 1).value)); }); }
+            else { const { default: Papa } = await import("papaparse"); const parsed = Papa.parse<string[]>(await file.text(), { delimiter: ";", skipEmptyLines: true }); if (parsed.errors.length) throw new Error(); matrix = parsed.data; }
+            if (String(matrix[0]?.[0]).replace(/^\uFEFF/, "") !== "Référence") throw new Error();
+            const values = matrix.slice(1).map(r => {
+              const id = String(r[0]); if (!listRows.some(b => b.id === id)) throw new Error();
+              const numeric = (v: unknown) => { const n = Number(String(v).replace(",", ".")); if (!Number.isFinite(n) || n < 0) throw new Error(); return n; };
+              const mode = r[8] === "Loyer fixe" ? "fixed" as const : "percentage" as const;
+              const amount = Math.round(numeric(r[7]) * 100); const rate = mode === "fixed" ? 0 : numeric(r[9]);
+              if (rate > 100 || amount > 10000000) throw new Error();
+              const methodLabel = String(r[12] ?? "");
+              const method: PaymentMethod | undefined = methodLabel === "Espèces" ? "cash" : methodLabel.startsWith("Bancontact") ? "payconiq" : methodLabel === "Virement" ? "transfer" : methodLabel === "Facture" ? "invoice" : undefined;
+              return { booking_id: id, amount_cents: amount, commission_percent: rate, rent_cents: mode === "fixed" ? Math.round(numeric(r[10]) * 100) : 0, charge_mode: mode, performed: r[6] === "Oui", ...(method ? { payment_method: method } : {}) };
+            });
+            if (new Set(values.map(v => v.booking_id)).size !== values.length) throw new Error(); setImportRows(values);
+          } catch { setError("Import refusé : utilisez un tableau exporté depuis cette période, avec des références et montants valides."); }
+          event.target.value = "";
+        }} /></Label>
+        {!!importRows.length && <div className="grid gap-3 py-3"><p>{importRows.length} prestations à importer. Les réservations et les agendas ne seront pas modifiés.</p><Button variant="medical" disabled={exporting} onClick={async () => { setExporting(true); let done = 0; try { for (const row of importRows) { await saveImport({ data: row }); done++; } setImportRows([]); await refresh(); } catch { setError(`${done} prestations enregistrées. Import interrompu : vérifiez votre accès avant de reprendre.`); setImportRows(previous => previous.slice(done)); } finally { setExporting(false); } }}>Confirmer l’import des montants</Button><Button variant="medicalOutline" onClick={() => setImportRows([])}>Annuler l’import</Button></div>}</details>
       </div>
-      <details className="accounting-file-import"><summary>Importer un tableau CSV ou Excel (optionnel)</summary><Label>Choisir le tableau exporté<Input type="file" accept=".csv,.xlsx" onChange={async event => {
-        const file = event.target.files?.[0]; if (!file) return; setError(""); setImportRows([]);
-        try {
-          let matrix: unknown[][] = [];
-          if (file.name.toLowerCase().endsWith(".xlsx")) { const { default: ExcelJS } = await import("exceljs"); const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await file.arrayBuffer()); const sheet = wb.worksheets[0]; if (!sheet) throw new Error(); sheet.eachRow(row => { matrix.push(Array.from({ length: 14 }, (_, i) => row.getCell(i + 1).value)); }); }
-          else { const { default: Papa } = await import("papaparse"); const parsed = Papa.parse<string[]>(await file.text(), { delimiter: ";", skipEmptyLines: true }); if (parsed.errors.length) throw new Error(); matrix = parsed.data; }
-          if (String(matrix[0]?.[0]).replace(/^\uFEFF/, "") !== "Référence") throw new Error();
-          const values = matrix.slice(1).map(r => {
-            const id = String(r[0]); if (!listRows.some(b => b.id === id)) throw new Error();
-            const numeric = (v: unknown) => { const n = Number(String(v).replace(",", ".")); if (!Number.isFinite(n) || n < 0) throw new Error(); return n; };
-            const mode = r[8] === "Loyer fixe" ? "fixed" as const : "percentage" as const;
-            const amount = Math.round(numeric(r[7]) * 100); const rate = mode === "fixed" ? 0 : numeric(r[9]);
-            if (rate > 100 || amount > 10000000) throw new Error();
-            const methodLabel = String(r[12] ?? "");
-            const method: PaymentMethod | undefined = methodLabel === "Espèces" ? "cash" : methodLabel.startsWith("Bancontact") ? "payconiq" : methodLabel === "Virement" ? "transfer" : methodLabel === "Facture" ? "invoice" : undefined;
-            return { booking_id: id, amount_cents: amount, commission_percent: rate, rent_cents: mode === "fixed" ? Math.round(numeric(r[10]) * 100) : 0, charge_mode: mode, performed: r[6] === "Oui", ...(method ? { payment_method: method } : {}) };
-          });
-          if (new Set(values.map(v => v.booking_id)).size !== values.length) throw new Error(); setImportRows(values);
-        } catch { setError("Import refusé : utilisez un tableau exporté depuis cette période, avec des références et montants valides."); }
-        event.target.value = "";
-      }} /></Label>
-      {!!importRows.length && <div className="grid gap-3 py-3"><p>{importRows.length} prestations à importer. Les réservations et les agendas ne seront pas modifiés.</p><Button variant="medical" disabled={exporting} onClick={async () => { setExporting(true); let done = 0; try { for (const row of importRows) { await saveImport({ data: row }); done++; } setImportRows([]); await refresh(); } catch { setError(`${done} prestations enregistrées. Import interrompu : vérifiez votre accès avant de reprendre.`); setImportRows(previous => previous.slice(done)); } finally { setExporting(false); } }}>Confirmer l’import des montants</Button><Button variant="medicalOutline" onClick={() => setImportRows([])}>Annuler l’import</Button></div>}</details>
     </section>
 
     {error && <p role="alert" className="text-destructive">{error}</p>}
@@ -241,22 +254,28 @@ function AccountCard({ booking: b, value, onSaved, onRefresh, adminView }: { adm
   const [now, setNow] = useState(Date.now);
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 15000); return () => window.clearInterval(timer); }, []);
   const future = !canMarkCarePerformed(b.starts_at, now);
-  async function saveAmounts() {
+  async function persist(next: AccountDraft, okLabel: string) {
     setBusy(true); setMessage("");
     try {
       await save({ data: {
         booking_id: b.id,
-        amount_cents: draft.amount_cents,
-        charge_mode: draft.charge_mode,
-        commission_percent: draft.commission_percent,
-        rent_cents: draft.rent_cents,
-        performed: draft.performed,
-        ...(draft.payment_method ? { payment_method: draft.payment_method } : {}),
+        amount_cents: next.amount_cents,
+        charge_mode: next.charge_mode,
+        commission_percent: next.commission_percent,
+        rent_cents: next.rent_cents,
+        performed: next.performed,
+        ...(next.payment_method ? { payment_method: next.payment_method } : {}),
       } });
-      onSaved(draft); setMessage("Montants enregistrés.");
-    } catch (cause) { setMessage(cause instanceof Error ? cause.message : "Enregistrement impossible."); }
+      setDraft(next); onSaved(next); setMessage(okLabel);
+    } catch (cause) { setDraft(value); setMessage(cause instanceof Error ? cause.message : "Enregistrement impossible."); }
     finally { setBusy(false); }
   }
+  const saveAmounts = () => persist(draft, "Montants enregistrés.");
+  const togglePerformed = (checked: boolean) => {
+    const next = { ...draft, performed: checked };
+    setDraft(next);
+    void persist(next, checked ? "Soin marqué réalisé ✓" : "Soin retiré des réalisés.");
+  };
   return <article className="accounting-card" data-person={b.practitioner.toLowerCase()}>
     <header className="accounting-card-head"><div><time>{date.format(new Date(b.starts_at))}</time><h4>{b.last_name.toUpperCase()} {b.first_name}</h4><p>Né(e) le {birth(b.birth_date)}</p></div><div className="flex items-center gap-2"><span data-person={b.practitioner.toLowerCase()}>{b.practitioner}</span><Popover open={menuOpen} onOpenChange={setMenuOpen}><PopoverTrigger asChild><Button type="button" variant="medicalOutline" size="icon" aria-label={`Actions pour ${b.last_name.toUpperCase()} ${b.first_name}`}><MoreVertical /></Button></PopoverTrigger><PopoverContent align="end" className="grid gap-1"><Button variant="ghost" className="justify-start" onClick={()=>{setMenuOpen(false);setEdit('datetime');}}><CalendarClock />Modifier date &amp; heure</Button><Button variant="ghost" className="justify-start" onClick={()=>{setMenuOpen(false);setEdit('cancel');}}><XCircle />Annuler cette PEC</Button><Button variant="ghost" className="h-auto whitespace-normal justify-start text-left" onClick={()=>{setMenuOpen(false);setEdit('address');}}><MapPin />Modifier adresse PEC : cabinet ou domicile</Button></PopoverContent></Popover></div></header>
     <p className="accounting-place"><strong>{b.location === "domicile" ? "À domicile" : "Au cabinet"}</strong>{b.location === "domicile" && b.address ? ` · ${b.address}` : " · Meise"}</p>
@@ -268,7 +287,7 @@ function AccountCard({ booking: b, value, onSaved, onRefresh, adminView }: { adm
       <Label>{draft.charge_mode === "percentage" ? "Commission (%)" : "Loyer fixe (€)"}<Input aria-label={`Commission ou loyer pour ${b.last_name}`} type="number" min="0" max={draft.charge_mode === "percentage" ? 100 : undefined} step="0.01" value={draft.charge_mode === "percentage" ? draft.commission_percent : draft.rent_cents / 100} onChange={event => setDraft({ ...draft, ...(draft.charge_mode === "percentage" ? { commission_percent: Number(event.target.value) } : { rent_cents: Math.round(Number(event.target.value) * 100) }) })} /></Label>
     </div>
     <div className="accounting-split"><span>Part ÔCDP : <strong>{euros(charge)}</strong></span><span>Net praticienne : <strong>{euros(draft.amount_cents - charge)}</strong></span></div>
-    <label className="accounting-performed"><input aria-label={`Soin réalisé pour ${b.last_name}`} type="checkbox" disabled={future} checked={draft.performed} onChange={event => setDraft({ ...draft, performed: event.target.checked })} /><span><strong>Soin réalisé</strong>{future ? " (disponible après l’heure du RDV)" : " · à cocher quand le soin est terminé"}</span></label>
+    <label className={`accounting-performed${future ? " is-locked" : " is-active"}`}><input aria-label={`Soin réalisé pour ${b.last_name}`} type="checkbox" disabled={future || busy} checked={draft.performed} onChange={event => togglePerformed(event.target.checked)} /><span><strong>Soin réalisé</strong>{future ? " (disponible le jour du RDV)" : draft.performed ? " · compté dans les totaux ✓" : " · cliquer pour valider ce soin"}</span></label>
     <Button className="accounting-save" variant="medical" disabled={busy} onClick={() => void saveAmounts()}><Save />{busy ? "Enregistrement…" : "Enregistrer les montants"}</Button>
     {message && <p role="status">{message}</p>}
     <Dialog open={edit!==null} onOpenChange={open=>{if(!open)setEdit(null);}}><DialogContent className="patient-calendar-dialog"><DialogTitle>{edit==='cancel'?'Annuler cette PEC':edit==='address'?'Modifier adresse PEC':'Modifier date & heure'}</DialogTitle><DialogDescription>{b.last_name.toUpperCase()} {b.first_name} · {b.practitioner}</DialogDescription>{edit&&<TeamAppointmentEditor key={`${b.id}-${edit}`} bookingId={b.id} adminView={adminView} {...(edit==='cancel'?{initialAction:'cancel' as const}:{focusSection:edit})} onSaved={()=>{setRevision(v=>v+1);setEdit(null);onRefresh();}}/>}<PatientActionHistory bookingId={b.id} revision={revision}/></DialogContent></Dialog>

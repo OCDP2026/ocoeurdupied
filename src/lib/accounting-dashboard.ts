@@ -118,5 +118,6 @@ export function chronologicalBookings<T extends { starts_at: string }>(bookings:
 }
 export function canMarkCarePerformed(startsAt: string, now: number): boolean {
   const start = Date.parse(startsAt);
-  return Number.isFinite(start) && start <= now;
+  if (!Number.isFinite(start)) return false;
+  return brusselsDateKey(startsAt) <= brusselsDateKey(new Date(now));
 }

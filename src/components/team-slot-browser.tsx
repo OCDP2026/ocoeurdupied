@@ -10,6 +10,10 @@ export function TeamSlotBrowser({ from, initialDate, practitioner, location, pos
   const dates = teamDateRange(from);
   const first = Math.max(0, dates.findIndex(d => d.date === initialDate));
   const [offset, setOffset] = useState(Math.floor(first / 6) * 6);
+  useEffect(() => {
+    const idx = Math.max(0, dates.findIndex(d => d.date === initialDate));
+    setOffset(Math.floor(idx / 6) * 6);
+  }, [initialDate, from]);
   const [slots, setSlots] = useState<Record<string, Slot[]>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

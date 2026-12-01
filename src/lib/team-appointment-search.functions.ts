@@ -34,8 +34,33 @@ export const searchTeamAppointments = createServerFn({ method: 'POST' })
     if (filters.length) request = request.or(filters.join(','));
     const [{ data: rows, error }, patients] = await Promise.all([request,context.supabase.from('team_patients').select('id,last_name,first_name,record,practitioner,updated_at')]);
     if (error || patients.error) throw new Error('La recherche ne peut pas être effectuée.');
-    const saved=(patients.data??[]).map(p=>{const r=p.record as unknown as Patient;return {id:`patient-${p.id}`,last_name:p.last_name,first_name:p.first_name,birth_date:r.naissance,practitioner:p.practitioner??'',location:'cabinet',starts_at:p.updated_at,ends_at:null as string|null,status:'saved',phone:r.tel,email:r.email||null,address:[r.adresse,r.cp,r.commune].filter(Boolean).join(', '),access_notes:r.adresseInfo||null};});
-    return [...(rows ?? []),...saved].filter((b) => names.includes(b.practitioner.toLowerCase()) && patientMatchesSearch(b.last_name,b.first_name,b.birth_date,data.query));
+    const bookingIds = (rows ?? []).map((b) => b.id);
+    const historyRes = bookingIds.length
+      ? await context.supabase.from('booking_history').select('booking_id,old_practitioner,new_practitioner').is('purged_at', null).in('booking_id', bookingIds)
+      : { data: [] };
+    const historyByBooking = new Map<string, Set<string>>();
+    for (const h of historyRes.data ?? []) {
+      const set = historyByBooking.get(h.booking_id) ?? new Set<string>();
+      if (h.old_practitioner) set.add(h.old_practitioner.toLowerCase());
+      if (h.new_practitioner) set.add(h.new_practitioner.toLowerCase());
+      historyByBooking.set(h.booking_id, set);
+    }
+    const relatedByIdentity = new Map<string, Set<string>>();
+    const enrichedBookings = (rows ?? []).map((b) => {
+      const related = new Set<string>([b.practitioner.toLowerCase(), ...(historyByBooking.get(b.id) ?? [])]);
+      const idKey = `${b.last_name.trim().toLowerCase()}|${b.first_name.trim().toLowerCase()}|${b.birth_date}`;
+      const existing = relatedByIdentity.get(idKey) ?? new Set<string>();
+      for (const p of related) existing.add(p);
+      relatedByIdentity.set(idKey, existing);
+      return { ...b, related_practitioners: [...related] };
+    });
+    const saved=(patients.data??[]).map(p=>{
+      const r=p.record as unknown as Patient;
+      const idKey = `${p.last_name.trim().toLowerCase()}|${p.first_name.trim().toLowerCase()}|${r.naissance ?? ''}`;
+      const related = new Set<string>([...(p.practitioner ? [p.practitioner.toLowerCase()] : []), ...(relatedByIdentity.get(idKey) ?? [])]);
+      return {id:`patient-${p.id}`,last_name:p.last_name,first_name:p.first_name,birth_date:r.naissance,practitioner:p.practitioner??'',related_practitioners:[...related],location:'cabinet',starts_at:p.updated_at,ends_at:null as string|null,status:'saved',phone:r.tel,email:r.email||null,address:[r.adresse,r.cp,r.commune].filter(Boolean).join(', '),access_notes:r.adresseInfo||null};
+    });
+    return [...enrichedBookings,...saved].filter((b) => (admin || b.related_practitioners.some((p) => names.includes(p))) && patientMatchesSearch(b.last_name,b.first_name,b.birth_date,data.query));
   });
 
 /** Known patients include saved identities without any appointment; RLS remains the read boundary. */
@@ -52,6 +77,31 @@ export const searchKnownPatients = createServerFn({ method: 'POST' }).middleware
     ]);
     if (patients.error || bookings.error || members.error) throw new Error('Recherche indisponible.');
     const names = (members.data ?? []).map(m=>m.display_name.toLowerCase());
-    const standalone = (patients.data ?? []).map(p=>({id:`patient-${p.id}`,last_name:p.last_name,first_name:p.first_name,birth_date:(p.record as unknown as Patient).naissance,practitioner:p.practitioner??'',starts_at:p.updated_at,status:'saved'}));
-    return [...standalone,...(bookings.data??[])].filter(p=>(admin.data||names.includes(p.practitioner.toLowerCase()))&&patientMatchesSearch(p.last_name,p.first_name,p.birth_date,data.query));
+    const bookingIds = (bookings.data ?? []).map((b) => b.id);
+    const historyRes = bookingIds.length
+      ? await context.supabase.from('booking_history').select('booking_id,old_practitioner,new_practitioner').is('purged_at', null).in('booking_id', bookingIds)
+      : { data: [] };
+    const historyByBooking = new Map<string, Set<string>>();
+    for (const h of historyRes.data ?? []) {
+      const set = historyByBooking.get(h.booking_id) ?? new Set<string>();
+      if (h.old_practitioner) set.add(h.old_practitioner.toLowerCase());
+      if (h.new_practitioner) set.add(h.new_practitioner.toLowerCase());
+      historyByBooking.set(h.booking_id, set);
+    }
+    const relatedByIdentity = new Map<string, Set<string>>();
+    const bookingRows = (bookings.data ?? []).map((b) => {
+      const related = new Set<string>([b.practitioner.toLowerCase(), ...(historyByBooking.get(b.id) ?? [])]);
+      const idKey = `${b.last_name.trim().toLowerCase()}|${b.first_name.trim().toLowerCase()}|${b.birth_date}`;
+      const existing = relatedByIdentity.get(idKey) ?? new Set<string>();
+      for (const p of related) existing.add(p);
+      relatedByIdentity.set(idKey, existing);
+      return { ...b, related_practitioners: [...related] };
+    });
+    const standalone = (patients.data ?? []).map(p=>{
+      const birth = (p.record as unknown as Patient).naissance ?? '';
+      const idKey = `${p.last_name.trim().toLowerCase()}|${p.first_name.trim().toLowerCase()}|${birth}`;
+      const related = new Set<string>([...(p.practitioner ? [p.practitioner.toLowerCase()] : []), ...(relatedByIdentity.get(idKey) ?? [])]);
+      return {id:`patient-${p.id}`,last_name:p.last_name,first_name:p.first_name,birth_date:birth,practitioner:p.practitioner??'',related_practitioners:[...related],starts_at:p.updated_at,status:'saved'};
+    });
+    return [...standalone,...bookingRows].filter(p=>(admin.data||p.related_practitioners.some(r=>names.includes(r)))&&patientMatchesSearch(p.last_name,p.first_name,p.birth_date,data.query));
   });

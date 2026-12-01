@@ -15,8 +15,8 @@ it.each(['Griffe totale', 'Griffe proximale', 'Griffe distale'])('exige un ortei
 it('ne rend pas la localisation obligatoire pour un bilan vide', () => {
   expect(clawLocalisationError([newVisit()])).toBeNull();
 });
-it('autorise huit photos avant et huit après', () => {
-  expect(CARE_PHOTO_LIMIT).toBe(8);
+it('autorise seize photos avant et seize après (8 pied gauche et 8 pied droit)', () => {
+  expect(CARE_PHOTO_LIMIT).toBe(16);
 });
 it('invite à localiser chaque plaie ou traumatisme sélectionné', () => {
   expect(needsFindingLocalisation('lesions', ['Plaie'])).toBe(true);

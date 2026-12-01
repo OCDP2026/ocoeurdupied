@@ -7,9 +7,9 @@ describe('galerie patient',()=>{
     a.photosAvant=[{id:'a',data:'photo',slot:0,takenAt:'2026-11-20T13:34'}];
     b.photosApres=[{id:'b',data:'photo',title:'Talon',takenAt:'2026-11-19T12:00'}];
     const list=galleryPhotos([a,b]);
-    expect(filterGallery(list,'2026-11-20','Avant').map(p=>p.photo.id)).toEqual(['a']);
+    expect(filterGallery(list,'2026-11-20','Pied gauche — Avant').map(p=>p.photo.id)).toEqual(['a']);
     expect(filterGallery(list,'2026-11-19','Talon').map(p=>p.photo.id)).toEqual(['b']);
-    expect(filterGallery(list,'2026-11-19','Avant')).toEqual([]);
+    expect(filterGallery(list,'2026-11-19','Pied gauche — Avant')).toEqual([]);
   });
   it('ne confond pas ajout et prise pour les anciennes photos',()=>{
     const v=newVisit();v.photosAvant=[{id:'a',data:'photo',storagePath:'private/a',recordedAt:'2026-11-20T12:00Z'}];

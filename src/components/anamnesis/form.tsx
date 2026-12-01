@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { useRef, useState, type ReactNode } from "react";
 import { useServerFn } from '@tanstack/react-start';
 import { validatePodologyPhoto } from '@/lib/podology-photo.functions';
-import { BEFORE_PHOTO_TITLES } from '@/lib/anamnesis/photo-policy';
+import { basePhotoViewTitle } from '@/lib/anamnesis/photo-policy';
 import { PhotoViewGuide, photoViewLabel } from './photo-view-guide';
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogAction } from '@/components/ui/alert-dialog';
 import { Camera, X } from "lucide-react";
@@ -40,9 +40,9 @@ export function PhotoPicker({ label, photos, onChange, max = 4, titles }: { labe
   const [error,setError]=useState('');
   const pending=useRef(false);
   const latest=useRef({photos,onChange});latest.current={photos,onChange};
-  const checkedImage=async(file:File,title:string)=>{
+  const checkedImage=async(file:File,slotIndex?:number)=>{
     const data=await compressImage(file);
-    const expected=BEFORE_PHOTO_TITLES.find(t=>t===title) ?? '';
+    const expected=slotIndex !== undefined && titles ? basePhotoViewTitle(slotIndex) : '';
     const result=await validate({data:{image:data,title:expected}});
     if(!result.accepted)throw new Error(result.message || 'Veuillez reprendre la photo du pied.');
     return data;
@@ -57,7 +57,7 @@ export function PhotoPicker({ label, photos, onChange, max = 4, titles }: { labe
     const out:Photo[]=[];
     for(const [i,f] of list.entries())out.push({
       id: uid(),
-      data: await checkedImage(f,titles?.[(slot ?? photos.length)+i] ?? ''),
+      data: await checkedImage(f, titles ? (slot ?? photos.length) + i : undefined),
       recordedAt: new Date().toISOString(),
       ...(titles ? { title: titles[(slot ?? photos.length) + i] ?? '', slot: (slot ?? photos.length) + i } : {}),
     });
@@ -75,7 +75,7 @@ export function PhotoPicker({ label, photos, onChange, max = 4, titles }: { labe
     try {
     const photo=photos.find(p=>p.id===id);
     const index=photo?.slot ?? photos.findIndex(p=>p.id===id);
-    const data = await checkedImage(file,titles?.[index] ?? '');
+    const data = await checkedImage(file, titles ? index : undefined);
     // Dropping the old storage path makes the new picture upload as a fresh private file.
     latest.current.onChange(latest.current.photos.map((x) => {
       if (x.id !== id) return x;
@@ -91,24 +91,60 @@ export function PhotoPicker({ label, photos, onChange, max = 4, titles }: { labe
   const photoCard = (p: Photo, i: number, view: string) => (
     <div key={p.id} className="relative space-y-2 rounded-md border p-1">
       {view
-        ? <span className="block text-xs font-bold uppercase tracking-wide text-foreground">{photoViewLabel(i)}</span>
-        : <label className="block text-xs font-semibold">Titre libre<input aria-label={`Titre de la photo ${i + 1}`} className="input" value={p.title ?? ''} onChange={(e) => patch(p.id, { title: e.target.value })} /></label>}
-      {titles && <details className="text-xs"><summary className="min-h-12 cursor-pointer py-3">Vue attendue</summary><div className="grid justify-items-center"><PhotoViewGuide slot={i}/></div></details>}
-      <img src={p.data} alt={`Photo ${view || 'libre'}`} className="aspect-square w-full object-contain" />
-      <label className="block text-xs">Date et heure de prise<input aria-label="Date et heure de prise" required={!p.storagePath} className="input" type="datetime-local" value={p.takenAt ?? ''} onChange={(e) => patch(p.id, { takenAt: e.target.value })} /></label>
-      {!p.takenAt && <p className="text-xs">Prise non renseignée</p>}
-      {p.recordedAt && <p className="text-xs">Ajout : {new Date(p.recordedAt).toLocaleString('fr-BE')}</p>}
-      <label className="no-print flex min-h-9 cursor-pointer items-center justify-center rounded-md border border-primary/40 px-2 text-xs font-semibold text-primary">
-        Remplacer cette photo
+        ? <span className="block text-[11px] font-bold leading-tight text-foreground">{photoViewLabel(i)}</span>
+        : <label className="block text-[11px] font-semibold">Titre libre<input aria-label={`Titre de la photo ${i + 1}`} className="input" value={p.title ?? ''} onChange={(e) => patch(p.id, { title: e.target.value })} /></label>}
+      {titles && <details className="text-[11px]"><summary className="cursor-pointer py-1">Vue attendue</summary><div className="grid justify-items-center"><PhotoViewGuide slot={i}/></div></details>}
+      <img src={p.data} alt={`Photo ${view || 'libre'}`} className="aspect-square w-full max-h-24 object-contain" />
+      <label className="block text-[11px]">Prise<input aria-label="Date et heure de prise" required={!p.storagePath} className="input" type="datetime-local" value={p.takenAt ?? ''} onChange={(e) => patch(p.id, { takenAt: e.target.value })} /></label>
+      {!p.takenAt && <p className="text-[11px]">Prise non renseignée</p>}
+      {p.recordedAt && <p className="text-[11px]">Ajout : {new Date(p.recordedAt).toLocaleString('fr-BE')}</p>}
+      <label className="no-print flex min-h-8 cursor-pointer items-center justify-center rounded-md border border-primary/40 px-1.5 text-[11px] font-semibold text-primary">
+        Remplacer
         <input type="file" accept="image/*" capture="environment" disabled={checking} className="hidden" onChange={(e) => { void replace(p.id, e.target.files); e.target.value = ''; }} />
       </label>
       <Button variant="medicalOutline" type="button" disabled={checking} aria-label="Supprimer" onClick={() => remove(p.id)}
-        className="no-print absolute right-1 top-1 rounded-full bg-background/90 p-1 text-destructive"><X size={16} /></Button>
+        className="no-print absolute right-1 top-1 size-7 rounded-full bg-background/90 p-1 text-destructive"><X size={14} /></Button>
     </div>
   );
 
   if (titles) {
     const at = (i: number) => photos.find((p, idx) => (p.slot ?? idx) === i);
+    const renderSlot = (t: string, i: number) => {
+      const p = at(i);
+      if (p) return photoCard(p, i, t);
+      return (
+        <label key={`vide-${i}`} className="photo-slot-tile no-print">
+          <PhotoViewGuide slot={i}/>
+          <span className="photo-slot-cta"><Camera size={12}/>Photo</span>
+          <input type="file" accept="image/*" capture="environment" disabled={checking} className="hidden" onChange={(e) => { void add(e.target.files, i); e.target.value = ''; }} />
+        </label>
+      );
+    };
+    if (titles.length === 16) {
+      return (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-semibold">{label}</span>
+            <span className="text-xs text-muted-foreground">{photos.length}/{max}</span>
+          </div>
+          <div className="photo-feet-split">
+            <section className="photo-foot-column" aria-label={`${label} — Pied gauche`}>
+              <h4 className="photo-foot-heading">Pied GAUCHE</h4>
+              <div className="photo-foot-grid">
+                {titles.slice(0, 8).map((t, i) => renderSlot(t, i))}
+              </div>
+            </section>
+            <section className="photo-foot-column" aria-label={`${label} — Pied droit`}>
+              <h4 className="photo-foot-heading">Pied DROIT</h4>
+              <div className="photo-foot-grid">
+                {titles.slice(8, 16).map((t, i) => renderSlot(t, i + 8))}
+              </div>
+            </section>
+          </div>
+          {feedback}
+        </div>
+      );
+    }
     return (
       <div className="space-y-2">
         <div className="flex items-center justify-between">
@@ -116,17 +152,7 @@ export function PhotoPicker({ label, photos, onChange, max = 4, titles }: { labe
           <span className="text-xs text-muted-foreground">{photos.length}/{max}</span>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {titles.map((t, i) => {
-            const p = at(i);
-            if (p) return photoCard(p, i, t);
-            return (
-              <label key={`vide-${i}`} className="no-print flex min-h-28 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-primary/30 bg-secondary/50 p-2 text-center text-primary">
-                <PhotoViewGuide slot={i}/>
-                <span className="inline-flex items-center gap-1 text-xs"><Camera size={14}/>Ajouter une photo</span>
-                <input type="file" accept="image/*" capture="environment" disabled={checking} className="hidden" onChange={(e) => { void add(e.target.files, i); e.target.value = ''; }} />
-              </label>
-            );
-          })}
+          {titles.map((t, i) => renderSlot(t, i))}
         </div>
         {feedback}
       </div>

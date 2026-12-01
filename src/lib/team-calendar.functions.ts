@@ -25,7 +25,7 @@ export const getTeamCalendarEvents = createServerFn({ method: 'POST' }).middlewa
     let calendar;
     try { calendar = await listTeamEvents(timeMin, timeMax); } catch { calendar={events:[],error:'Les agendas Google ne peuvent pas être lus pour le moment.'}; }
     const events = calendar.events;
-    const { data: linked } = await context.supabase.from('bookings').select('id,calendar_event_id,starts_at,ends_at,status').gte('starts_at', new Date(Date.parse(timeMin) - 30 * 86400000).toISOString()).lt('starts_at', new Date(Date.parse(timeMax) + 30 * 86400000).toISOString());
+    const { data: linked } = await context.supabase.from('bookings').select('id,calendar_event_id,starts_at,ends_at,status,practitioner').gte('starts_at', new Date(Date.parse(timeMin) - 30 * 86400000).toISOString()).lt('starts_at', new Date(Date.parse(timeMax) + 30 * 86400000).toISOString());
     const own = me?.display_name?.toLowerCase();
     const seen = new Set<string>();
     const result: ExternalCalendarEvent[] = [];
@@ -41,14 +41,16 @@ export const getTeamCalendarEvents = createServerFn({ method: 'POST' }).middlewa
       if (e.holiday) continue;
       const source=(linked??[]).find(b=>[b.calendar_event_id,b.id.replaceAll('-','')].some(id=>id&&[e.id,uid,e.id.replace(/ocdp$/,''),uid.replace(/ocdp$/,'')].includes(id)));
       // Never suppress a linked event moved directly in Google: project its live time without silently rewriting the booking.
-      if(source&&(source.status==='cancelled'||(Date.parse(source.starts_at)===Date.parse(e.start.dateTime??'')&&Date.parse(source.ends_at)===Date.parse(e.end.dateTime??''))))continue;
+      // Keep a greyed-out copy on the previous practitioner's calendar after reassignment so she still sees it greyed out.
+      const isReassignedGrey = Boolean(source && 'colorId' in e && e.colorId === '8' && e.practitioner && e.practitioner !== source.practitioner.toLowerCase());
+      if(source&&!isReassignedGrey&&(source.status==='cancelled'||(Date.parse(source.starts_at)===Date.parse(e.start.dateTime??'')&&Date.parse(source.ends_at)===Date.parse(e.end.dateTime??''))))continue;
       if (!admin && e.practitioner !== own) continue;
       const start = e.start.dateTime ?? e.start.date; const end = e.end.dateTime ?? e.end.date;
       if (!start || !end) continue;
       const key = `${e.iCalUID ?? e.id}|${start}|${e.practitioner ?? ''}`;
       if (seen.has(key)) continue; seen.add(key);
       result.push({ id: `ext-${key}`, title: (e.summary ?? '').slice(0, 200), start, end, allDay: !e.start.dateTime,
-        practitioner: e.practitioner ? names[e.practitioner] ?? null : null, description: (e.description ?? '').slice(0, 2000), location: (e.location ?? '').slice(0, 400), unavailability:isCalendarUnavailability(e.summary??''), ...(e.calendarId&&e.practitioner?{googleEventId:e.id}:{}), ...(source?{bookingId:source.id}:{}), ...('colorId' in e&&e.colorId==='8'&&!isCalendarUnavailability(e.summary??'')?{cancelled:true}:{}) });
+        practitioner: e.practitioner ? names[e.practitioner] ?? null : null, description: (e.description ?? '').slice(0, 2000), location: (e.location ?? '').slice(0, 400), unavailability:isCalendarUnavailability(e.summary??''), ...(e.calendarId&&e.practitioner?{googleEventId:e.id}:{}), ...(source?{bookingId:source.id}:{}), ...(isReassignedGrey&&source?{cancelled:true,reassignedTo:source.practitioner}:'colorId' in e&&e.colorId==='8'&&!isCalendarUnavailability(e.summary??'')?{cancelled:true}:{}) });
     }
     for(const w of windows??[]){
       const practitioner=members?.find(m=>m.id===w.member_id)?.display_name;

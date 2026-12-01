@@ -120,7 +120,7 @@ export const saveTeamAppointment=createServerFn({method:'POST'}).middleware([req
    practitioner: data.practitioner, first_name: data.firstName, last_name: data.lastName,
    birth_date: data.birthDate, phone: data.phone, email: data.email || null,
    address: data.address, location: data.location, access_notes: data.accessNotes ?? null,
-   extra_emails: data.extraEmails, change_reason: data.changeReason,
+   extra_emails: data.extraEmails, change_reason: data.changeReason, change_original_practitioner: null,
   }).eq('id',old.data.id).eq('status','cancelled').select('id').single();
   if(changed.error||!changed.data)throw new Error('La fiche du rendez-vous annulé n’a pas pu être modifiée.');
   return {ok:true,bookingId:old.data.id,driveArchived:false,emailSent:false,emailSkipped:true,notificationSent:false};
@@ -168,7 +168,7 @@ const forced=(!!data.force||!!data.historical||historicalEdit)&&!!admin;
  const managementHash=await hashToken(managementToken);
  const moved=!!old?.data && data.action==='save' && (Date.parse(old.data.starts_at)!==start || old.data.practitioner!==data.practitioner);
  const patch={practitioner:data.practitioner,first_name:data.firstName,last_name:data.lastName,birth_date:data.birthDate,phone:data.phone,email:data.email,address:data.address,location:data.location,starts_at:data.starts,ends_at:new Date(end).toISOString(),sector:data.location==='domicile'?data.sector||null:null,access_notes:data.accessNotes?.trim()||null,extra_emails:data.extraEmails.filter(e=>e!==data.email.toLowerCase()),...(keepStoredOverride&&!forced?{}:{admin_override:forced}),...(data.referral?{referral:data.referral,referral_other:data.referral==='Autre'?data.referralOther||null:null}:{})};
- const reserved=old?.data?await context.supabase.from('bookings').update({...(data.action==='save'?patch:{}),status:'changing',operation_id:operation,last_actor_id:context.userId,change_original_start:old.data.starts_at,change_reason:data.changeReason}).eq('id',old.data.id).eq('status','confirmed').is('operation_id',null).select('id').single():await context.supabase.from('bookings').insert({...patch,practitioner:data.practitioner,care:'Soin de pédicure médicale',referral:data.referral??'Doctoranytime',status:'changing',operation_id:operation,last_actor_id:context.userId,management_token_hash:managementHash,change_reason:data.changeReason}).select('id').single();
+ const reserved=old?.data?await context.supabase.from('bookings').update({...(data.action==='save'?patch:{}),status:'changing',operation_id:operation,last_actor_id:context.userId,change_original_start:old.data.starts_at,change_original_practitioner:old.data.practitioner,change_reason:data.changeReason}).eq('id',old.data.id).eq('status','confirmed').is('operation_id',null).select('id').single():await context.supabase.from('bookings').insert({...patch,practitioner:data.practitioner,care:'Soin de pédicure médicale',referral:data.referral??'Doctoranytime',status:'changing',operation_id:operation,last_actor_id:context.userId,management_token_hash:managementHash,change_reason:data.changeReason}).select('id').single();
  if(reserved.error||!reserved.data)throw new Error(refusalMessage(reserved.error?.message??'',forced));
  const id=reserved.data.id;
  try{

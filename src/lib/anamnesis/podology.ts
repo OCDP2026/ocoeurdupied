@@ -14,7 +14,7 @@ export const PRACTITIONERS = [
 ] as const;
 export const LOCATIONS = ["01 — Hallux", "02 — Deuxième orteil", "03 — Troisième orteil", "04 — Quatrième orteil", "05 — Cinquième orteil", "Avant-pied plantaire", "Plante / médio-pied", "Talon", "Face dorsale", "Bord médial", "Bord latéral", "Cheville", "Interdigital"];
 export const TOE_LOCATIONS = LOCATIONS.slice(0, 5);
-export const CARE_PHOTO_LIMIT = 8;
+export const CARE_PHOTO_LIMIT = 16;
 export function needsFindingLocalisation(id: string, items: readonly string[]) {
   return (id === 'lesions' || id === 'ongles') && items.some(item => item !== 'Sans particularité');
 }

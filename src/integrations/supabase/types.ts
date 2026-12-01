@@ -22,6 +22,7 @@ export type Database = {
           status: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           blocked?: boolean
           id: string
@@ -51,6 +52,7 @@ export type Database = {
           starts: string
           weekday: number | null
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -98,6 +100,7 @@ export type Database = {
           updated_at: string
           updated_by: string
         }
+        ComputedFields: never
         Insert: {
           amount_cents: number
           booking_id: string
@@ -135,21 +138,22 @@ export type Database = {
       booking_anamneses: {
         Row: {
           booking_id: string
-          dossier: Json
+          dossier: NonNullable<Json>
           updated_at: string
           updated_by: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           booking_id: string
-          dossier?: Json
+          dossier?: NonNullable<Json>
           updated_at?: string
           updated_by?: string
           version?: number
         }
         Update: {
           booking_id?: string
-          dossier?: Json
+          dossier?: NonNullable<Json>
           updated_at?: string
           updated_by?: string
           version?: number
@@ -173,12 +177,15 @@ export type Database = {
           change_reason: string | null
           created_at: string
           id: string
+          new_practitioner: string | null
           new_start: string | null
           new_status: string | null
+          old_practitioner: string | null
           old_start: string | null
           old_status: string | null
           purged_at: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id?: string | null
@@ -187,8 +194,10 @@ export type Database = {
           change_reason?: string | null
           created_at?: string
           id?: string
+          new_practitioner?: string | null
           new_start?: string | null
           new_status?: string | null
+          old_practitioner?: string | null
           old_start?: string | null
           old_status?: string | null
           purged_at?: string | null
@@ -201,8 +210,10 @@ export type Database = {
           change_reason?: string | null
           created_at?: string
           id?: string
+          new_practitioner?: string | null
           new_start?: string | null
           new_status?: string | null
+          old_practitioner?: string | null
           old_start?: string | null
           old_status?: string | null
           purged_at?: string | null
@@ -228,6 +239,7 @@ export type Database = {
           cancellation_fee_cents: number
           cancelled_at: string | null
           care: string
+          change_original_practitioner: string | null
           change_original_start: string | null
           change_reason: string | null
           checkout_session_id: string | null
@@ -261,7 +273,9 @@ export type Database = {
           starts_at: string
           status: string
           terms_accepted_at: string | null
+          initial_booking_dossier: Json | null
         }
+        ComputedFields: "initial_booking_dossier"
         Insert: {
           access_notes?: string | null
           address: string
@@ -272,6 +286,7 @@ export type Database = {
           cancellation_fee_cents?: number
           cancelled_at?: string | null
           care: string
+          change_original_practitioner?: string | null
           change_original_start?: string | null
           change_reason?: string | null
           checkout_session_id?: string | null
@@ -316,6 +331,7 @@ export type Database = {
           cancellation_fee_cents?: number
           cancelled_at?: string | null
           care?: string
+          change_original_practitioner?: string | null
           change_original_start?: string | null
           change_reason?: string | null
           checkout_session_id?: string | null
@@ -372,6 +388,7 @@ export type Database = {
           capacity: number
           id: string
         }
+        ComputedFields: never
         Insert: {
           capacity?: number
           id?: string
@@ -387,16 +404,17 @@ export type Database = {
           actor_id: string | null
           actor_name: string
           booking_id: string
-          dossier: Json
+          dossier: NonNullable<Json>
           id: string
           recorded_at: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           actor_id?: string | null
           actor_name: string
           booking_id: string
-          dossier: Json
+          dossier: NonNullable<Json>
           id?: string
           recorded_at?: string
           version: number
@@ -405,7 +423,7 @@ export type Database = {
           actor_id?: string | null
           actor_name?: string
           booking_id?: string
-          dossier?: Json
+          dossier?: NonNullable<Json>
           id?: string
           recorded_at?: string
           version?: number
@@ -434,6 +452,7 @@ export type Database = {
           revoked_at: string | null
           starts_at: string
         }
+        ComputedFields: never
         Insert: {
           booking_id: string
           consent_at: string
@@ -479,6 +498,7 @@ export type Database = {
           created_at: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id: string
@@ -513,6 +533,7 @@ export type Database = {
           updated_at: string
           weekday: number
         }
+        ComputedFields: never
         Insert: {
           close_time?: string
           is_open?: boolean
@@ -536,6 +557,7 @@ export type Database = {
           revoked_at: string | null
           token_hash: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           document_id: string
@@ -566,9 +588,10 @@ export type Database = {
           id: string
           kind: string
           number: string
-          snapshot: Json
+          snapshot: NonNullable<Json>
           storage_path: string | null
         }
+        ComputedFields: never
         Insert: {
           booking_id: string
           created_at?: string
@@ -576,7 +599,7 @@ export type Database = {
           id?: string
           kind: string
           number: string
-          snapshot: Json
+          snapshot: NonNullable<Json>
           storage_path?: string | null
         }
         Update: {
@@ -586,7 +609,7 @@ export type Database = {
           id?: string
           kind?: string
           number?: string
-          snapshot?: Json
+          snapshot?: NonNullable<Json>
           storage_path?: string | null
         }
         Relationships: [
@@ -606,6 +629,7 @@ export type Database = {
           expires_at: string
           token_hash: string
         }
+        ComputedFields: never
         Insert: {
           consumed_at?: string | null
           email: string
@@ -628,6 +652,7 @@ export type Database = {
           normalized_name: string
           phone_key: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email_key: string
@@ -656,6 +681,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -690,6 +716,7 @@ export type Database = {
           id: string
           note_date: string
         }
+        ComputedFields: never
         Insert: {
           author_id?: string
           author_name: string
@@ -715,21 +742,22 @@ export type Database = {
           actor_id: string | null
           id: string
           patient_id: string
-          record: Json
+          record: NonNullable<Json>
           recorded_at: string
         }
+        ComputedFields: never
         Insert: {
           actor_id?: string | null
           id?: string
           patient_id: string
-          record: Json
+          record: NonNullable<Json>
           recorded_at?: string
         }
         Update: {
           actor_id?: string | null
           id?: string
           patient_id?: string
-          record?: Json
+          record?: NonNullable<Json>
           recorded_at?: string
         }
         Relationships: []
@@ -742,9 +770,10 @@ export type Database = {
           id: string
           last_name: string
           practitioner: string | null
-          record: Json
+          record: NonNullable<Json>
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string
@@ -752,7 +781,7 @@ export type Database = {
           id?: string
           last_name: string
           practitioner?: string | null
-          record: Json
+          record: NonNullable<Json>
           updated_at?: string
         }
         Update: {
@@ -762,7 +791,7 @@ export type Database = {
           id?: string
           last_name?: string
           practitioner?: string | null
-          record?: Json
+          record?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: []
@@ -773,6 +802,7 @@ export type Database = {
           expires_at: string
           token_hash: string
         }
+        ComputedFields: never
         Insert: {
           checkout_session_id: string
           expires_at: string
@@ -791,6 +821,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -852,7 +883,12 @@ export type Database = {
         Returns: boolean
       }
       initial_booking_dossier: {
-        Args: { b: Database["public"]["Tables"]["bookings"]["Row"] }
+        Args: {
+          b: Omit<
+            Database["public"]["Tables"]["bookings"]["Row"],
+            Database["public"]["Tables"]["bookings"]["ComputedFields"]
+          >
+        }
         Returns: Json
       }
       is_team_member: { Args: { _user_id: string }; Returns: boolean }
@@ -893,7 +929,10 @@ export type Database = {
         Args: { _booking_id: string }
         Returns: undefined
       }
-      requires_initial_password_change: { Args: never; Returns: boolean }
+      requires_initial_password_change: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       set_cabinet_capacity: { Args: { _capacity: number }; Returns: undefined }
       signed_clinical_photo: { Args: { _path: string }; Returns: boolean }
       write_clinical_dossier: {

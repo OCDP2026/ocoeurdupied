@@ -102,4 +102,44 @@ describe('timetree agenda rules', () => {
     expect(slotOccupant('12:00', peggyItems)?.bookingId).toBe('peggy-11');
     expect(slotOccupant('12:30', peggyItems)).toBeUndefined();
   });
+
+  it('keeps a reassigned booking greyed for the previous practitioner without hiding the live mauve booking', () => {
+    const items = buildAgendaItems(
+      [
+        {
+          id: 'xyz-1',
+          starts_at: '2026-12-22T08:00:00Z',
+          ends_at: '2026-12-22T09:00:00Z',
+          last_name: 'XYZ',
+          first_name: 'Aaa',
+          practitioner: 'Lucie',
+          location: 'cabinet',
+          status: 'confirmed',
+        },
+      ],
+      [],
+      [
+        {
+          id: 'ext-peggy-xyz',
+          title: 'Z6 - 1190 - XYZ Aaa - 13.10.76',
+          start: '2026-12-22T09:00:00+01:00',
+          end: '2026-12-22T10:15:00+01:00',
+          allDay: false,
+          practitioner: 'Peggy',
+          description: '',
+          location: '',
+          bookingId: 'xyz-1',
+          cancelled: true,
+          reassignedTo: 'Lucie',
+        },
+      ],
+    );
+    const lucieLive = items.find((i) => i.practitioner === 'Lucie' && i.kind === 'booking');
+    const peggyGrey = items.find((i) => i.practitioner === 'Peggy' && i.kind === 'external');
+    expect(lucieLive?.tone).toBe('lucie');
+    expect(lucieLive?.archived).toBe(false);
+    expect(peggyGrey?.tone).toBe('grey');
+    expect(peggyGrey?.archived).toBe(true);
+    expect(peggyGrey?.statusLabel).toBe('Réattribué à Lucie');
+  });
 });

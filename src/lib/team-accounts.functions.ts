@@ -78,7 +78,7 @@ export const saveBookingAccount = createServerFn({ method: "POST" })
     if (accessError || !allowed) throw new Error("Vous n’avez pas accès à ce rendez-vous.");
     if(data.performed){
       const booking=await context.supabase.from('bookings').select('starts_at,status').eq('id',data.booking_id).single();
-      if(booking.error||!booking.data||booking.data.status==='cancelled'||!canMarkCarePerformed(booking.data.starts_at,Date.now()))throw new Error('Le soin pourra être marqué réalisé à partir de l’heure du rendez-vous.');
+      if(booking.error||!booking.data||booking.data.status==='cancelled'||!canMarkCarePerformed(booking.data.starts_at,Date.now()))throw new Error('Le soin pourra être marqué réalisé à partir du jour du rendez-vous.');
     }
     const { payment_method, ...values } = data;
     const { error } = await context.supabase.from("booking_accounts").upsert({ ...values, ...(payment_method ? { payment_method } : {}), updated_by: context.userId, updated_at: new Date().toISOString() });
