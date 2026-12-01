@@ -231,3 +231,11 @@
 
 # Doctoranytime automatique (22/11)
 - [ ] Créer automatiquement une fiche « Fiche à compléter » dès qu'une réservation Doctoranytime arrive (nom, téléphone, e-mail, date de naissance si présents ; adresse reprise du commentaire si donnée, jamais bloquante), avec anamnèse et dossier Drive.
+
+## Corrections du 1er décembre — disponibilités L à L5
+- [x] Consultation équipe et modification limitée à ses horaires ou Admin.
+- [x] Agenda mensuel coloré et modification directe.
+- [x] Nettoyage des écrans, commandes en tête et secteurs compacts.
+- [x] Vérifications des droits et affichage PC/téléphone.
+
+- Vérifié : 49 tests réussis, agenda Admin coloré et clic direct, vues Peggy et consultation Lucie, PC 1280/703 px et téléphone 390 px sans débordement. Indisponibilité Peggy du 28 novembre réenregistrée sans changement (11:30–13:00), Google actualisé puis heures relues. Droits enregistrés contrôlés ; comptes individuels Peggy/Lucie non utilisés pour une écriture réelle. Non publié.

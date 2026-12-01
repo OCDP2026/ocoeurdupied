@@ -3,14 +3,14 @@ import { z } from 'zod';
 import { isoDateTimeInput } from './iso-datetime';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import type { ExternalCalendarEvent } from './patient-calendar';
-import { canEditCalendarUnavailability, isCalendarUnavailability } from './external-calendar-policy';
+import { canEditCalendarUnavailability, canReadTeamCalendarOccurrence, isCalendarUnavailability } from './external-calendar-policy';
 import { availabilityCalendarPeriod, availabilityEventId, availabilityOccurrenceDates } from './availability-calendar';
 
 const names: Record<string, string> = { peggy: 'Peggy', lucie: 'Lucie', sophie: 'Sophie' };
 
 /** Shows the events already typed into the Google/iCal agendas, read-only. Practitioners only see their own agenda. */
 export const getTeamCalendarEvents = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
-  .inputValidator(d => z.object({ from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).parse(d))
+  .inputValidator(d => z.object({ from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), availabilityOnly: z.boolean().optional() }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: allowed } = await context.supabase.rpc('is_team_member', { _user_id: context.userId });
     if (!allowed) throw new Error('Votre session a expiré. Reconnectez-vous.');
@@ -44,17 +44,18 @@ export const getTeamCalendarEvents = createServerFn({ method: 'POST' }).middlewa
       // Keep a greyed-out copy on the previous practitioner's calendar after reassignment so she still sees it greyed out.
       const isReassignedGrey = Boolean(source && 'colorId' in e && e.colorId === '8' && e.practitioner && e.practitioner !== source.practitioner.toLowerCase());
       if(source&&!isReassignedGrey&&(source.status==='cancelled'||(Date.parse(source.starts_at)===Date.parse(e.start.dateTime??'')&&Date.parse(source.ends_at)===Date.parse(e.end.dateTime??''))))continue;
-      if (!admin && e.practitioner !== own) continue;
+      if (!canReadTeamCalendarOccurrence(Boolean(admin), own, e.practitioner, isCalendarUnavailability(e.summary??''), Boolean(data.availabilityOnly))) continue;
       const start = e.start.dateTime ?? e.start.date; const end = e.end.dateTime ?? e.end.date;
       if (!start || !end) continue;
       const key = `${e.iCalUID ?? e.id}|${start}|${e.practitioner ?? ''}`;
       if (seen.has(key)) continue; seen.add(key);
-      result.push({ id: `ext-${key}`, title: (e.summary ?? '').slice(0, 200), start, end, allDay: !e.start.dateTime,
-        practitioner: e.practitioner ? names[e.practitioner] ?? null : null, description: (e.description ?? '').slice(0, 2000), location: (e.location ?? '').slice(0, 400), unavailability:isCalendarUnavailability(e.summary??''), ...(e.calendarId&&e.practitioner?{googleEventId:e.id}:{}), ...(source?{bookingId:source.id}:{}), ...(isReassignedGrey&&source?{cancelled:true,reassignedTo:source.practitioner}:'colorId' in e&&e.colorId==='8'&&!isCalendarUnavailability(e.summary??'')?{cancelled:true}:{}) });
+      const sharedOff = Boolean(data.availabilityOnly);
+      result.push({ id: `ext-${key}`, title: sharedOff ? `Indisponibilité ${names[e.practitioner??'']??''}` : (e.summary ?? '').slice(0, 200), start, end, allDay: !e.start.dateTime,
+        practitioner: e.practitioner ? names[e.practitioner] ?? null : null, description: sharedOff ? '' : (e.description ?? '').slice(0, 2000), location: sharedOff ? '' : (e.location ?? '').slice(0, 400), unavailability:isCalendarUnavailability(e.summary??''), ...(e.calendarId&&e.practitioner?{googleEventId:e.id}:{}), ...(!sharedOff&&source?{bookingId:source.id}:{}), ...(isReassignedGrey&&source?{cancelled:true,reassignedTo:source.practitioner}:'colorId' in e&&e.colorId==='8'&&!isCalendarUnavailability(e.summary??'')?{cancelled:true}:{}) });
     }
     for(const w of windows??[]){
       const practitioner=members?.find(m=>m.id===w.member_id)?.display_name;
-      if(!practitioner||(!admin&&practitioner.toLowerCase()!==own))continue;
+      if(!practitioner||!canReadTeamCalendarOccurrence(Boolean(admin),own,practitioner,true,Boolean(data.availabilityOnly)))continue;
       for(const date of availabilityOccurrenceDates(w,data.from,data.until)){
         const period=availabilityCalendarPeriod(w,date);if(!period)continue;
         result.push({id:`window-${w.id}-${date}`,localWindowId:w.id,title:`Indisponibilité ${practitioner}`,practitioner,start:period.start.dateTime??period.start.date??'',end:period.end.dateTime??period.end.date??'',allDay:Boolean(period.start.date),description:w.sectors.length?'Indisponibilité limitée aux zones sélectionnées.':'Tous les lieux',location:'',unavailability:true});

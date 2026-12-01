@@ -27,3 +27,7 @@ export function deduplicateCalendarOccurrences<T extends CalendarOccurrence>(eve
 export function canEditCalendarUnavailability(admin: boolean, own: string | undefined, target: string) {
   return admin || own?.toLowerCase() === target.toLowerCase();
 }
+export function canReadTeamCalendarOccurrence(admin: boolean, own: string | undefined, target: string | undefined, off: boolean, availabilityOnly: boolean) {
+  if (availabilityOnly) return off;
+  return admin || Boolean(own && target?.toLowerCase() === own.toLowerCase());
+}

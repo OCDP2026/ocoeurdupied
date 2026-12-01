@@ -36,11 +36,11 @@ const brusselsTime = (iso: string) => new Date(iso).toLocaleTimeString('fr-BE', 
 
 export function practitionerTone(practitioner?: string | null, opts?: { off?: boolean; archived?: boolean }): AgendaTone {
   if (opts?.archived) return 'grey';
-  if (opts?.off) return 'off';
   const p = (practitioner ?? '').trim().toLowerCase();
   if (p === 'sophie') return 'sophie';
   if (p === 'peggy') return 'peggy';
   if (p === 'lucie') return 'lucie';
+  if (opts?.off) return 'off';
   return 'central';
 }
 

@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => {
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: (table: string) => mocks.builder(table) } }));
 vi.mock('@tanstack/react-start', () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock('@/lib/team-calendar.functions', () => ({ syncSavedAvailability: mocks.syncSavedAvailability }));
+vi.mock('./availability-month', () => ({ AvailabilityMonth: () => null }));
 
 import { TeamAvailability } from './team-availability';
 
@@ -47,14 +48,14 @@ const settle = () => new Promise(resolve => setTimeout(resolve, 60));
 it('ouvre la plage demandée une seule fois', async () => {
   const opened = vi.fn();
   render(<Harness onOpened={opened} />);
-  await screen.findByText('Modifier la plage');
+  await screen.findByRole('heading', { name: 'Modifier la plage · Peggy' });
   await settle();
   expect(opened).toHaveBeenCalledTimes(1);
 });
 
 it('garde le message de confirmation et ne rouvre pas l’éditeur après l’enregistrement', async () => {
   render(<Harness />);
-  await screen.findByText('Modifier la plage');
+  await screen.findByRole('heading', { name: 'Modifier la plage · Peggy' });
   fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les modifications' }));
   await screen.findByText('Heures modifiées et agenda actualisé.');
   await settle();
@@ -65,13 +66,13 @@ it('garde le message de confirmation et ne rouvre pas l’éditeur après l’en
 
 it('ne rouvre pas la plage au retour sur l’onglet « Mes disponibilités »', async () => {
   render(<Harness />);
-  await screen.findByText('Modifier la plage');
+  await screen.findByRole('heading', { name: 'Modifier la plage · Peggy' });
   fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les modifications' }));
   await screen.findByText('Heures modifiées et agenda actualisé.');
   await settle();
   fireEvent.click(screen.getByRole('button', { name: 'basculer l’onglet' }));
   fireEvent.click(screen.getByRole('button', { name: 'basculer l’onglet' }));
-  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Ajouter une plage' })).not.toBeNull());
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Ajouter une plage · Peggy' })).not.toBeNull());
   await settle();
   expect(screen.queryByText('Modifier la plage')).toBeNull();
 });

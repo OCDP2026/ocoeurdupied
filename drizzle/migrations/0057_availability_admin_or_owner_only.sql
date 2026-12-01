@@ -1,0 +1,4 @@
+DROP POLICY IF EXISTS "team manages own availability" ON public.availability_windows;
+CREATE POLICY "team manages own availability" ON public.availability_windows FOR ALL TO authenticated
+USING (public.is_team_member(auth.uid()) AND (public.has_role(auth.uid(), 'admin'::public.app_role) OR EXISTS (SELECT 1 FROM public.team_members m WHERE m.id = availability_windows.member_id AND m.user_id = auth.uid() AND m.active)))
+WITH CHECK (public.is_team_member(auth.uid()) AND (public.has_role(auth.uid(), 'admin'::public.app_role) OR EXISTS (SELECT 1 FROM public.team_members m WHERE m.id = availability_windows.member_id AND m.user_id = auth.uid() AND m.active)));

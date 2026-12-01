@@ -7,7 +7,7 @@ describe('timetree agenda rules', () => {
     expect(practitionerTone('Peggy')).toBe('peggy');
     expect(practitionerTone('Lucie')).toBe('lucie');
     expect(practitionerTone('Peggy', { archived: true })).toBe('grey');
-    expect(practitionerTone('Lucie', { off: true })).toBe('off');
+    expect(practitionerTone('Lucie', { off: true })).toBe('lucie');
   });
 
   it('builds month grids starting on Monday with full 7-day weeks', () => {

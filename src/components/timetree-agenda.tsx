@@ -173,26 +173,25 @@ export function TimeTreeAgenda({
               const isToday = cell.iso === today;
               const isSelected = cell.iso === date;
               return (
-                <button
+                <div
                   key={cell.iso}
-                  type="button"
                   className={`tt-day-cell${cell.inMonth ? '' : ' is-outside'}${isSelected ? ' is-selected' : ''}`}
-                  onClick={() => openDayDetail(cell.iso)}
+                  role="gridcell"
                   aria-label={`${formatDayDetailHeading(cell.iso)} · ${list.length} élément(s)`}
                 >
-                  <span className={`tt-day-num${isToday ? ' is-today' : ''}${cell.isSunday ? ' is-sunday' : ''}`}>
+                  <Button variant="ghost" className={`tt-day-num${isToday ? ' is-today' : ''}${cell.isSunday ? ' is-sunday' : ''}`} aria-label={`Ouvrir ${formatDayDetailHeading(cell.iso)}`} onClick={()=>openDayDetail(cell.iso)}>
                     {cell.dayNum}
-                  </span>
+                  </Button>
                   <span className="tt-day-pills">
                     {list.slice(0, 4).map((item) => (
-                      <span key={item.id} className="tt-pill" data-tone={item.tone}>
+                      <Button variant="ghost" key={item.id} className="tt-pill tt-pill-btn" data-tone={item.tone} onClick={()=>openItem(item)}>
                         {!item.allDay && <span className="tt-pill-time">{item.startTime} </span>}
                         {item.title}
-                      </span>
+                      </Button>
                     ))}
                     {list.length > 4 && <span className="tt-pill-more">+{list.length - 4}</span>}
                   </span>
-                </button>
+                </div>
               );
             })}
           </div>
