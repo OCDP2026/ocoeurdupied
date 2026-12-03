@@ -20,13 +20,13 @@ describe("TimeTree CSV import rules", () => {
 
     expect(rows[0]!.practitioner).toBe("Lucie");
     expect(rows[0]!.location).toBe("domicile");
-    expect(rows[0]!.amountCents).toBe(6000);
+    expect(rows[0]?.amountCents).toBe(5000);
     expect(rows[0]!.birthDate).toBeNull();
     expect(rows[0]!.status).toBe("confirmed");
 
     expect(rows[1]!.practitioner).toBe("Peggy");
     expect(rows[1]!.location).toBe("cabinet");
-    expect(rows[1]!.amountCents).toBe(5000);
+    expect(rows[1]?.amountCents).toBe(4000);
     expect(rows[1]!.birthDate).toBe("1960-05-14");
 
     expect(rows[2]!.practitioner).toBe("Sophie");

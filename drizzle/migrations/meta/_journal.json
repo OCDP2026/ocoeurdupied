@@ -421,6 +421,13 @@
       "when": 1796149085986,
       "tag": "0059_timetree_batch_import",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1796304517480,
+      "tag": "0060_accounting_review_and_care_type",
+      "breakpoints": true
     }
   ]
 }

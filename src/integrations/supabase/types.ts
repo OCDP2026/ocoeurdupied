@@ -91,6 +91,7 @@ export type Database = {
         Row: {
           amount_cents: number
           booking_id: string
+          care_location: string | null
           charge_mode: string
           commission_percent: number
           parking_cents: number
@@ -99,11 +100,13 @@ export type Database = {
           rent_cents: number
           updated_at: string
           updated_by: string
+          validation_status: string | null
         }
         ComputedFields: never
         Insert: {
           amount_cents: number
           booking_id: string
+          care_location?: string | null
           charge_mode?: string
           commission_percent?: number
           parking_cents?: number
@@ -112,10 +115,12 @@ export type Database = {
           rent_cents?: number
           updated_at?: string
           updated_by?: string
+          validation_status?: string | null
         }
         Update: {
           amount_cents?: number
           booking_id?: string
+          care_location?: string | null
           charge_mode?: string
           commission_percent?: number
           parking_cents?: number
@@ -124,6 +129,7 @@ export type Database = {
           rent_cents?: number
           updated_at?: string
           updated_by?: string
+          validation_status?: string | null
         }
         Relationships: [
           {

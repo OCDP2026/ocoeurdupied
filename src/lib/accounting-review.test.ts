@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { classifyAccountingRows, normalizeIdentity, sameAccountingPatient, isRetainedCare } from "./accounting-review";
+import { defaultAccount } from "./accounting";
+import { monthlyStatements } from "./accounting-statements";
+import { parseTimeTreeCsv } from "./timetree-import";
+const base = { id: "a", starts_at: "2026-10-15T09:00:00+02:00", last_name: "Martin", first_name: "Gabriela", practitioner: "Peggy", status: "confirmed" };
+describe("nettoyage hors facturation", () => {
+  it.each(["Indisponibilité", "Off", "Off - Stop", "LUCIE OFF", "OFF PEGGY", "off à partir de 14h", "Annulé", "Annule", "Réunion", "DoctorAnytime", "ÔCDP AGENDA", "teteauxpieds", "Facturation de test", "Test", "La Toussaint", "L'Armistice", "Halloween", "Heure d'hiver", "Courses personnelles"])("exclut %s", title => {
+    expect(classifyAccountingRows([{ ...base, title }])["a"]?.validation).toBe("Exclu");
+  });
+  it("exclut un Off dans le commentaire", () => expect(classifyAccountingRows([{ ...base, comments: "LUCIE OFF" }])["a"]?.validation).toBe("Exclu"));
+  it("ne compte jamais une rafale d’Off", () => {
+    const rows = parseTimeTreeCsv("Date;Heure;Praticienne;Nom;Prenom;Commentaires\n" + Array.from({ length: 20 }, () => "2026-10-15;09:00;Peggy;;;OFF PEGGY").join("\n"));
+    expect(rows.filter(r => r.validationStatus === "OK")).toHaveLength(0);
+    expect(rows).toHaveLength(1);
+  });
+  it("conserve un vrai patient DoctorAnytime", () => expect(classifyAccountingRows([{ ...base, comments: "RDV DoctorAnytime avec Peggy" }])["a"]?.validation).toBe("OK"));
+});
+describe("identités et doublons conservateurs", () => {
+  it("retire les titres, préfixes et accents", () => expect(normalizeIdentity("Ok Med Dr Mr Mme Mad P ch h Stéphanie VAN BUYTEN")).toEqual(["buyten", "stephanie", "van"]));
+  it("compare les mots dans les deux ordres", () => expect(sameAccountingPatient(base, { ...base, last_name: "Gabriela", first_name: "Martin" })).toBe(true));
+  it("rapproche Gabriela et Gabriella", () => expect(sameAccountingPatient(base, { ...base, first_name: "Gabriella" })).toBe(true));
+  it("rapproche VANBUYTE N Stéphanie et Stephanie Van Buyten", () => expect(sameAccountingPatient({ ...base, last_name: "VANBUYTE N", first_name: "Stéphanie" }, { ...base, last_name: "Stephanie", first_name: "Van Buyten" })).toBe(true));
+  it("ne rapproche pas deux naissances connues différentes", () => expect(sameAccountingPatient({ ...base, birth_date: "1950-01-01" }, { ...base, birth_date: "1960-01-01" })).toBe(false));
+  it("privilégie la fiche complète malgré un décalage d’été de deux heures", () => {
+    const rows = [ { ...base, id: "raw", comments: "Martin Gabriela / Phone: 0123456789 / Email: patient@example.test", practitioner: "Sophie" }, { ...base, id: "full", starts_at: "2026-10-15T11:00:00+02:00", address: "Meise" } ];
+    const result = classifyAccountingRows(rows);
+    expect(result["raw"]?.validation).toBe("Doublon"); expect(result["full"]?.validation).toBe("OK"); expect(rows[1]?.practitioner).toBe("Peggy");
+  });
+  it("garde la seule trace brute d’une journée", () => expect(classifyAccountingRows([{ ...base, comments: "/ Phone: 0123456789 / Email: pat@example.be" }])["a"]?.validation).toBe("OK"));
+  it("retient une seule ligne par journée, même à des horaires différents", () => {
+    const result = classifyAccountingRows([base, { ...base, id: "b", first_name: "Gabriella", starts_at: "2026-10-15T14:00:00+02:00" }]);
+    expect(Object.values(result).filter(r => r.validation === "OK")).toHaveLength(1); expect(result["b"]?.validation).toBe("Doublon");
+  });
+  it("conserve les soins de deux journées différentes", () => expect(Object.values(classifyAccountingRows([base, { ...base, id: "b", starts_at: "2026-10-16T09:00:00+02:00" }])).filter(r => r.validation === "OK")).toHaveLength(2));
+  it.each(["À vérifier", "Doublon", "Exclu"])("ne compte pas le statut %s même avec réalisé", status => expect(isRetainedCare({ performed: true, validation_status: status })).toBe(false));
+});
+describe("CSV cassés", () => {
+  it("recoud une adresse non protégée avec la fin des colonnes", () => {
+    const rows = parseTimeTreeCsv("Date;Heure;Praticienne;Nom;Prenom;Adresse;Commentaires\n2026-10-15;09:00;Peggy;Martin;Marie;Rue du Pied 10\n1860 Meise;Soin complet\n2026-10-16;10:00;Lucie;Dubois;Anne;Cabinet;Soin");
+    expect(rows).toHaveLength(2); expect(rows[0]?.address).toContain("1860 Meise"); expect(rows[0]?.comments).toBe("Soin complet"); expect(rows[1]?.lastName).toBe("Dubois");
+  });
+  it("préserve les retours à la ligne entre guillemets", () => {
+    const rows = parseTimeTreeCsv('Date;Heure;Praticienne;Nom;Prenom;Adresse;Commentaires\n2026-10-15;09:00;Peggy;Martin;Marie;Cabinet;"Note première ligne\nSuite de note"');
+    expect(rows).toHaveLength(1); expect(rows[0]?.comments).toContain("\nSuite de note");
+  });
+});
+describe("relevés historiques indépendants", () => {
+  it.each([
+    ["2026-10-31T23:00:00+01:00", "cabinet", 4000], ["2026-10-31T23:00:00+01:00", "domicile", 5000],
+    ["2026-11-01T00:00:00+01:00", "cabinet", 5000], ["2026-11-01T00:00:00+01:00", "domicile", 6000],
+    ["2025-09-01", "cabinet", 4000],
+  ])("applique le tarif daté %s %s", (date, location, amount) => expect(defaultAccount(String(location), String(date)).amount_cents).toBe(amount));
+  it("sépare les mois, conserve Peggy/Lucie et exclut Sophie de leurs commissions", () => {
+    const rows = [base, { ...base, id: "l", practitioner: "Lucie" }, { ...base, id: "s", practitioner: "Sophie" }, { ...base, id: "n", starts_at: "2026-11-15T09:00:00+01:00" }];
+    const account = { ...defaultAccount("cabinet", base.starts_at), performed: true, validation_status: "OK" as const };
+    const result = monthlyStatements(rows, { a: account, l: { ...account, amount_cents: 5000 }, s: { ...account, amount_cents: 9000 }, n: { ...account, amount_cents: 6000 } });
+    expect(result.find(r => r.month === "2026-10" && r.practitioner === "Peggy")).toMatchObject({ count: 1, gross: 4000, commission: 800 });
+    expect(result.find(r => r.month === "2026-10" && r.practitioner === "Lucie")).toMatchObject({ count: 1, gross: 5000, commission: 1000 });
+    expect(result.find(r => r.month === "2026-11" && r.practitioner === "Peggy")).toMatchObject({ count: 1, gross: 6000, commission: 1200 });
+  });
+  it("recalcule un montant négocié, un taux et une commission fixe", () => {
+    const account = { ...defaultAccount("cabinet"), performed: true, amount_cents: 7500, commission_percent: 15 };
+    expect(monthlyStatements([base], { a: account })[0]).toMatchObject({ gross: 7500, commission: 1125, net: 6375 });
+    expect(monthlyStatements([base], { a: { ...account, charge_mode: "fixed", rent_cents: 700 } })[0]?.commission).toBe(700);
+  });
+});

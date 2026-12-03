@@ -18,6 +18,8 @@ import {
   lookupBookingsForPhotoDates,
 } from "@/lib/timetree-import.functions";
 import { AdminTimeTreeReport, type TimeTreeImportSummary } from "./admin-timetree-report";
+import { validationOptions, type AccountingValidation } from "@/lib/accounting-review";
+import { defaultAccount } from "@/lib/accounting";
 
 const CSV_TEMPLATE =
   "Date;Heure;Praticienne;Statut;Couleur_TimeTree;Nom;Prenom;Date_naissance;Adresse;Commentaires;Fichiers_photos\n" +
@@ -237,6 +239,9 @@ export function AdminTimeTreeImport({
               comments: r.comments,
               referral: r.referral,
               amountCents: r.amountCents,
+              validationStatus: r.validationStatus,
+              reviewManual: Boolean(r.reviewManual),
+              commissionPercent: r.commissionPercent,
               photoUrls: r.photoUrls,
               needsReview: r.needsReview,
               reviewReasons: r.reviewReasons,
@@ -471,6 +476,8 @@ export function AdminTimeTreeImport({
                   <th className="p-2">Statut</th>
                   <th className="p-2">Patient</th>
                   <th className="p-2">Lieu / Adresse</th>
+                  <th className="p-2">Tarif (€)</th>
+                  <th className="p-2">Commission (%)</th>
                   <th className="p-2">Photos</th>
                   <th className="p-2">Contrôle</th>
                 </tr>
@@ -499,15 +506,16 @@ export function AdminTimeTreeImport({
                         </div>
                       </td>
                       <td className="p-2 whitespace-nowrap">
-                        <span className={r.status === "cancelled" ? "font-medium text-muted-foreground" : "font-medium text-foreground"}>
-                          {r.statusLabel}
-                        </span>
+                        <select aria-label={`Validation ligne ${r.rowNumber}`} className="input min-w-28" value={r.validationStatus} disabled={busy || r.status === "cancelled"} onChange={e => setRows(prev => prev.map(row => row.rowNumber === r.rowNumber ? { ...row, validationStatus: e.target.value as AccountingValidation, reviewManual: true } : row))}>{validationOptions.map(v => <option key={v}>{v}</option>)}</select>
+                        {r.status === "cancelled" && <span className="text-muted-foreground">Annulé / Lapin</span>}
                       </td>
                       <td className="p-2">
                         {`${r.lastName} ${r.firstName}`.trim() || <span className="text-muted-foreground">À compléter</span>}
                         {r.birthDate && <span className="block text-[11px] text-muted-foreground">Né(e) {r.birthDate}</span>}
                       </td>
-                      <td className="p-2 max-w-[200px] truncate">{r.address || (r.location === "cabinet" ? "Cabinet" : "—")}</td>
+                      <td className="p-2"><select className="input min-w-28" aria-label={`Type de soin ligne ${r.rowNumber}`} value={r.location} disabled={busy} onChange={e => { const location: "cabinet" | "domicile" = e.target.value === "domicile" ? "domicile" : "cabinet"; setRows(prev => prev.map(row => row.rowNumber === r.rowNumber ? { ...row, location, amountCents: row.status === "cancelled" ? 0 : defaultAccount(location, row.startsAtIso).amount_cents } : row)); }}><option value="cabinet">Cabinet</option><option value="domicile">Domicile</option></select><span className="block max-w-48 truncate">{r.address}</span></td>
+                      <td className="p-2"><input type="number" className="input w-24" min="0" step="0.01" aria-label={`Tarif ligne ${r.rowNumber}`} value={r.amountCents / 100} disabled={busy} onChange={e => setRows(prev => prev.map(row => row.rowNumber === r.rowNumber ? { ...row, amountCents: Math.max(0, Math.round(Number(e.target.value) * 100)) } : row))} /></td>
+                      <td className="p-2"><input type="number" className="input w-20" min="0" max="100" step="0.01" aria-label={`Commission ligne ${r.rowNumber}`} value={r.commissionPercent} disabled={busy} onChange={e => setRows(prev => prev.map(row => row.rowNumber === r.rowNumber ? { ...row, commissionPercent: Math.max(0, Math.min(100, Number(e.target.value))) } : row))} /></td>
                       <td className="p-2 whitespace-nowrap">
                         {r.photoUrls.length > 0 && <span>{r.photoUrls.length} lien(s)</span>}
                         {r.photoUrls.length > 0 && matchedLocal > 0 && " + "}

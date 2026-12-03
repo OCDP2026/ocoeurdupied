@@ -13,6 +13,7 @@ import { availabilityEventId } from "./availability-calendar";
 import { isCalendarUnavailability } from "./external-calendar-policy";
 import { cleanExternalEventTitle, parseExternalEventDetails, savedFicheForEvent, splitExternalPatientName, type SavedFicheRef } from "./external-event-fiche";
 import { sectorFromAddress } from "./home-sectors";
+import { classifyAccountingRows } from "./accounting-review";
 
 const paymentMethod = z.enum(["cash", "payconiq", "transfer", "invoice"]);
 
@@ -51,24 +52,22 @@ export const getAccountingBookings = createServerFn({ method: "POST" })
     const selected = admin
       ? requested
       : requested.length && requested.includes(own.toLowerCase()) ? [own.toLowerCase()] : [own.toLowerCase()];
-    const { data: rows, error } = await context.supabase.from("bookings")
-      .select("id,starts_at,ends_at,practitioner,location,first_name,last_name,birth_date,address,status,phone,email,access_notes,calendar_event_id")
-      .is("purged_at", null)
-      .gte("starts_at", new Date(Date.parse(data.from) - 7200000).toISOString())
-      .lt("starts_at", new Date(Date.parse(data.until) + 86400000).toISOString())
-      .order("starts_at", { ascending: true })
-      .limit(5000);
-    if (error) throw new Error("Les rendez-vous de Ma compta n’ont pas pu être chargés.");
+    const { readAccountingRows } = await import("./accounting-review.server");
+    const rows = await readAccountingRows(context.supabase, new Date(Date.parse(data.from) - 7200000).toISOString(), new Date(Date.parse(data.until) + 86400000).toISOString());
+    const review = classifyAccountingRows((rows ?? []).map(b => ({ ...b, comments: `${b.access_notes ?? ""}` })));
     const bookings = (rows ?? []).filter(b =>
       inBrusselsPeriod(b.starts_at, data.from, data.until)
       && (selected.length === 0 || selected.includes(b.practitioner.toLowerCase())),
-    );
+    ).map(b => ({ ...b, review_validation: review[b.id]?.validation ?? "À vérifier", review_reason: review[b.id]?.reason ?? "" }));
     const ids = bookings.map(b => b.id);
-    const accounts = ids.length
-      ? await context.supabase.from("booking_accounts").select("booking_id,amount_cents,charge_mode,commission_percent,rent_cents,performed,payment_method,parking_cents").in("booking_id", ids)
-      : { data: [], error: null };
-    if (accounts.error) throw new Error("Les montants de Ma compta n’ont pas pu être chargés.");
-    return { bookings, accounts: accounts.data ?? [] };
+    const readAccounts = (batch: string[]) => context.supabase.from("booking_accounts").select("booking_id,amount_cents,charge_mode,commission_percent,rent_cents,performed,payment_method,parking_cents,validation_status,care_location").in("booking_id", batch);
+    const accounts: NonNullable<Awaited<ReturnType<typeof readAccounts>>["data"]> = [];
+    for (let offset = 0; offset < ids.length; offset += 150) {
+      const result = await readAccounts(ids.slice(offset, offset + 150));
+      if (result.error) throw new Error("Les montants de Ma compta n’ont pas pu être chargés.");
+      accounts.push(...(result.data ?? []));
+    }
+    return { bookings, accounts };
   });
 
 export const saveBookingAccount = createServerFn({ method: "POST" })
@@ -80,19 +79,31 @@ export const saveBookingAccount = createServerFn({ method: "POST" })
     commission_percent: z.number().min(0).max(100),
     rent_cents: z.number().int().min(0).max(10000000),
     performed: z.boolean(),
+    validation_status: z.enum(["OK", "À vérifier", "Doublon", "Exclu"]).nullable().optional(),
+    care_location: z.enum(["cabinet", "domicile"]).nullable().optional(),
     payment_method: paymentMethod.optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
+    const { reviewCandidate: dayReview } = await import("./accounting-review.server");
     const { data: allowed, error: accessError } = await context.supabase.rpc("can_access_booking", { _booking_id: data.booking_id });
     if (accessError || !allowed) throw new Error("Vous n’avez pas accès à ce rendez-vous.");
-    if(data.performed){
-      const booking=await context.supabase.from('bookings').select('starts_at,status').eq('id',data.booking_id).single();
+    const [bookingRead, storedRead] = await Promise.all([
+      context.supabase.from('bookings').select('id,starts_at,status,last_name,first_name,practitioner,birth_date,address,access_notes').eq('id',data.booking_id).single(),
+      context.supabase.from('booking_accounts').select('validation_status').eq('booking_id',data.booking_id).maybeSingle(),
+    ]);
+    if (bookingRead.error || !bookingRead.data || storedRead.error) throw new Error("Le rendez-vous ne peut pas être contrôlé.");
+    const override = data.validation_status === undefined ? storedRead.data?.validation_status : data.validation_status;
+    const automatic = await dayReview(context.supabase, { ...bookingRead.data, comments: `${bookingRead.data.access_notes ?? ""}` });
+    const effectiveStatus = override ?? automatic?.validation ?? "À vérifier";
+    const performed = data.performed && effectiveStatus === "OK";
+    if(performed){
+      const booking=bookingRead;
       if(booking.error||!booking.data||booking.data.status==='cancelled'||!canMarkCarePerformed(booking.data.starts_at,Date.now()))throw new Error('Le soin pourra être marqué réalisé à partir du jour du rendez-vous.');
     }
-    const { payment_method, ...values } = data;
-    const { error } = await context.supabase.from("booking_accounts").upsert({ ...values, ...(payment_method ? { payment_method } : {}), updated_by: context.userId, updated_at: new Date().toISOString() });
+    const { payment_method, validation_status, care_location, ...values } = data;
+    const { error } = await context.supabase.from("booking_accounts").upsert({ ...values, performed, ...(validation_status !== undefined ? { validation_status } : {}), ...(care_location !== undefined ? { care_location } : {}), ...(payment_method ? { payment_method } : {}), updated_by: context.userId, updated_at: new Date().toISOString() });
     if (error) throw new Error("Les montants n’ont pas pu être enregistrés.");
-    return { ok: true };
+    return { ok: true, performed, validation_status: effectiveStatus };
   });
 
 const completedCareSchema = z.object({
@@ -238,17 +249,12 @@ export const getAccountingCalendarAppointments = createServerFn({ method: "POST"
         const idMatch = [b.calendar_event_id, b.id.replaceAll("-", "")].some(
           id => id && [e.id, uid, e.id.replace(/ocdp$/, ""), uid.replace(/ocdp$/, "")].includes(id),
         );
-        if (idMatch) return true;
-        return (
-          b.status !== "cancelled"
-          && b.practitioner.toLowerCase() === practitioner.toLowerCase()
-          && Math.abs(Date.parse(b.starts_at) - startParsed) < 60000
-        );
+        return idMatch;
       });
       if (alreadyLinked) continue;
 
       const title = cleanExternalEventTitle(e.summary ?? "");
-      const dedupKey = `${practitioner.toLowerCase()}|${Math.round(startParsed / 60000)}|${title.toLowerCase()}`;
+      const dedupKey = `${practitioner.toLowerCase()}|${e.id}`;
       if (seen.has(dedupKey)) continue;
       seen.add(dedupKey);
 
@@ -279,12 +285,16 @@ export const getAccountingCalendarAppointments = createServerFn({ method: "POST"
         phone: rec?.tel?.trim() || parsed.phone || "",
         email: rec?.email?.trim() || parsed.email || "",
         title,
-        amount_cents: defaultAccount(parsed.location).amount_cents,
+        amount_cents: defaultAccount(parsed.location, e.start.dateTime).amount_cents,
+        comments: `${e.summary ?? ""}\n${e.description ?? ""}`,
       });
     }
 
     events.sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
-    return { events, error: calendarError };
+    const { readAccountingRows } = await import("./accounting-review.server");
+    const existingRows = await readAccountingRows(context.supabase, new Date(startMs - 86400000).toISOString(), new Date(endMs + 86400000).toISOString());
+    const reviews = classifyAccountingRows([...existingRows.map(b => ({ ...b, comments: `${b.access_notes ?? ""}` })), ...events.map(e => ({ ...e, id: `google:${e.calendarEventId}` }))]);
+    return { events: events.map(e => ({ ...e, validation_status: reviews[`google:${e.calendarEventId}`]?.validation ?? "À vérifier", review_reason: reviews[`google:${e.calendarEventId}`]?.reason ?? "" })), error: calendarError };
   });
 
 const importCalendarCareSchema = z.object({
@@ -301,6 +311,9 @@ const importCalendarCareSchema = z.object({
   email: z.string().trim().max(160),
   amount_cents: z.number().int().min(0).max(10000000),
   performed: z.boolean(),
+  title: z.string().max(4000).optional(),
+  comments: z.string().max(8000).optional(),
+  validation_status: z.enum(["OK", "À vérifier", "Doublon", "Exclu"]).nullable().optional(),
   payment_method: paymentMethod.optional(),
 });
 
@@ -309,7 +322,11 @@ export const importCalendarCareAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(d => importCalendarCareSchema.parse(d))
   .handler(async ({ data, context }) => {
-    if (data.performed && !canMarkCarePerformed(data.starts_at, Date.now())) {
+    const { reviewCandidate: dayReview } = await import("./accounting-review.server");
+    const review = await dayReview(context.supabase, { ...data, id: `google:${data.calendar_event_id}` });
+    const validation = data.validation_status ?? review?.validation ?? "À vérifier";
+    const performed = data.performed && validation === "OK";
+    if (performed && !canMarkCarePerformed(data.starts_at, Date.now())) {
       throw new Error("Le soin pourra être marqué réalisé à partir du jour du rendez-vous.");
     }
     const sector = data.location === "domicile" && data.address ? sectorFromAddress(data.address)?.slug ?? "" : "";
@@ -327,11 +344,13 @@ export const importCalendarCareAccount = createServerFn({ method: "POST" })
       _email: data.email,
       _sector: sector,
       _amount_cents: data.amount_cents,
-      _performed: data.performed,
+      _performed: performed,
       ...(data.payment_method ? { _payment_method: data.payment_method } : {}),
     });
     if (result.error || !result.data) {
       throw new Error(result.error?.message || "Ce rendez-vous Google Agenda n’a pas pu être importé.");
     }
+    const stored = await context.supabase.from("booking_accounts").update({ validation_status: data.validation_status ?? (validation === "OK" ? null : validation), care_location: data.location, updated_by: context.userId }).eq("booking_id", result.data);
+    if (stored.error) throw new Error("Rendez-vous importé, mais validation à vérifier avant de le compter.");
     return { ok: true, bookingId: result.data };
   });

@@ -2,6 +2,7 @@ import Papa from "papaparse";
 import { brusselsToUtc, appointmentDuration, timeToMinutes } from "./booking-rules";
 import { defaultAccount } from "./accounting";
 import { sectorFromAddress } from "./home-sectors";
+import { classifyAccountingRows, type AccountingValidation } from "./accounting-review";
 
 export type TimeTreePractitioner = "Peggy" | "Lucie" | "Sophie" | "À vérifier";
 export type TimeTreeStatus = "confirmed" | "cancelled";
@@ -43,6 +44,9 @@ export type TimeTreeParsedRow = {
   comments: string;
   referral: "Doctoranytime" | "Import TimeTree";
   amountCents: number;
+  validationStatus: AccountingValidation;
+  commissionPercent: number;
+  reviewManual?: boolean;
   photoUrls: string[];
   photoFileNames: string[];
   needsReview: boolean;
@@ -207,7 +211,7 @@ export function resolveTimeTreeRow(raw: TimeTreeRawRow): TimeTreeParsedRow {
   const date = parseTimeTreeDate(raw.date, false);
   const parsedTime = parseTimeTreeTime(raw.time);
   const birthDate = parseTimeTreeDate(raw.birthDate, true);
-  const cancelled = isCancelledTimeTreeRow(raw.color, raw.status);
+  const cancelled = isCancelledTimeTreeRow(raw.color, `${raw.status} ${raw.title} ${raw.comments}`);
   const reviewReasons: string[] = [];
 
   const searchBlob = [raw.comments, raw.title, raw.status, raw.color].filter(Boolean).join(" ");
@@ -239,7 +243,8 @@ export function resolveTimeTreeRow(raw: TimeTreeRawRow): TimeTreeParsedRow {
   const location: "cabinet" | "domicile" = isCabinetAddress ? "cabinet" : "domicile";
   const finalAddress = !trimmedAddress ? "" : isCabinetAddress ? "Eeuwfeestlaan 6, 1860 Meise" : trimmedAddress;
   const sector = location === "domicile" ? sectorFromAddress(finalAddress)?.slug ?? "" : "";
-  const amountCents = cancelled ? 0 : defaultAccount(location).amount_cents;
+  const amountCents = cancelled ? 0 : defaultAccount(location, date ?? undefined).amount_cents;
+  const validationStatus: AccountingValidation = cancelled ? "Exclu" : reviewReasons.length ? "À vérifier" : "OK";
 
   const { photoUrls, photoFileNames } = parsePhotoColumn(raw.photoFiles);
 
@@ -265,6 +270,8 @@ export function resolveTimeTreeRow(raw: TimeTreeRawRow): TimeTreeParsedRow {
       comments: [raw.title.trim(), raw.comments.trim()].filter(Boolean).join(" — "),
       referral: isDoctoranytime ? "Doctoranytime" : "Import TimeTree",
       amountCents,
+      validationStatus,
+      commissionPercent: 20,
       photoUrls,
       photoFileNames,
       needsReview: true,
@@ -304,6 +311,8 @@ export function resolveTimeTreeRow(raw: TimeTreeRawRow): TimeTreeParsedRow {
     comments: [raw.title.trim(), raw.comments.trim()].filter(Boolean).join(" — "),
     referral: isDoctoranytime ? "Doctoranytime" : "Import TimeTree",
     amountCents,
+    validationStatus,
+    commissionPercent: 20,
     photoUrls,
     photoFileNames,
     needsReview: reviewReasons.length > 0,
@@ -372,9 +381,28 @@ export function parseTimeTreeMatrix(matrix: unknown[][]): TimeTreeParsedRow[] {
     return readCell(row, map.photoFiles);
   };
 
+  // Quoted CSV newlines are already handled by Papa. Repair unquoted continuation
+  // fragments only when they lack a date and cannot be a complete identity row.
+  const repaired: unknown[][] = [];
+  for (const current of nonEmpty.slice(1)) {
+    const previous = repaired[repaired.length - 1];
+    const continuation = map.date >= 0 && !parseTimeTreeDate(current[map.date])
+      && current.length < headerRow.length;
+    if (continuation && previous) {
+      if (previous.length < headerRow.length) {
+        const last = previous.length - 1;
+        previous[last] = `${String(previous[last] ?? "")}\n${String(current[0] ?? "")}`;
+        previous.push(...current.slice(1));
+      } else {
+        const target = map.comments >= 0 ? map.comments : map.address;
+        if (target >= 0) previous[target] = `${String(previous[target] ?? "")}\n${current.map(v => String(v ?? "")).join(" ")}`;
+      }
+    } else repaired.push([...current]);
+  }
   const rows: TimeTreeParsedRow[] = [];
-  for (let i = 1; i < nonEmpty.length; i++) {
-    const r = nonEmpty[i]!;
+  for (let i = 0; i < repaired.length; i++) {
+    const r = repaired[i];
+    if (!r) continue;
     const raw: TimeTreeRawRow = {
       rowNumber: i + 1,
       date: map.date >= 0 && r[map.date] instanceof Date ? parseTimeTreeDate(r[map.date], false) ?? "" : readCell(r, map.date),
@@ -395,7 +423,22 @@ export function parseTimeTreeMatrix(matrix: unknown[][]): TimeTreeParsedRow[] {
     if (!raw.date && !raw.lastName && !raw.firstName && !raw.comments) continue;
     rows.push(resolveTimeTreeRow(raw));
   }
-  return rows;
+  const reviews = classifyAccountingRows(rows.map(r => ({ id: String(r.rowNumber), starts_at: r.startsAtIso, last_name: r.lastName, first_name: r.firstName, title: `${r.lastName} ${r.firstName}`, comments: r.comments, practitioner: r.practitioner, status: r.status, birth_date: r.birthDate, address: r.address })));
+  const seenOff = new Map<string, TimeTreeParsedRow>();
+  return rows.map(r => {
+    const review = reviews[String(r.rowNumber)];
+    if (!review || review.validation === "OK") return r;
+    return { ...r, validationStatus: review.validation, needsReview: true, reviewReasons: [...r.reviewReasons, review.reason] };
+  }).filter(r => {
+    if (!/\b(off|indisponibilite\w*)\b/.test(normalizeText(`${r.lastName} ${r.firstName} ${r.comments}`))) return true;
+    const key = `${r.date}|${r.startTime}|${r.endTime}|${r.practitioner}`;
+    const retained = seenOff.get(key);
+    if (retained) {
+      if (!retained.reviewReasons.includes("Repères répétitifs regroupés : un seul par créneau")) retained.reviewReasons.push("Repères répétitifs regroupés : un seul par créneau");
+      return false;
+    }
+    seenOff.set(key, r); return true;
+  });
 }
 
 export function parseTimeTreeCsv(text: string): TimeTreeParsedRow[] {

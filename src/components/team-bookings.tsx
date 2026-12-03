@@ -15,18 +15,21 @@ import { TeamAppointmentEditor } from './team-appointment-editor';
 import { PatientActionHistory } from './patient-action-history';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import { classifyAccountingRows, isRetainedCare, validationOptions, type AccountingValidation } from '@/lib/accounting-review';
+import { monthlyStatements } from '@/lib/accounting-statements';
+import { AccountingMonthlyStatements } from './accounting-monthly-statements';
 
 type AccountingData = Awaited<ReturnType<typeof getAccountingBookings>>;
 type Booking = AccountingData["bookings"][number];
 type StoredAccount = AccountingData["accounts"][number];
 type PaymentMethod = "cash" | "payconiq" | "transfer" | "invoice";
-type AccountDraft = AccountValues & { payment_method: PaymentMethod | "" };
+type AccountDraft = AccountValues & { payment_method: PaymentMethod | ""; validation_status: AccountingValidation; review_override: boolean };
 type Audit = { id: string; action: string; actor_name: string; created_at: string; old_start: string | null; new_start: string | null; change_reason: string | null };
 const date = new Intl.DateTimeFormat("fr-BE", { timeZone: "Europe/Brussels", dateStyle: "short", timeStyle: "short" });
 const euros = (cents: number) => (cents / 100).toLocaleString("fr-BE", { style: "currency", currency: "EUR" });
 const birth = (value: string) => new Date(`${value}T12:00:00`).toLocaleDateString("fr-BE");
-const accountDraft = (location: string, row?: StoredAccount): AccountDraft => ({
-  ...defaultAccount(location),
+const accountDraft = (location: string, row?: StoredAccount, startsAt?: string, validation: AccountingValidation = "OK"): AccountDraft => ({
+  ...defaultAccount(location, startsAt),
   ...(row ? {
     amount_cents: row.amount_cents,
     charge_mode: row.charge_mode === "fixed" ? "fixed" : "percentage",
@@ -35,6 +38,9 @@ const accountDraft = (location: string, row?: StoredAccount): AccountDraft => ({
     performed: row.performed,
   } : {}),
   payment_method: row?.payment_method === "cash" || row?.payment_method === "payconiq" || row?.payment_method === "transfer" || row?.payment_method === "invoice" ? row.payment_method : "",
+  care_location: row?.care_location === "cabinet" || row?.care_location === "domicile" ? row.care_location : location === "domicile" ? "domicile" : "cabinet",
+  validation_status: validationOptions.includes(row?.validation_status as AccountingValidation) ? row?.validation_status as AccountingValidation : validation,
+  review_override: Boolean(row?.validation_status),
 });
 
 export function BookingHistory({ bookingId }: { bookingId: string }) {
@@ -86,7 +92,7 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
   const [highlightedBookingId, setHighlightedBookingId] = useState("");
   const [importSelection, setImportSelection] = useState<string[]>([]);
   const [importMessage, setImportMessage] = useState("");
-  const [importRows, setImportRows] = useState<{ booking_id: string; amount_cents: number; commission_percent: number; rent_cents: number; charge_mode: "fixed" | "percentage"; performed: boolean; payment_method?: PaymentMethod }[]>([]);
+  const [importRows, setImportRows] = useState<{ booking_id: string; amount_cents: number; commission_percent: number; rent_cents: number; charge_mode: "fixed" | "percentage"; performed: boolean; payment_method?: PaymentMethod; validation_status?: AccountingValidation; care_location?: "cabinet" | "domicile" }[]>([]);
   const activePractitioner = selectedName || practitionerFilter;
 
   const refresh = useCallback(async () => {
@@ -103,9 +109,10 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
         })),
       ]);
       const values: Record<string, AccountDraft> = {};
-      for (const booking of result.bookings) values[booking.id] = accountDraft(booking.location);
-      for (const account of result.accounts) values[account.booking_id] = accountDraft(result.bookings.find(b => b.id === account.booking_id)?.location ?? "cabinet", account);
-      setAllBookings(result.bookings); setAccounts(values);
+      const reviews = classifyAccountingRows([...result.bookings.map(b => ({ ...b, comments: `${b.access_notes ?? ""}` })), ...calendarResult.events.map(e => ({ ...e, id: `google:${e.calendarEventId}` }))]);
+      const classified = result.bookings.map(b => ({ ...b, review_validation: reviews[b.id]?.validation ?? b.review_validation, review_reason: reviews[b.id]?.reason || b.review_reason }));
+      for (const booking of classified) values[booking.id] = accountDraft(booking.location, result.accounts.find(a => a.booking_id === booking.id), booking.starts_at, booking.review_validation);
+      setAllBookings(classified); setAccounts(values);
       setCalendarEvents(calendarResult.events);
       setCalendarWarning(calendarResult.error);
     } catch (cause) {
@@ -119,11 +126,11 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
     return day >= from && day <= until;
   }));
   const listRows = shown.filter(b => b.status !== "cancelled");
-  const completed = listRows.filter(b => accounts[b.id]?.performed);
+  const completed = listRows.filter(b => { const a = accounts[b.id]; return a && isRetainedCare(a); });
   const total = completed.reduce((sum, b) => sum + (accounts[b.id]?.amount_cents ?? 0), 0);
   const charges = completed.reduce((sum, b) => sum + chargeCents(accounts[b.id] ?? defaultAccount(b.location)), 0);
   const highlights = buildAccountingHighlights(allBookings, accounts, today);
-  const importEntries = combinePeriodImportEntries(shown, calendarEvents, Date.now());
+  const importEntries = combinePeriodImportEntries(shown, calendarEvents, Date.now()).map(entry => entry.source === "booking" ? { ...entry, selectable: entry.selectable && accounts[entry.booking.id]?.validation_status === "OK" } : entry);
   const selectableImportEntries = importEntries.filter(entry => entry.selectable);
   const unimportedGoogleCount = importEntries.filter(entry => entry.source === "google").length;
   const practitionerRecap = summarizeByPractitioner(listRows, accounts, defaultAccount);
@@ -132,7 +139,8 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
   function exportRows() {
     return listRows.map(b => {
       const a = accounts[b.id] ?? accountDraft(b.location);
-      return [b.id, date.format(new Date(b.starts_at)), `${b.last_name} ${b.first_name}`, b.practitioner, b.location, "Prévu", a.performed ? "Oui" : "Non", (a.amount_cents / 100).toFixed(2), a.charge_mode === "fixed" ? "Loyer fixe" : "Commission", a.charge_mode === "fixed" ? "" : a.commission_percent, (chargeCents(a) / 100).toFixed(2), ((a.amount_cents - chargeCents(a)) / 100).toFixed(2), paymentMethodLabel(a.payment_method), b.address];
+      const retained = isRetainedCare(a);
+      return [b.id, date.format(new Date(b.starts_at)), `${b.last_name} ${b.first_name}`, b.practitioner, a.care_location ?? b.location, a.validation_status, retained ? "Oui" : "Non", (a.amount_cents / 100).toFixed(2), a.charge_mode === "fixed" ? "Loyer fixe" : "Commission", a.charge_mode === "fixed" ? "" : a.commission_percent, (retained ? chargeCents(a) / 100 : 0).toFixed(2), (retained ? (a.amount_cents - chargeCents(a)) / 100 : 0).toFixed(2), paymentMethodLabel(a.payment_method), b.address];
     });
   }
   function pdfRows() {
@@ -205,6 +213,8 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
             commission_percent: draft.commission_percent,
             rent_cents: draft.rent_cents,
             performed: shouldBePerformed,
+            validation_status: draft.review_override ? draft.validation_status : null,
+            care_location: draft.care_location,
             ...(draft.payment_method ? { payment_method: draft.payment_method } : {}),
           } });
           done++;
@@ -224,6 +234,8 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
             email: ev.email,
             amount_cents: ev.amount_cents,
             performed: true,
+            title: ev.title,
+            comments: ev.comments ?? "",
           } });
           done++;
         }
@@ -251,6 +263,9 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
         email: ev.email,
         amount_cents: ev.amount_cents,
         performed: false,
+        title: ev.title,
+        comments: ev.comments ?? "",
+        validation_status: ev.validation_status === "OK" ? null : ev.validation_status ?? "À vérifier",
       } });
       await refresh();
       onAppointmentsChanged?.();
@@ -329,7 +344,7 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
                   <span>{date.format(new Date(entry.starts_at))} · {labelName}</span>
                   {!selectedName && <em className="accounting-import-prac" data-person={personKey}>{entry.practitioner}</em>}
                 </strong>
-                <small>{locationLabel} · {euros(amountCents)}{!isBooking ? " · Google Agenda" : ""}{entry.selectable ? (already ? " · Déjà compté ✓" : "") : " · Prévu (validable le jour du RDV)"}</small>
+                <small>{locationLabel} · {euros(amountCents)}{!isBooking ? " · Google Agenda" : ""} · {isBooking ? accounts[entry.booking.id]?.validation_status : entry.calendar.validation_status ?? "OK"}{entry.selectable ? (already ? " · Déjà compté ✓" : "") : canMarkCarePerformed(entry.starts_at, Date.now()) ? " · Hors totaux — à contrôler" : " · Prévu (validable le jour du RDV)"}</small>
               </span>
             </label>
             <Button type="button" size="sm" variant="medicalOutline" disabled={exporting} onClick={() => { if (isBooking) focusBookingCard(entry.booking.id); else void manageGoogleCalendarEntry(entry.calendar); }}>Gérer</Button>
@@ -367,7 +382,9 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
               if (rate > 100 || amount > 10000000) throw new Error();
               const methodLabel = String(r[12] ?? "");
               const method: PaymentMethod | undefined = methodLabel === "Espèces" ? "cash" : methodLabel.startsWith("Bancontact") ? "payconiq" : methodLabel === "Virement" ? "transfer" : methodLabel === "Facture" ? "invoice" : undefined;
-              return { booking_id: id, amount_cents: amount, commission_percent: rate, rent_cents: mode === "fixed" ? Math.round(numeric(r[10]) * 100) : 0, charge_mode: mode, performed: r[6] === "Oui", ...(method ? { payment_method: method } : {}) };
+              const validation = validationOptions.find(v => v === String(r[5]));
+              const care_location = String(r[4]).toLowerCase() === "domicile" ? "domicile" as const : "cabinet" as const;
+              return { booking_id: id, amount_cents: amount, commission_percent: rate, rent_cents: mode === "fixed" ? Math.round(numeric(r[10]) * 100) : 0, charge_mode: mode, performed: r[6] === "Oui", care_location, ...(validation ? { validation_status: validation } : {}), ...(method ? { payment_method: method } : {}) };
             });
             if (new Set(values.map(v => v.booking_id)).size !== values.length) throw new Error(); setImportRows(values);
           } catch { setError("Import refusé : utilisez un tableau exporté depuis cette période, avec des références et montants valides."); }
@@ -388,6 +405,7 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
           </button>)}
         </div>
       </section>}
+      <AccountingMonthlyStatements rows={monthlyStatements(shown, accounts)} />
       <div className="accounting-list-heading"><h3>Soins et rendez-vous de la période</h3><span>{completed.length} réalisé{completed.length > 1 ? "s" : ""} · {listRows.length} affiché{listRows.length > 1 ? "s" : ""}</span></div>
       <div className="accounting-card-list">
         {!listRows.length && <p className="accounting-empty">Aucun rendez-vous sur cette période.</p>}
@@ -401,6 +419,7 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
 function AccountCard({ booking: b, value, highlighted, onSaved, onRefresh, adminView }: { adminView: boolean; booking: Booking; value: AccountDraft; highlighted: boolean; onSaved: (account: AccountDraft) => void; onRefresh: () => void }) {
   const save = useServerFn(saveBookingAccount);
   const [draft, setDraft] = useState(value);
+  const lastSaved = useRef(value);
   const [checkout, setCheckout] = useState(false);
   const checkoutRef = useRef<HTMLDivElement>(null);
   const [menuOpen,setMenuOpen]=useState(false);
@@ -411,13 +430,13 @@ function AccountCard({ booking: b, value, highlighted, onSaved, onRefresh, admin
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     setDraft(value);
-  }, [value.amount_cents, value.charge_mode, value.commission_percent, value.rent_cents, value.performed, value.payment_method]);
-  const charge = chargeCents(draft);
+  }, [value.amount_cents, value.charge_mode, value.commission_percent, value.rent_cents, value.performed, value.payment_method, value.validation_status, value.care_location, value.review_override]);
+  const charge = isRetainedCare(draft) ? chargeCents(draft) : 0;
   const [now, setNow] = useState(Date.now);
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 15000); return () => window.clearInterval(timer); }, []);
   const future = !canMarkCarePerformed(b.starts_at, now);
   function sanitize(next: AccountDraft): AccountDraft {
-    const fallback = defaultAccount(b.location);
+    const fallback = defaultAccount(b.location, b.starts_at);
     const amount_cents = Number.isFinite(next.amount_cents) && next.amount_cents >= 0 ? Math.min(10000000, Math.round(next.amount_cents)) : fallback.amount_cents;
     const commission_percent = Number.isFinite(next.commission_percent) && next.commission_percent >= 0 ? Math.min(100, next.commission_percent) : fallback.commission_percent;
     const rent_cents = Number.isFinite(next.rent_cents) && next.rent_cents >= 0 ? Math.min(10000000, Math.round(next.rent_cents)) : fallback.rent_cents;
@@ -427,22 +446,25 @@ function AccountCard({ booking: b, value, highlighted, onSaved, onRefresh, admin
     const clean = sanitize(next);
     setBusy(true); setMessage(""); setFailed(false);
     try {
-      await save({ data: {
+      const saved = await save({ data: {
         booking_id: b.id,
         amount_cents: clean.amount_cents,
         charge_mode: clean.charge_mode,
         commission_percent: clean.commission_percent,
         rent_cents: clean.rent_cents,
         performed: clean.performed,
+        validation_status: clean.review_override ? clean.validation_status : null,
+        care_location: clean.care_location,
         ...(clean.payment_method ? { payment_method: clean.payment_method } : {}),
       } });
-      setDraft(clean); onSaved(clean); setMessage(okLabel);
-    } catch (cause) { setDraft(value); setFailed(true); setMessage(cause instanceof Error ? cause.message : "Enregistrement impossible."); }
+      const accepted = { ...clean, performed: saved.performed, validation_status: saved.validation_status as AccountingValidation };
+      lastSaved.current = accepted; setDraft(accepted); onSaved(accepted); setMessage(okLabel);
+    } catch (cause) { setDraft(lastSaved.current); onSaved(lastSaved.current); setFailed(true); setMessage(cause instanceof Error ? cause.message : "Enregistrement impossible."); }
     finally { setBusy(false); }
   }
   const saveAmounts = () => persist(draft, "Montants enregistrés.");
   const togglePerformed = (checked: boolean) => {
-    if (future || busy) return;
+    if (future || busy || draft.validation_status !== "OK") return;
     const next = sanitize({ ...draft, performed: checked });
     setDraft(next);
     void persist(next, checked ? "Soin marqué réalisé ✓" : "Soin retiré des réalisés.");
@@ -466,13 +488,16 @@ function AccountCard({ booking: b, value, highlighted, onSaved, onRefresh, admin
     </header>
     <p className="accounting-place"><strong>{b.location === "domicile" ? "À domicile" : "Au cabinet"}</strong>{b.location === "domicile" && b.address ? ` · ${b.address}` : " · Meise"}</p>
     <div className="accounting-fields">
-      <Label>Montant encaissé (€)<Input aria-label={`Montant pour ${b.last_name}`} type="number" min="0" step="0.01" value={draft.amount_cents / 100} onChange={event => { const n = Number(event.target.value); setDraft({ ...draft, amount_cents: Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : 0 }); }} /></Label>
+      <Label>Type de soin<select className="input" aria-label={`Type de soin pour ${b.last_name}`} value={draft.care_location ?? b.location} disabled={busy} onChange={event => { const location: "cabinet" | "domicile" = event.target.value === "domicile" ? "domicile" : "cabinet"; const next = { ...draft, care_location: location, amount_cents: defaultAccount(location, b.starts_at).amount_cents }; setDraft(next); onSaved(next); setMessage("Type et tarif modifiés — enregistrez les montants."); }}><option value="cabinet">Cabinet</option><option value="domicile">Domicile</option></select></Label>
+      <Label>Validation<select className="input" aria-label={`Validation pour ${b.last_name}`} value={draft.validation_status} disabled={busy} onChange={event => { const validation = event.target.value as AccountingValidation; const next = { ...draft, validation_status: validation, review_override: true, performed: validation === "OK" && draft.performed }; setDraft(next); void persist(next, "Validation enregistrée."); }}>{validationOptions.map(v => <option key={v}>{v}</option>)}</select></Label>
+      <Label>Tarif unitaire (€)<Input aria-label={`Montant pour ${b.last_name}`} type="number" min="0" step="0.01" value={draft.amount_cents / 100} disabled={busy} onChange={event => { const n = Number(event.target.value); const next = { ...draft, amount_cents: Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : 0 }; setDraft(next); onSaved(next); }} /></Label>
       <Label>Encaissement<select className="input" aria-label={`Encaissement pour ${b.last_name}`} value={draft.payment_method} onChange={event => { const value = event.target.value; setDraft({ ...draft, payment_method: value === "cash" || value === "payconiq" || value === "transfer" || value === "invoice" ? value : "" }); }}><option value="">À préciser</option><option value="cash">Espèces</option><option value="payconiq">Bancontact / QR / en ligne</option><option value="transfer">Virement</option><option value="invoice">Facture</option></select></Label>
-      <Label>Part ÔCDP<select className="input" value={draft.charge_mode} onChange={event => setDraft({ ...draft, charge_mode: event.target.value === "fixed" ? "fixed" : "percentage" })}><option value="percentage">Commission (%)</option><option value="fixed">Loyer fixe (€)</option></select></Label>
-      <Label>{draft.charge_mode === "percentage" ? "Commission (%)" : "Loyer fixe (€)"}<Input aria-label={`Commission ou loyer pour ${b.last_name}`} type="number" min="0" max={draft.charge_mode === "percentage" ? 100 : undefined} step="0.01" value={draft.charge_mode === "percentage" ? draft.commission_percent : draft.rent_cents / 100} onChange={event => { const n = Number(event.target.value); setDraft({ ...draft, ...(draft.charge_mode === "percentage" ? { commission_percent: Number.isFinite(n) && n >= 0 ? Math.min(100, n) : 0 } : { rent_cents: Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : 0 }) }); }} /></Label>
+      <Label>Part ÔCDP<select className="input" value={draft.charge_mode} disabled={busy} onChange={event => { const next: AccountDraft = { ...draft, charge_mode: event.target.value === "fixed" ? "fixed" : "percentage" }; setDraft(next); onSaved(next); }}><option value="percentage">Commission (%)</option><option value="fixed">Commission fixe / loyer (€)</option></select></Label>
+      <Label>{draft.charge_mode === "percentage" ? "Commission (%)" : "Commission fixe / loyer (€)"}<Input aria-label={`Commission ou loyer pour ${b.last_name}`} type="number" min="0" max={draft.charge_mode === "percentage" ? 100 : undefined} step="0.01" value={draft.charge_mode === "percentage" ? draft.commission_percent : draft.rent_cents / 100} disabled={busy} onChange={event => { const n = Number(event.target.value); const next = { ...draft, ...(draft.charge_mode === "percentage" ? { commission_percent: Number.isFinite(n) && n >= 0 ? Math.min(100, n) : 0 } : { rent_cents: Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : 0 }) }; setDraft(next); onSaved(next); setMessage("Commission modifiée — enregistrez les montants."); }} /></Label>
     </div>
-    <div className="accounting-split"><span>Part ÔCDP : <strong>{euros(charge)}</strong></span><span>Net praticienne : <strong>{euros(draft.amount_cents - charge)}</strong></span></div>
-    <label className={`accounting-performed${future ? " is-locked" : draft.performed ? " is-active is-checked" : " is-active"}`}><input aria-label={`Soin réalisé pour ${b.last_name}`} type="checkbox" disabled={future || busy} checked={draft.performed} onChange={event => togglePerformed(event.target.checked)} /><span><strong>Soin réalisé</strong>{future ? " (disponible le jour du RDV)" : busy ? " · enregistrement…" : draft.performed ? " · compté dans les totaux ✓" : " · cliquer pour valider ce soin"}</span></label>
+    {b.review_reason && <p className="text-sm text-muted-foreground">{b.review_reason}{draft.review_override ? " · Validation manuelle appliquée" : ""}</p>}
+    <div className="accounting-split"><span>Part ÔCDP : <strong>{euros(charge)}</strong></span><span>Net praticienne : <strong>{euros(isRetainedCare(draft) ? draft.amount_cents - charge : 0)}</strong></span></div>
+    <label className={`accounting-performed${future || draft.validation_status !== "OK" ? " is-locked" : draft.performed ? " is-active is-checked" : " is-active"}`}><input aria-label={`Soin réalisé pour ${b.last_name}`} type="checkbox" disabled={future || busy || draft.validation_status !== "OK"} checked={isRetainedCare(draft)} onChange={event => togglePerformed(event.target.checked)} /><span><strong>Soin réalisé</strong>{draft.validation_status !== "OK" ? " · hors totaux, validation OK requise" : future ? " (disponible le jour du RDV)" : busy ? " · enregistrement…" : draft.performed ? " · compté dans les totaux ✓" : " · cliquer pour valider ce soin"}</span></label>
     <Button className="accounting-save" variant="medical" disabled={busy} onClick={() => void saveAmounts()}><Save />{busy ? "Enregistrement…" : "Enregistrer les montants"}</Button>
     {message && <p role={failed ? "alert" : "status"} className={failed ? "text-sm font-medium text-destructive" : "text-sm font-medium text-primary"}>{message}</p>}
     <div className="accounting-checkout-section" ref={checkoutRef}>

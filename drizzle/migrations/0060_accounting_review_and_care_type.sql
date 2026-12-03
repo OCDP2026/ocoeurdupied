@@ -1,0 +1,5 @@
+ALTER TABLE public.booking_accounts ADD COLUMN validation_status text CHECK (validation_status IN ('OK','À vérifier','Doublon','Exclu')), ADD COLUMN care_location text CHECK (care_location IN ('cabinet','domicile'));
+COMMENT ON COLUMN public.booking_accounts.validation_status IS 'NULL = automatic classification; explicit value = manual accounting review. Does not change booking or clinical identity.';
+COMMENT ON COLUMN public.booking_accounts.care_location IS 'Accounting care type override, independent from the reserved location.';
+CREATE OR REPLACE FUNCTION public.guard_account_review() RETURNS trigger LANGUAGE plpgsql SET search_path = public AS $$ BEGIN IF NEW.validation_status IS NOT NULL AND NEW.validation_status <> 'OK' THEN NEW.performed := false; END IF; RETURN NEW; END $$;
+CREATE TRIGGER guard_account_review BEFORE INSERT OR UPDATE ON public.booking_accounts FOR EACH ROW EXECUTE FUNCTION public.guard_account_review();

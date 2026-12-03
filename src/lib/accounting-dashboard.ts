@@ -1,5 +1,6 @@
 import { chargeCents, type AccountValues } from "./accounting";
 import { practitioners } from "./booking-rules";
+import { isRetainedCare } from "./accounting-review";
 
 export type AccountingBookingLike = {
   id: string;
@@ -21,6 +22,9 @@ export type AccountingCalendarAppointment = {
   email: string;
   title: string;
   amount_cents: number;
+  validation_status?: "OK" | "À vérifier" | "Doublon" | "Exclu";
+  review_reason?: string;
+  comments?: string;
 };
 export type AccountingPractitionerSummary = {
   practitioner: string;
@@ -41,8 +45,9 @@ export type AccountingHighlight = {
   variationPercent: number | null;
 };
 
+const brusselsDayFormatter = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Brussels" });
 export function brusselsDateKey(value: Date | string): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Brussels" }).format(typeof value === "string" ? new Date(value) : value);
+  return brusselsDayFormatter.format(typeof value === "string" ? new Date(value) : value);
 }
 
 function dateFromKey(key: string): Date {
@@ -98,7 +103,7 @@ export function sumAccountingPeriod(
   return bookings.reduce((total, booking) => {
     const account = accounts[booking.id];
     const day = brusselsDateKey(booking.starts_at);
-    if (booking.status === "cancelled" || !account?.performed || day < from || day > until) return total;
+    if (booking.status === "cancelled" || !account || !isRetainedCare(account) || day < from || day > until) return total;
     return total + account.amount_cents;
   }, 0);
 }
@@ -197,12 +202,7 @@ export function combinePeriodImportEntries<T extends { id: string; starts_at: st
     .filter(ev => {
       const cleanId = ev.calendarEventId.replace(/ocdp$/, "");
       if (linkedIds.has(ev.calendarEventId) || linkedIds.has(cleanId)) return false;
-      const evMs = Date.parse(ev.starts_at);
-      return !activeBookings.some(
-        b =>
-          b.practitioner.toLowerCase() === ev.practitioner.toLowerCase()
-          && Math.abs(Date.parse(b.starts_at) - evMs) < 60000,
-      );
+      return true;
     })
     .map(calendar => ({
       key: `g:${calendar.calendarEventId}`,
@@ -210,7 +210,7 @@ export function combinePeriodImportEntries<T extends { id: string; starts_at: st
       calendar,
       starts_at: calendar.starts_at,
       practitioner: calendar.practitioner,
-      selectable: canMarkCarePerformed(calendar.starts_at, now),
+      selectable: canMarkCarePerformed(calendar.starts_at, now) && (!calendar.validation_status || calendar.validation_status === "OK"),
     }));
   return [...bookingEntries, ...calendarEntries].sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
 }
@@ -235,7 +235,7 @@ export function summarizeByPractitioner<T extends { id: string; practitioner: st
     };
     current.totalCount += 1;
     const acc = accounts[b.id] ?? defaultAccountForLocation(b.location);
-    if (acc.performed) {
+    if (isRetainedCare(acc)) {
       const fee = chargeCents(acc);
       current.performedCount += 1;
       current.totalCents += acc.amount_cents;

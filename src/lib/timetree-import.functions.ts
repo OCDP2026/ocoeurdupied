@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { classifyAccountingRows, nonPatientReason } from "./accounting-review";
 
 const importRowSchema = z.object({
   rowNumber: z.number().int().min(1),
@@ -20,6 +21,9 @@ const importRowSchema = z.object({
   comments: z.string().max(4000),
   referral: z.enum(["Doctoranytime", "Import TimeTree"]),
   amountCents: z.number().int().min(0).max(10000000),
+  validationStatus: z.enum(["OK", "À vérifier", "Doublon", "Exclu"]).optional(),
+  reviewManual: z.boolean().optional(),
+  commissionPercent: z.number().min(0).max(100).default(20),
   photoUrls: z.array(z.string().max(2000)).max(30),
   needsReview: z.boolean(),
   reviewReasons: z.array(z.string().max(300)).max(10),
@@ -62,10 +66,26 @@ export const importTimeTreeBatch = createServerFn({ method: "POST" })
     const actorName = await requireAdmin(context);
     const { fetchAndStoreTimeTreePhotoUrl, mergeTimeTreeDossier } = await import("./timetree-import.server");
     const results: TimeTreeRowImportResult[] = [];
+    const dates = data.rows.map(r => r.startsAtIso).sort();
+    const first = dates[0], last = dates[dates.length - 1];
+    if (!first || !last) throw new Error("Aucune date à importer.");
+    const { readAccountingRows } = await import("./accounting-review.server");
+    const existing = await readAccountingRows(context.supabase, new Date(Date.parse(first) - 86400000).toISOString(), new Date(Date.parse(last) + 86400000).toISOString());
+    const reviews = classifyAccountingRows([
+      ...existing.map(b => ({ ...b, comments: `${b.access_notes ?? ""}` })),
+      ...data.rows.map(r => ({ id: `row:${r.rowNumber}`, starts_at: r.startsAtIso, last_name: r.lastName, first_name: r.firstName, practitioner: r.practitioner, status: r.status, birth_date: r.birthDate, address: r.address, comments: r.comments })),
+    ]);
 
     for (const row of data.rows) {
       const patientLabel = `${row.lastName} ${row.firstName}`.trim() || "Patient à compléter";
       try {
+        const automatic = reviews[`row:${row.rowNumber}`];
+        const validation = row.reviewManual ? row.validationStatus ?? "À vérifier" : automatic?.validation === "OK" ? row.validationStatus ?? "OK" : automatic?.validation ?? "À vérifier";
+        const nonPatient = nonPatientReason(`${row.lastName} ${row.firstName}`, row.comments);
+        if (nonPatient && !nonPatient.startsWith("Annulation") && !row.reviewManual) {
+          results.push({ rowNumber: row.rowNumber, ok: true, bookingId: null, bookingCreated: false, patientAction: "none", status: row.status, practitioner: row.practitioner, patientLabel, date: row.date, startTime: row.startTime, photosAttached: 0, photoFallbackLinks: [], needsReview: true, reviewReasons: [nonPatient, "Ligne ignorée : aucun faux dossier patient créé"], error: "" });
+          continue;
+        }
         const rpc = await context.supabase.rpc("import_timetree_booking", {
           _practitioner: row.practitioner,
           _status: row.status,
@@ -80,7 +100,7 @@ export const importTimeTreeBatch = createServerFn({ method: "POST" })
           _comments: row.comments,
           _referral: row.referral,
           _amount_cents: row.amountCents,
-          _performed: row.status !== "cancelled",
+          _performed: row.status !== "cancelled" && validation === "OK",
         });
         if (rpc.error || !rpc.data) {
           results.push({
@@ -108,6 +128,10 @@ export const importTimeTreeBatch = createServerFn({ method: "POST" })
           patient_action: "created" | "updated";
         };
         const bookingId = meta.booking_id;
+        if (meta.booking_created) {
+          const account = await context.supabase.from("booking_accounts").update({ validation_status: row.reviewManual ? validation : null, commission_percent: row.commissionPercent, care_location: row.location, updated_by: context.userId }).eq("booking_id", bookingId);
+          if (account.error) throw new Error("Rendez-vous importé, contrôle comptable à reprendre.");
+        }
 
         const downloadedPhotos: import("./anamnesis/model").Photo[] = [];
         const fallbackLinks: { url: string; reason: string }[] = [];
@@ -148,9 +172,10 @@ export const importTimeTreeBatch = createServerFn({ method: "POST" })
           startTime: row.startTime,
           photosAttached: dossierRes.photosAdded,
           photoFallbackLinks: fallbackLinks,
-          needsReview: row.needsReview || fallbackLinks.length > 0,
+          needsReview: validation !== "OK" || row.needsReview || fallbackLinks.length > 0,
           reviewReasons: [
             ...row.reviewReasons,
+            ...(automatic?.reason ? [automatic.reason] : []),
             ...(fallbackLinks.length
               ? [`${fallbackLinks.length} lien(s) photo inaccessible(s) automatiquement (ajouté(s) dans le suivi)`]
               : []),

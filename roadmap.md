@@ -239,3 +239,11 @@
 - [x] Vérifications des droits et affichage PC/téléphone.
 
 - Vérifié : 49 tests réussis, agenda Admin coloré et clic direct, vues Peggy et consultation Lucie, PC 1280/703 px et téléphone 390 px sans débordement. Indisponibilité Peggy du 28 novembre réenregistrée sans changement (11:30–13:00), Google actualisé puis heures relues. Droits enregistrés contrôlés ; comptes individuels Peggy/Lucie non utilisés pour une écriture réelle. Non publié.
+
+## Demande du 3 décembre — imports et comptes historiques
+- [x] Nettoyage non-patients, réparation CSV et doublons conservés hors facturation.
+- [x] Tarifs datés et validation/type/commission modifiables avec sauvegarde protégée.
+- [x] Relevés mensuels séparés, exports et totaux actualisés.
+- [x] Tests ciblés et parcours connecté sans modifier les comptes réels.
+
+- Vérifié : 67 tests réussis ; comptes complets d’octobre/novembre relus, sauvegarde de type/tarif/validation et exclusion d’un doublon sur un compte fictif puis restauration exacte ; relevés mensuels et affichage PC contrôlés. Aucun compte patient réel modifié. Non publié.

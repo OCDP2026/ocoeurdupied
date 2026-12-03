@@ -11,6 +11,8 @@ async function copyToDrive(supabase:SupabaseClient<Database>,doc:PatientDocument
   return await archivePatientDocumentPdf(doc,{nom:doc.snapshot.patient.nom||b?.last_name||'',prenom:doc.snapshot.patient.prenom||b?.first_name||'',naissance:b?.birth_date??''},bytes);}catch{return false;}
 }
 export const createPatientDocument=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>documentSchema.parse(d)).handler(async({data,context})=>{
+  const {requireBillableBooking}=await import('./accounting-review.server');
+  await requireBillableBooking(context.supabase,data.bookingId);
   const {data:prepared,error}=await context.supabase.rpc('prepare_patient_document',{_booking_id:data.bookingId,_kind:data.kind,_amount:data.amount,_parking:data.parking,_method:data.method,_issuer:{...data.issuer,bce:data.issuer.bce.replace(/[.\s]/g,'')} as Json});
   if(error||!prepared)throw new Error('Document refusé. Vérifiez vos accès, le rendez-vous et les montants.');
   const doc=prepared as unknown as PatientDocument;

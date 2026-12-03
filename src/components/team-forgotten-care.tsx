@@ -36,6 +36,8 @@ export function TeamForgottenCare({ selectedName, adminView, onSaved, open: cont
   const [location, setLocation] = useState<'cabinet' | 'domicile'>('cabinet');
   const [address, setAddress] = useState('');
   const [amount, setAmount] = useState(50);
+  const [manualAmount, setManualAmount] = useState(false);
+  useEffect(() => { if (!manualAmount) setAmount(defaultAccount(location, dayTime || undefined).amount_cents / 100); }, [dayTime, location, manualAmount]);
   const [method, setMethod] = useState<PaymentMethod>('cash');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -109,9 +111,9 @@ export function TeamForgottenCare({ selectedName, adminView, onSaved, open: cont
             {!!matches.length && <div role="listbox" aria-label="Patients déjà enregistrés" className="grid gap-2">{matches.map(row => <Button type="button" role="option" aria-selected={false} variant="medicalOutline" key={row.id} onClick={() => void pick(row)}>{row.last_name.toUpperCase()} {row.first_name} · {row.birth_date.split('-').reverse().join('/')}</Button>)}</div>}
           </>} />
         </div>
-        <Label>Lieu<select className="input" value={location} onChange={event => { const value = event.target.value === 'domicile' ? 'domicile' : 'cabinet'; setLocation(value); setAmount(defaultAccount(value).amount_cents / 100); if (value === 'domicile' && !address) setAddress([patient.adresse, patient.cp, patient.commune].filter(Boolean).join(', ')); }}><option value="cabinet">Au cabinet</option><option value="domicile">À domicile</option></select></Label>
+        <Label>Lieu<select className="input" value={location} onChange={event => { const value = event.target.value === 'domicile' ? 'domicile' : 'cabinet'; setLocation(value); if (!manualAmount) setAmount(defaultAccount(value, dayTime || undefined).amount_cents / 100); if (value === 'domicile' && !address) setAddress([patient.adresse, patient.cp, patient.commune].filter(Boolean).join(', ')); }}><option value="cabinet">Au cabinet</option><option value="domicile">À domicile</option></select></Label>
         {location === 'domicile' && <Label className="forgotten-care-wide">Adresse du rendez-vous<AddressSuggest className="input" ariaLabel="Adresse du rendez-vous" value={address} onChange={setAddress} presets={patient.adresse ? [{ street: patient.adresse, postalCode: patient.cp ?? '', city: patient.commune ?? '' }] : []} onPick={a => setAddress([a.street, `${a.postalCode} ${a.city}`.trim()].filter(Boolean).join(', '))} /></Label>}
-        <Label>Montant encaissé (€)<Input required type="number" min="0" step="0.01" value={amount} onChange={event => setAmount(Number(event.target.value))} /></Label>
+        <Label>Montant encaissé (€)<Input required type="number" min="0" step="0.01" value={amount} onChange={event => { setManualAmount(true); setAmount(Number(event.target.value)); }} /></Label>
         <Label>Encaissement<select className="input" value={method} onChange={event => { const value=event.target.value; if(value==='cash'||value==='payconiq'||value==='transfer'||value==='invoice')setMethod(value); }}><option value="cash">Espèces</option><option value="payconiq">Bancontact / QR / en ligne</option><option value="transfer">Virement</option><option value="invoice">Facture</option></select></Label>
         {error && <p role="alert" className="forgotten-care-wide text-destructive">{error}</p>}
         <Button className="forgotten-care-wide h-auto whitespace-normal" type="submit" variant="medical" disabled={busy || !dayTime || !patient.nom.trim() || !patient.prenom.trim() || !patient.naissance}>{busy ? 'Ajout en cours…' : formattedDate ? `${selectedPatient ? 'Valider le RDV oublié' : 'Valider new patient et new rdv'} pour le ${formattedDate}` : 'Choisir la date et l’heure du RDV'}</Button>
