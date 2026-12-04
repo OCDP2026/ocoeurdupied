@@ -247,3 +247,11 @@
 - [x] Tests ciblés et parcours connecté sans modifier les comptes réels.
 
 - Vérifié : 67 tests réussis ; comptes complets d’octobre/novembre relus, sauvegarde de type/tarif/validation et exclusion d’un doublon sur un compte fictif puis restauration exacte ; relevés mensuels et affichage PC contrôlés. Aucun compte patient réel modifié. Non publié.
+
+## Demande du 4 décembre — Ma compta, jours fériés et encaissement (-80 %)
+- [x] Grille 2×2 des 4 encadrés sur mobile sans débordement ni chevauchement.
+- [x] Alignement des champs de période et accordéon CSV/Excel placé en haut de la gestion Ma compta.
+- [x] Purge et exclusion des jours fériés / fêtes et masquage des fausses dates 01/01/1900 / 126 ans / Invalid Date.
+- [x] Cohérence de l’encaissement sur la date/mois réel du soin (ex. juin 2026) et calcul part ÔCDP (+20 % ou -80 % si encaissé chez Sophie) et net praticienne.
+
+- Vérifié : 103 tests réussis, 50 fiches jours fériés purgées en base (0 restante) sans toucher aux vrais patients, affichage vérifié à 390 px, 704 px et 1280 px sans débordement, enregistrement Facturation (-80 % encaissé chez Sophie) vérifié puis relu dans Ma compta sur un compte fictif restauré ensuite. Non publié.

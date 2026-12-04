@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getAccountingBookings, getAccountingCalendarAppointments, importCalendarCareAccount, saveBookingAccount } from "@/lib/team-accounts.functions";
-import { chargeCents, csvCell, defaultAccount, type AccountValues } from "@/lib/accounting";
+import { chargeCents, csvCell, defaultAccount, netPractitionerCents, type AccountValues } from "@/lib/accounting";
 import { downloadTeamBlob, exportTeamPdf, exportTeamExcel } from "@/lib/team-exports";
 import { chronologicalBookings, canMarkCarePerformed, brusselsDateKey, buildAccountingHighlights, combinePeriodImportEntries, monthBounds, paymentMethodLabel, summarizeByPractitioner, UNKNOWN_BIRTH_DATE, type AccountingCalendarAppointment } from "@/lib/accounting-dashboard";
 import { PatientCheckout } from "./patient-checkout";
@@ -36,6 +36,7 @@ const accountDraft = (location: string, row?: StoredAccount, startsAt?: string, 
     commission_percent: Number(row.commission_percent),
     rent_cents: row.rent_cents,
     performed: row.performed,
+    collected_by_sophie: Boolean(row.collected_by_sophie),
   } : {}),
   payment_method: row?.payment_method === "cash" || row?.payment_method === "payconiq" || row?.payment_method === "transfer" || row?.payment_method === "invoice" ? row.payment_method : "",
   care_location: row?.care_location === "cabinet" || row?.care_location === "domicile" ? row.care_location : location === "domicile" ? "domicile" : "cabinet",
@@ -92,7 +93,7 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
   const [highlightedBookingId, setHighlightedBookingId] = useState("");
   const [importSelection, setImportSelection] = useState<string[]>([]);
   const [importMessage, setImportMessage] = useState("");
-  const [importRows, setImportRows] = useState<{ booking_id: string; amount_cents: number; commission_percent: number; rent_cents: number; charge_mode: "fixed" | "percentage"; performed: boolean; payment_method?: PaymentMethod; validation_status?: AccountingValidation; care_location?: "cabinet" | "domicile" }[]>([]);
+  const [importRows, setImportRows] = useState<{ booking_id: string; amount_cents: number; commission_percent: number; rent_cents: number; charge_mode: "fixed" | "percentage"; performed: boolean; collected_by_sophie?: boolean; payment_method?: PaymentMethod; validation_status?: AccountingValidation; care_location?: "cabinet" | "domicile" }[]>([]);
   const activePractitioner = selectedName || practitionerFilter;
 
   const refresh = useCallback(async () => {
@@ -128,7 +129,8 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
   const listRows = shown.filter(b => b.status !== "cancelled");
   const completed = listRows.filter(b => { const a = accounts[b.id]; return a && isRetainedCare(a); });
   const total = completed.reduce((sum, b) => sum + (accounts[b.id]?.amount_cents ?? 0), 0);
-  const charges = completed.reduce((sum, b) => sum + chargeCents(accounts[b.id] ?? defaultAccount(b.location)), 0);
+  const charges = completed.reduce((sum, b) => sum + chargeCents(accounts[b.id] ?? defaultAccount(b.location, b.starts_at)), 0);
+  const netTotal = completed.reduce((sum, b) => sum + netPractitionerCents(accounts[b.id] ?? defaultAccount(b.location, b.starts_at)), 0);
   const highlights = buildAccountingHighlights(allBookings, accounts, today);
   const importEntries = combinePeriodImportEntries(shown, calendarEvents, Date.now()).map(entry => entry.source === "booking" ? { ...entry, selectable: entry.selectable && accounts[entry.booking.id]?.validation_status === "OK" } : entry);
   const selectableImportEntries = importEntries.filter(entry => entry.selectable);
@@ -138,9 +140,11 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
 
   function exportRows() {
     return listRows.map(b => {
-      const a = accounts[b.id] ?? accountDraft(b.location);
+      const a = accounts[b.id] ?? accountDraft(b.location, undefined, b.starts_at);
       const retained = isRetainedCare(a);
-      return [b.id, date.format(new Date(b.starts_at)), `${b.last_name} ${b.first_name}`, b.practitioner, a.care_location ?? b.location, a.validation_status, retained ? "Oui" : "Non", (a.amount_cents / 100).toFixed(2), a.charge_mode === "fixed" ? "Loyer fixe" : "Commission", a.charge_mode === "fixed" ? "" : a.commission_percent, (retained ? chargeCents(a) / 100 : 0).toFixed(2), (retained ? (a.amount_cents - chargeCents(a)) / 100 : 0).toFixed(2), paymentMethodLabel(a.payment_method), b.address];
+      const modeLabel = a.collected_by_sophie ? "Encaissé chez Sophie (-80 %)" : a.charge_mode === "fixed" ? "Loyer fixe" : "Commission";
+      const rateCell = a.collected_by_sophie ? -80 : a.charge_mode === "fixed" ? "" : a.commission_percent;
+      return [b.id, date.format(new Date(b.starts_at)), `${b.last_name} ${b.first_name}`, b.practitioner, a.care_location ?? b.location, a.validation_status, retained ? "Oui" : "Non", (a.amount_cents / 100).toFixed(2), modeLabel, rateCell, (retained ? chargeCents(a) / 100 : 0).toFixed(2), (retained ? netPractitionerCents(a) / 100 : 0).toFixed(2), paymentMethodLabel(a.payment_method), b.address];
     });
   }
   function pdfRows() {
@@ -174,7 +178,7 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
       "Part ÔCDP",
       "",
       (charges / 100).toFixed(2),
-      ((total - charges) / 100).toFixed(2),
+      (netTotal / 100).toFixed(2),
       "",
     ]);
     return base;
@@ -294,10 +298,37 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
         <h3>{item.label}</h3><strong>{euros(item.amountCents)}</strong>
         {item.id !== "week" && <p>N-1 : {euros(item.previousCents)}<span className={item.differenceCents >= 0 ? "is-up" : "is-down"}>{item.differenceCents >= 0 ? "+" : ""}{euros(item.differenceCents)}{item.variationPercent !== null ? ` · ${item.variationPercent > 0 ? "+" : ""}${item.variationPercent} %` : ""}</span></p>}
       </article>)}
-      <article className="accounting-period-total"><span>Total des soins réalisés sur la période choisie</span><strong>{euros(total)}</strong><small>Part ÔCDP : {euros(charges)} · Net praticienne : {euros(total - charges)}</small></article>
+      <article className="accounting-period-total"><span>Total des soins réalisés sur la période choisie</span><strong>{euros(total)}</strong><small>Part ÔCDP : {euros(charges)} · Net praticienne : {euros(netTotal)}</small></article>
     </div>
 
     <section className="accounting-period" aria-label="Choisir la période, importer et exporter">
+      <details className="accounting-file-import"><summary>Importer un tableau CSV ou Excel (optionnel)</summary><Label>Choisir le tableau exporté<Input type="file" accept=".csv,.xlsx" onChange={async event => {
+        const file = event.target.files?.[0]; if (!file) return; setError(""); setImportRows([]);
+        try {
+          let matrix: unknown[][] = [];
+          if (file.name.toLowerCase().endsWith(".xlsx")) { const { default: ExcelJS } = await import("exceljs"); const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await file.arrayBuffer()); const sheet = wb.worksheets[0]; if (!sheet) throw new Error(); sheet.eachRow(row => { matrix.push(Array.from({ length: 14 }, (_, i) => row.getCell(i + 1).value)); }); }
+          else { const { default: Papa } = await import("papaparse"); const parsed = Papa.parse<string[]>(await file.text(), { delimiter: ";", skipEmptyLines: true }); if (parsed.errors.length) throw new Error(); matrix = parsed.data; }
+          if (String(matrix[0]?.[0]).replace(/^\uFEFF/, "") !== "Référence") throw new Error();
+          const values = matrix.slice(1).map(r => {
+            const id = String(r[0]); if (!listRows.some(b => b.id === id)) throw new Error();
+            const numeric = (v: unknown) => { const n = Number(String(v).replace(",", ".")); if (!Number.isFinite(n) || n < 0) throw new Error(); return n; };
+            const modeCell = String(r[8] ?? "");
+            const collectedBySophie = /encaiss[eé]\s+chez\s+sophie/i.test(modeCell) || String(r[9] ?? "").trim() === "-80";
+            const mode = modeCell === "Loyer fixe" ? "fixed" as const : "percentage" as const;
+            const amount = Math.round(numeric(r[7]) * 100); const rate = mode === "fixed" ? 0 : collectedBySophie ? 20 : numeric(r[9]);
+            if (rate > 100 || amount > 10000000) throw new Error();
+            const methodLabel = String(r[12] ?? "");
+            const method: PaymentMethod | undefined = methodLabel === "Espèces" ? "cash" : methodLabel.startsWith("Bancontact") ? "payconiq" : methodLabel === "Virement" ? "transfer" : methodLabel === "Facture" ? "invoice" : undefined;
+            const validation = validationOptions.find(v => v === String(r[5]));
+            const care_location = String(r[4]).toLowerCase() === "domicile" ? "domicile" as const : "cabinet" as const;
+            return { booking_id: id, amount_cents: amount, commission_percent: rate, rent_cents: mode === "fixed" ? Math.round(numeric(r[10]) * 100) : 0, charge_mode: mode, performed: r[6] === "Oui", collected_by_sophie: collectedBySophie, care_location, ...(validation ? { validation_status: validation } : {}), ...(method ? { payment_method: method } : {}) };
+          });
+          if (new Set(values.map(v => v.booking_id)).size !== values.length) throw new Error(); setImportRows(values);
+        } catch { setError("Import refusé : utilisez un tableau exporté depuis cette période, avec des références et montants valides."); }
+        event.target.value = "";
+      }} /></Label>
+      {!!importRows.length && <div className="grid gap-3 py-3"><p>{importRows.length} prestations à importer. Les réservations et les agendas ne seront pas modifiés.</p><Button variant="medical" disabled={exporting} onClick={async () => { setExporting(true); let done = 0; try { for (const row of importRows) { await saveImport({ data: row }); done++; } setImportRows([]); await refresh(); } catch { setError(`${done} prestations enregistrées. Import interrompu : vérifiez votre accès avant de reprendre.`); setImportRows(previous => previous.slice(done)); } finally { setExporting(false); } }}>Confirmer l’import des montants</Button><Button variant="medicalOutline" onClick={() => setImportRows([])}>Annuler l’import</Button></div>}</details>
+
       <div className="accounting-controls-stack">
         <div className="accounting-period-dates">
           <label className="accounting-control-field"><span>Mois à afficher</span><Input type="month" value={month} onChange={event => chooseMonth(event.target.value)} /></label>
@@ -367,30 +398,6 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
           <Button size="sm" variant="medicalOutline" disabled={exporting || loading || !!error || !listRows.length} onClick={async () => { setExporting(true); try { await exportTeamExcel(headers, exportRows(), `ma-compta-${from}-${until}.xlsx`); } catch { setError("Le téléchargement Excel a échoué."); } finally { setExporting(false); } }}><Download />Excel</Button>
           <Button size="sm" variant="medicalOutline" disabled={exporting || loading || !!error || !listRows.length} onClick={async () => { setExporting(true); try { await exportTeamPdf(`Ma compta · ${from} au ${until}`, headers.filter((_, i) => i !== 0 && i !== 13), pdfRows(), `ma-compta-${from}-${until}.pdf`); } catch { setError("Le téléchargement PDF a échoué."); } finally { setExporting(false); } }}><Download />PDF</Button>
         </div>
-        <details className="accounting-file-import"><summary>Importer un tableau CSV ou Excel (optionnel)</summary><Label>Choisir le tableau exporté<Input type="file" accept=".csv,.xlsx" onChange={async event => {
-          const file = event.target.files?.[0]; if (!file) return; setError(""); setImportRows([]);
-          try {
-            let matrix: unknown[][] = [];
-            if (file.name.toLowerCase().endsWith(".xlsx")) { const { default: ExcelJS } = await import("exceljs"); const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await file.arrayBuffer()); const sheet = wb.worksheets[0]; if (!sheet) throw new Error(); sheet.eachRow(row => { matrix.push(Array.from({ length: 14 }, (_, i) => row.getCell(i + 1).value)); }); }
-            else { const { default: Papa } = await import("papaparse"); const parsed = Papa.parse<string[]>(await file.text(), { delimiter: ";", skipEmptyLines: true }); if (parsed.errors.length) throw new Error(); matrix = parsed.data; }
-            if (String(matrix[0]?.[0]).replace(/^\uFEFF/, "") !== "Référence") throw new Error();
-            const values = matrix.slice(1).map(r => {
-              const id = String(r[0]); if (!listRows.some(b => b.id === id)) throw new Error();
-              const numeric = (v: unknown) => { const n = Number(String(v).replace(",", ".")); if (!Number.isFinite(n) || n < 0) throw new Error(); return n; };
-              const mode = r[8] === "Loyer fixe" ? "fixed" as const : "percentage" as const;
-              const amount = Math.round(numeric(r[7]) * 100); const rate = mode === "fixed" ? 0 : numeric(r[9]);
-              if (rate > 100 || amount > 10000000) throw new Error();
-              const methodLabel = String(r[12] ?? "");
-              const method: PaymentMethod | undefined = methodLabel === "Espèces" ? "cash" : methodLabel.startsWith("Bancontact") ? "payconiq" : methodLabel === "Virement" ? "transfer" : methodLabel === "Facture" ? "invoice" : undefined;
-              const validation = validationOptions.find(v => v === String(r[5]));
-              const care_location = String(r[4]).toLowerCase() === "domicile" ? "domicile" as const : "cabinet" as const;
-              return { booking_id: id, amount_cents: amount, commission_percent: rate, rent_cents: mode === "fixed" ? Math.round(numeric(r[10]) * 100) : 0, charge_mode: mode, performed: r[6] === "Oui", care_location, ...(validation ? { validation_status: validation } : {}), ...(method ? { payment_method: method } : {}) };
-            });
-            if (new Set(values.map(v => v.booking_id)).size !== values.length) throw new Error(); setImportRows(values);
-          } catch { setError("Import refusé : utilisez un tableau exporté depuis cette période, avec des références et montants valides."); }
-          event.target.value = "";
-        }} /></Label>
-        {!!importRows.length && <div className="grid gap-3 py-3"><p>{importRows.length} prestations à importer. Les réservations et les agendas ne seront pas modifiés.</p><Button variant="medical" disabled={exporting} onClick={async () => { setExporting(true); let done = 0; try { for (const row of importRows) { await saveImport({ data: row }); done++; } setImportRows([]); await refresh(); } catch { setError(`${done} prestations enregistrées. Import interrompu : vérifiez votre accès avant de reprendre.`); setImportRows(previous => previous.slice(done)); } finally { setExporting(false); } }}>Confirmer l’import des montants</Button><Button variant="medicalOutline" onClick={() => setImportRows([])}>Annuler l’import</Button></div>}</details>
       </div>
     </section>
 
@@ -411,7 +418,7 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
         {!listRows.length && <p className="accounting-empty">Aucun rendez-vous sur cette période.</p>}
         {listRows.map(b => <AccountCard key={b.id} booking={b} value={accounts[b.id] ?? accountDraft(b.location)} highlighted={highlightedBookingId === b.id} onSaved={draft => setAccounts(previous => ({ ...previous, [b.id]: draft }))} adminView={!selectedName} onRefresh={() => { void refresh(); onAppointmentsChanged?.(); }} />)}
       </div>
-      <div className="accounting-period-total accounting-bottom-total"><span>Total des soins réalisés</span><strong>{euros(total)}</strong><small>Part ÔCDP : {euros(charges)} · Net praticienne : {euros(total - charges)}</small></div>
+      <div className="accounting-period-total accounting-bottom-total"><span>Total des soins réalisés</span><strong>{euros(total)}</strong><small>Part ÔCDP : {euros(charges)} · Net praticienne : {euros(netTotal)}</small></div>
     </>}
   </section>;
 }
@@ -430,8 +437,10 @@ function AccountCard({ booking: b, value, highlighted, onSaved, onRefresh, admin
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     setDraft(value);
-  }, [value.amount_cents, value.charge_mode, value.commission_percent, value.rent_cents, value.performed, value.payment_method, value.validation_status, value.care_location, value.review_override]);
+  }, [value.amount_cents, value.charge_mode, value.commission_percent, value.rent_cents, value.performed, value.collected_by_sophie, value.payment_method, value.validation_status, value.care_location, value.review_override]);
   const charge = isRetainedCare(draft) ? chargeCents(draft) : 0;
+  const netAmount = isRetainedCare(draft) ? netPractitionerCents(draft) : 0;
+  const isSophieCare = b.practitioner.trim().toLowerCase() === "sophie";
   const [now, setNow] = useState(Date.now);
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 15000); return () => window.clearInterval(timer); }, []);
   const future = !canMarkCarePerformed(b.starts_at, now);
@@ -453,11 +462,12 @@ function AccountCard({ booking: b, value, highlighted, onSaved, onRefresh, admin
         commission_percent: clean.commission_percent,
         rent_cents: clean.rent_cents,
         performed: clean.performed,
+        collected_by_sophie: !isSophieCare && Boolean(clean.collected_by_sophie),
         validation_status: clean.review_override ? clean.validation_status : null,
         care_location: clean.care_location,
         ...(clean.payment_method ? { payment_method: clean.payment_method } : {}),
       } });
-      const accepted = { ...clean, performed: saved.performed, validation_status: saved.validation_status as AccountingValidation };
+      const accepted = { ...clean, performed: saved.performed, collected_by_sophie: saved.collected_by_sophie, validation_status: saved.validation_status as AccountingValidation };
       lastSaved.current = accepted; setDraft(accepted); onSaved(accepted); setMessage(okLabel);
     } catch (cause) { setDraft(lastSaved.current); onSaved(lastSaved.current); setFailed(true); setMessage(cause instanceof Error ? cause.message : "Enregistrement impossible."); }
     finally { setBusy(false); }
@@ -495,8 +505,9 @@ function AccountCard({ booking: b, value, highlighted, onSaved, onRefresh, admin
       <Label>Part ÔCDP<select className="input" value={draft.charge_mode} disabled={busy} onChange={event => { const next: AccountDraft = { ...draft, charge_mode: event.target.value === "fixed" ? "fixed" : "percentage" }; setDraft(next); onSaved(next); }}><option value="percentage">Commission (%)</option><option value="fixed">Commission fixe / loyer (€)</option></select></Label>
       <Label>{draft.charge_mode === "percentage" ? "Commission (%)" : "Commission fixe / loyer (€)"}<Input aria-label={`Commission ou loyer pour ${b.last_name}`} type="number" min="0" max={draft.charge_mode === "percentage" ? 100 : undefined} step="0.01" value={draft.charge_mode === "percentage" ? draft.commission_percent : draft.rent_cents / 100} disabled={busy} onChange={event => { const n = Number(event.target.value); const next = { ...draft, ...(draft.charge_mode === "percentage" ? { commission_percent: Number.isFinite(n) && n >= 0 ? Math.min(100, n) : 0 } : { rent_cents: Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : 0 }) }; setDraft(next); onSaved(next); setMessage("Commission modifiée — enregistrez les montants."); }} /></Label>
     </div>
+    {!isSophieCare && <label className="accounting-collected-sophie"><input type="checkbox" disabled={busy} checked={Boolean(draft.collected_by_sophie)} onChange={event => { const next = { ...draft, collected_by_sophie: event.target.checked }; setDraft(next); onSaved(next); void persist(next, event.target.checked ? "Encaissement chez Sophie (-80 %) enregistré." : "Encaissement praticienne (+20 %) enregistré."); }} /><span>Encaissé chez Sophie (-80 % sur la part ÔCDP)</span></label>}
     {b.review_reason && <p className="text-sm text-muted-foreground">{b.review_reason}{draft.review_override ? " · Validation manuelle appliquée" : ""}</p>}
-    <div className="accounting-split"><span>Part ÔCDP : <strong>{euros(charge)}</strong></span><span>Net praticienne : <strong>{euros(isRetainedCare(draft) ? draft.amount_cents - charge : 0)}</strong></span></div>
+    <div className="accounting-split"><span>Part ÔCDP{draft.collected_by_sophie && !isSophieCare ? " (-80 %)" : ""} : <strong>{euros(charge)}</strong></span><span>Net praticienne : <strong>{euros(netAmount)}</strong></span></div>
     <label className={`accounting-performed${future || draft.validation_status !== "OK" ? " is-locked" : draft.performed ? " is-active is-checked" : " is-active"}`}><input aria-label={`Soin réalisé pour ${b.last_name}`} type="checkbox" disabled={future || busy || draft.validation_status !== "OK"} checked={isRetainedCare(draft)} onChange={event => togglePerformed(event.target.checked)} /><span><strong>Soin réalisé</strong>{draft.validation_status !== "OK" ? " · hors totaux, validation OK requise" : future ? " (disponible le jour du RDV)" : busy ? " · enregistrement…" : draft.performed ? " · compté dans les totaux ✓" : " · cliquer pour valider ce soin"}</span></label>
     <Button className="accounting-save" variant="medical" disabled={busy} onClick={() => void saveAmounts()}><Save />{busy ? "Enregistrement…" : "Enregistrer les montants"}</Button>
     {message && <p role={failed ? "alert" : "status"} className={failed ? "text-sm font-medium text-destructive" : "text-sm font-medium text-primary"}>{message}</p>}

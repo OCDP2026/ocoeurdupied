@@ -16,6 +16,9 @@ export const createPatientDocument=createServerFn({method:'POST'}).middleware([r
   const {data:prepared,error}=await context.supabase.rpc('prepare_patient_document',{_booking_id:data.bookingId,_kind:data.kind,_amount:data.amount,_parking:data.parking,_method:data.method,_issuer:{...data.issuer,bce:data.issuer.bce.replace(/[.\s]/g,'')} as Json});
   if(error||!prepared)throw new Error('Document refusé. Vérifiez vos accès, le rendez-vous et les montants.');
   const doc=prepared as unknown as PatientDocument;
+  const isSophie=doc.snapshot.practitioner.trim().toLowerCase()==='sophie';
+  const accountPatch={validation_status:'OK',...(data.collectedBySophie!==undefined?{collected_by_sophie:!isSophie&&Boolean(data.collectedBySophie)}:{}),updated_by:context.userId,updated_at:new Date().toISOString()};
+  await context.supabase.from('booking_accounts').update(accountPatch).eq('booking_id',data.bookingId);
   if(!doc.storage_path){
     const {renderPatientDocument,documentLogo}=await import('./patient-document.server');
     // Permission was checked by the locked, audited SQL function before privileged storage.

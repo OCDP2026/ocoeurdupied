@@ -13,7 +13,7 @@ import { availabilityEventId } from "./availability-calendar";
 import { isCalendarUnavailability } from "./external-calendar-policy";
 import { cleanExternalEventTitle, parseExternalEventDetails, savedFicheForEvent, splitExternalPatientName, type SavedFicheRef } from "./external-event-fiche";
 import { sectorFromAddress } from "./home-sectors";
-import { classifyAccountingRows } from "./accounting-review";
+import { classifyAccountingRows, isCalendarHolidayLabel } from "./accounting-review";
 
 const paymentMethod = z.enum(["cash", "payconiq", "transfer", "invoice"]);
 
@@ -54,13 +54,14 @@ export const getAccountingBookings = createServerFn({ method: "POST" })
       : requested.length && requested.includes(own.toLowerCase()) ? [own.toLowerCase()] : [own.toLowerCase()];
     const { readAccountingRows } = await import("./accounting-review.server");
     const rows = await readAccountingRows(context.supabase, new Date(Date.parse(data.from) - 7200000).toISOString(), new Date(Date.parse(data.until) + 86400000).toISOString());
-    const review = classifyAccountingRows((rows ?? []).map(b => ({ ...b, comments: `${b.access_notes ?? ""}` })));
-    const bookings = (rows ?? []).filter(b =>
+    const nonHolidayRows = (rows ?? []).filter(b => !isCalendarHolidayLabel(`${b.last_name} ${b.first_name}`));
+    const review = classifyAccountingRows(nonHolidayRows.map(b => ({ ...b, comments: `${b.access_notes ?? ""}` })));
+    const bookings = nonHolidayRows.filter(b =>
       inBrusselsPeriod(b.starts_at, data.from, data.until)
       && (selected.length === 0 || selected.includes(b.practitioner.toLowerCase())),
     ).map(b => ({ ...b, review_validation: review[b.id]?.validation ?? "À vérifier", review_reason: review[b.id]?.reason ?? "" }));
     const ids = bookings.map(b => b.id);
-    const readAccounts = (batch: string[]) => context.supabase.from("booking_accounts").select("booking_id,amount_cents,charge_mode,commission_percent,rent_cents,performed,payment_method,parking_cents,validation_status,care_location").in("booking_id", batch);
+    const readAccounts = (batch: string[]) => context.supabase.from("booking_accounts").select("booking_id,amount_cents,charge_mode,commission_percent,rent_cents,performed,payment_method,parking_cents,collected_by_sophie,validation_status,care_location").in("booking_id", batch);
     const accounts: NonNullable<Awaited<ReturnType<typeof readAccounts>>["data"]> = [];
     for (let offset = 0; offset < ids.length; offset += 150) {
       const result = await readAccounts(ids.slice(offset, offset + 150));
@@ -79,6 +80,8 @@ export const saveBookingAccount = createServerFn({ method: "POST" })
     commission_percent: z.number().min(0).max(100),
     rent_cents: z.number().int().min(0).max(10000000),
     performed: z.boolean(),
+    collected_by_sophie: z.boolean().optional(),
+    parking_cents: z.number().int().min(0).max(10000000).optional(),
     validation_status: z.enum(["OK", "À vérifier", "Doublon", "Exclu"]).nullable().optional(),
     care_location: z.enum(["cabinet", "domicile"]).nullable().optional(),
     payment_method: paymentMethod.optional(),
@@ -89,9 +92,12 @@ export const saveBookingAccount = createServerFn({ method: "POST" })
     if (accessError || !allowed) throw new Error("Vous n’avez pas accès à ce rendez-vous.");
     const [bookingRead, storedRead] = await Promise.all([
       context.supabase.from('bookings').select('id,starts_at,status,last_name,first_name,practitioner,birth_date,address,access_notes').eq('id',data.booking_id).single(),
-      context.supabase.from('booking_accounts').select('validation_status').eq('booking_id',data.booking_id).maybeSingle(),
+      context.supabase.from('booking_accounts').select('validation_status,collected_by_sophie').eq('booking_id',data.booking_id).maybeSingle(),
     ]);
     if (bookingRead.error || !bookingRead.data || storedRead.error) throw new Error("Le rendez-vous ne peut pas être contrôlé.");
+    if (isCalendarHolidayLabel(`${bookingRead.data.last_name} ${bookingRead.data.first_name}`)) {
+      throw new Error("Ce repère calendaire est exclu de la facturation.");
+    }
     const override = data.validation_status === undefined ? storedRead.data?.validation_status : data.validation_status;
     const automatic = await dayReview(context.supabase, { ...bookingRead.data, comments: `${bookingRead.data.access_notes ?? ""}` });
     const effectiveStatus = override ?? automatic?.validation ?? "À vérifier";
@@ -100,10 +106,26 @@ export const saveBookingAccount = createServerFn({ method: "POST" })
       const booking=bookingRead;
       if(booking.error||!booking.data||booking.data.status==='cancelled'||!canMarkCarePerformed(booking.data.starts_at,Date.now()))throw new Error('Le soin pourra être marqué réalisé à partir du jour du rendez-vous.');
     }
-    const { payment_method, validation_status, care_location, ...values } = data;
-    const { error } = await context.supabase.from("booking_accounts").upsert({ ...values, performed, ...(validation_status !== undefined ? { validation_status } : {}), ...(care_location !== undefined ? { care_location } : {}), ...(payment_method ? { payment_method } : {}), updated_by: context.userId, updated_at: new Date().toISOString() });
+    const isSophie = bookingRead.data.practitioner.trim().toLowerCase() === "sophie";
+    const collectedBySophie = isSophie
+      ? false
+      : data.collected_by_sophie !== undefined
+        ? data.collected_by_sophie
+        : Boolean(storedRead.data?.collected_by_sophie);
+    const { payment_method, validation_status, care_location, collected_by_sophie: _ignored, parking_cents, ...values } = data;
+    const { error } = await context.supabase.from("booking_accounts").upsert({
+      ...values,
+      performed,
+      collected_by_sophie: collectedBySophie,
+      ...(parking_cents !== undefined ? { parking_cents } : {}),
+      ...(validation_status !== undefined ? { validation_status } : {}),
+      ...(care_location !== undefined ? { care_location } : {}),
+      ...(payment_method ? { payment_method } : {}),
+      updated_by: context.userId,
+      updated_at: new Date().toISOString(),
+    });
     if (error) throw new Error("Les montants n’ont pas pu être enregistrés.");
-    return { ok: true, performed, validation_status: effectiveStatus };
+    return { ok: true, performed, validation_status: effectiveStatus, collected_by_sophie: collectedBySophie, starts_at: bookingRead.data.starts_at };
   });
 
 const completedCareSchema = z.object({
@@ -235,6 +257,7 @@ export const getAccountingCalendarAppointments = createServerFn({ method: "POST"
       if (e.status === "cancelled" || colorId === "8") continue;
       if (!e.start.dateTime) continue;
       if (isCalendarUnavailability(e.summary ?? "")) continue;
+      if (isCalendarHolidayLabel(e.summary ?? "")) continue;
       const uid = (e.iCalUID ?? "").split("@")[0] ?? "";
       if (localIds.has(e.id.split("_")[0] ?? "") || localIds.has(uid)) continue;
 

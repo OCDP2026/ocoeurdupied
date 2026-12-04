@@ -428,6 +428,13 @@
       "when": 1796304517480,
       "tag": "0060_accounting_review_and_care_type",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1796375374563,
+      "tag": "0061_add_collected_by_sophie_to_booking_accounts",
+      "breakpoints": true
     }
   ]
 }

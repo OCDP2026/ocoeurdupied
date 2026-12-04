@@ -14,7 +14,16 @@ export function normalizeIdentity(text: string): string[] {
     .split(/\s+/).filter(w => w && !prefixes.has(w)) ?? [])].sort();
 }
 function norm(text: string) { return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); }
+const HOLIDAY_PHRASE = /\b(assomption|fete nationale|fetes? des peres|fetes? des meres|pentecote|lundi de pentecote|ascension|jour apres l ascension|fete du travail|toussaint|armistice|halloween|heure d hiver|heure d ete|nouvel an|jour de l an|paques|lundi de paques|dimanche de paques|vendredi saint|jeudi saint|epiphanie|saint sylvestre|saint nicolas|saint valentin|veille de noel|lendemain de noel|jour de noel|reveillon de noel)\b/;
+const EXACT_NOEL = /^(la veille de |le lendemain de |veille de |lendemain de |jour de |reveillon de |joyeux )?noel$/;
+/** True when a label represents a Belgian public holiday, feast day, or calendar marker (never matches real names like Noelle). */
+export function isCalendarHolidayLabel(label: string): boolean {
+  const cleaned = norm(label);
+  if (!cleaned) return false;
+  return HOLIDAY_PHRASE.test(cleaned) || EXACT_NOEL.test(cleaned);
+}
 export function nonPatientReason(label: string, comments = ""): string | null {
+  if (isCalendarHolidayLabel(label) || HOLIDAY_PHRASE.test(norm(comments))) return "Jour férié ou repère calendaire — hors facturation";
   const text = norm(`${label} ${comments}`.replace(/https?:\/\/\S+|[\w.+-]+@[\w.-]+/gi, ""));
   if (/\b(indisponibilite\w*|off|reunion|test\w*|teteauxpieds|halloween)\b/.test(text)
     || /\b(o ?cdp agenda|ocoeurdupied agenda|la toussaint|l armistice|heure d hiver)\b/.test(text)) return "Repère interne, annulation ou indisponibilité — hors facturation";

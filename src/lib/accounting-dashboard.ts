@@ -1,4 +1,4 @@
-import { chargeCents, type AccountValues } from "./accounting";
+import { chargeCents, netPractitionerCents, type AccountValues } from "./accounting";
 import { practitioners } from "./booking-rules";
 import { isRetainedCare } from "./accounting-review";
 
@@ -240,7 +240,7 @@ export function summarizeByPractitioner<T extends { id: string; practitioner: st
       current.performedCount += 1;
       current.totalCents += acc.amount_cents;
       current.chargeCents += fee;
-      current.netCents += acc.amount_cents - fee;
+      current.netCents += netPractitionerCents(acc);
     }
     buckets.set(name, current);
   }

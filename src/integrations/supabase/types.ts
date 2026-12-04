@@ -93,6 +93,7 @@ export type Database = {
           booking_id: string
           care_location: string | null
           charge_mode: string
+          collected_by_sophie: boolean
           commission_percent: number
           parking_cents: number
           payment_method: string | null
@@ -108,6 +109,7 @@ export type Database = {
           booking_id: string
           care_location?: string | null
           charge_mode?: string
+          collected_by_sophie?: boolean
           commission_percent?: number
           parking_cents?: number
           payment_method?: string | null
@@ -122,6 +124,7 @@ export type Database = {
           booking_id?: string
           care_location?: string | null
           charge_mode?: string
+          collected_by_sophie?: boolean
           commission_percent?: number
           parking_cents?: number
           payment_method?: string | null

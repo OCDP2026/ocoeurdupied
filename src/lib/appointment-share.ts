@@ -31,8 +31,10 @@ export function formatP3DateLine(startsAt: string, endsAt?: string | null): { da
 }
 
 export function formatBirthAndAge(birthDate?: string | null): string {
-  if (!birthDate || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) return '';
-  const fr = new Date(`${birthDate}T12:00:00`).toLocaleDateString('fr-BE');
+  if (!birthDate || birthDate === '1900-01-01' || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) return '';
+  const parsed = new Date(`${birthDate}T12:00:00`);
+  if (Number.isNaN(parsed.getTime())) return '';
+  const fr = parsed.toLocaleDateString('fr-BE');
   const age = patientAge(birthDate);
   return age !== null ? `${fr} – ${age} ans` : fr;
 }

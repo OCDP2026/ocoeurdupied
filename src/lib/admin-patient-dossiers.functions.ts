@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import type { Patient } from './anamnesis/model';
 import { latestBilan } from './patient-dossier-draft';
 import { visitToday } from './anamnesis/visit-details';
+import { isCalendarHolidayLabel } from './accounting-review';
 
 export const getAdminPatientDossiers = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator(input => z.object({ practitioner: z.enum(['Peggy', 'Lucie', 'Sophie']) }).parse(input))
@@ -22,6 +23,7 @@ export const getAdminPatientDossiers = createServerFn({ method: 'POST' }).middle
     }
     const patients = new Map<string, { bookingId: string; firstName: string; lastName: string; birthDate: string; lastBilan: { date: string; summary: string; bookingId: string } | null; accessible: boolean }>();
     for (const b of bookings) {
+      if (isCalendarHolidayLabel(`${b.last_name} ${b.first_name}`)) continue;
       const key = `${b.last_name.trim().toLocaleLowerCase('fr')}|${b.first_name.trim().toLocaleLowerCase('fr')}|${b.birth_date}`;
       let row = patients.get(key);
       if (!row) { row = { bookingId: b.id, firstName: b.first_name, lastName: b.last_name, birthDate: b.birth_date, lastBilan: null, accessible: false }; patients.set(key, row); }

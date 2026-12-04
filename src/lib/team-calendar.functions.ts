@@ -4,6 +4,7 @@ import { isoDateTimeInput } from './iso-datetime';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import type { ExternalCalendarEvent } from './patient-calendar';
 import { canEditCalendarUnavailability, canReadTeamCalendarOccurrence, isCalendarUnavailability } from './external-calendar-policy';
+import { isCalendarHolidayLabel } from './accounting-review';
 import { availabilityCalendarPeriod, availabilityEventId, availabilityOccurrenceDates } from './availability-calendar';
 
 const names: Record<string, string> = { peggy: 'Peggy', lucie: 'Lucie', sophie: 'Sophie' };
@@ -38,7 +39,7 @@ export const getTeamCalendarEvents = createServerFn({ method: 'POST' }).middlewa
       if(localIds.has(e.id.split('_')[0]??'')||localIds.has((e.iCalUID??'').split('@')[0]??''))continue;
       // Site bookings (and their agenda.ocdp mirror copies ending in "ocdp") are already shown from the database.
       const uid = (e.iCalUID ?? '').split('@')[0] ?? '';
-      if (e.holiday) continue;
+      if (e.holiday || isCalendarHolidayLabel(e.summary ?? '')) continue;
       const source=(linked??[]).find(b=>[b.calendar_event_id,b.id.replaceAll('-','')].some(id=>id&&[e.id,uid,e.id.replace(/ocdp$/,''),uid.replace(/ocdp$/,'')].includes(id)));
       // Never suppress a linked event moved directly in Google: project its live time without silently rewriting the booking.
       // Keep a greyed-out copy on the previous practitioner's calendar after reassignment so she still sees it greyed out.
@@ -75,7 +76,7 @@ export const searchTeamCalendarEvents = createServerFn({method:'POST'}).middlewa
     if(!allowed||(!admin&&!me))throw new Error('Accès refusé.');
     const {searchCalendarEvents}=await import('./google-calendar.server');
     const events=await searchCalendarEvents(data.query,admin?undefined:me?.display_name.toLowerCase());
-    return events.filter(e=>!isCalendarUnavailability(e.summary??'')).map(e=>({id:e.id,title:e.summary??'Rendez-vous',status:e.status??'confirmed',start:e.start.dateTime??e.start.date??'',practitioner:e.practitioner?names[e.practitioner]??'':''}));
+    return events.filter(e=>!e.holiday&&!isCalendarHolidayLabel(e.summary??'')&&!isCalendarUnavailability(e.summary??'')).map(e=>({id:e.id,title:e.summary??'Rendez-vous',status:e.status??'confirmed',start:e.start.dateTime??e.start.date??'',practitioner:e.practitioner?names[e.practitioner]??'':''}));
   });
 
 export const saveGoogleUnavailability = createServerFn({method:'POST'}).middleware([requireSupabaseAuth])

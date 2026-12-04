@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { birthDateCandidates, nameSearchText, patientMatchesSearch } from './appointment-search';
+import { isCalendarHolidayLabel } from './accounting-review';
 import type { Patient } from './anamnesis/model';
 
 const querySchema = z.object({ query: z.string().trim().max(100) });
@@ -60,7 +61,7 @@ export const searchTeamAppointments = createServerFn({ method: 'POST' })
       const related = new Set<string>([...(p.practitioner ? [p.practitioner.toLowerCase()] : []), ...(relatedByIdentity.get(idKey) ?? [])]);
       return {id:`patient-${p.id}`,last_name:p.last_name,first_name:p.first_name,birth_date:r.naissance,practitioner:p.practitioner??'',related_practitioners:[...related],location:'cabinet',starts_at:p.updated_at,ends_at:null as string|null,status:'saved',phone:r.tel,email:r.email||null,address:[r.adresse,r.cp,r.commune].filter(Boolean).join(', '),access_notes:r.adresseInfo||null};
     });
-    return [...enrichedBookings,...saved].filter((b) => (admin || b.related_practitioners.some((p) => names.includes(p))) && patientMatchesSearch(b.last_name,b.first_name,b.birth_date,data.query));
+    return [...enrichedBookings,...saved].filter((b) => !isCalendarHolidayLabel(`${b.last_name} ${b.first_name}`) && (admin || b.related_practitioners.some((p) => names.includes(p))) && patientMatchesSearch(b.last_name,b.first_name,b.birth_date,data.query));
   });
 
 /** Known patients include saved identities without any appointment; RLS remains the read boundary. */
@@ -103,5 +104,5 @@ export const searchKnownPatients = createServerFn({ method: 'POST' }).middleware
       const related = new Set<string>([...(p.practitioner ? [p.practitioner.toLowerCase()] : []), ...(relatedByIdentity.get(idKey) ?? [])]);
       return {id:`patient-${p.id}`,last_name:p.last_name,first_name:p.first_name,birth_date:birth,practitioner:p.practitioner??'',related_practitioners:[...related],starts_at:p.updated_at,status:'saved'};
     });
-    return [...standalone,...bookingRows].filter(p=>(admin.data||p.related_practitioners.some(r=>names.includes(r)))&&patientMatchesSearch(p.last_name,p.first_name,p.birth_date,data.query));
+    return [...standalone,...bookingRows].filter(p=>!isCalendarHolidayLabel(`${p.last_name} ${p.first_name}`)&&(admin.data||p.related_practitioners.some(r=>names.includes(r)))&&patientMatchesSearch(p.last_name,p.first_name,p.birth_date,data.query));
   });

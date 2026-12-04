@@ -6,9 +6,14 @@ import { TeamAppointmentP3 } from './team-appointment-p3';
 import { TeamPatientCreate } from './team-patient-create';
 import { loadClinicalPhotos } from '@/lib/clinical-photos';
 import { patientMatchesSearch } from '@/lib/appointment-search';
+import { isCalendarHolidayLabel } from '@/lib/accounting-review';
 import { PatientBilanDates } from './patient-bilan-dates';
 
-const fr = (d?: string) => d ? new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString('fr-BE') : '';
+const fr = (d?: string) => {
+  if (!d || d.startsWith('1900-01-01')) return '';
+  const parsed = new Date(`${d.slice(0, 10)}T12:00:00`);
+  return Number.isNaN(parsed.getTime()) ? '' : parsed.toLocaleDateString('fr-BE');
+};
 const join = (xs: (string | undefined | null | false)[]) => xs.filter(Boolean).join(' · ');
 
 /** Collect every filled text/choice of a foot evaluation, whatever its shape. */
@@ -65,7 +70,7 @@ export function TeamPatientsWithoutBooking({ search, adminView, practitioner, in
   } });
   useEffect(() => { if (initialOpenId && data.some(r => r.id === initialOpenId)) document.getElementById(`fiche-${initialOpenId}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, [initialOpenId, data]);
   const refresh = () => void qc.invalidateQueries({ queryKey: ['team-patients'] });
-  const rows = data.filter(p => (!practitioner || p.practitioner?.toLowerCase() === practitioner.toLowerCase()) && patientMatchesSearch(p.last_name,p.first_name,p.patient.naissance,search));
+  const rows = data.filter(p => !isCalendarHolidayLabel(`${p.last_name} ${p.first_name}`) && (!practitioner || p.practitioner?.toLowerCase() === practitioner.toLowerCase()) && patientMatchesSearch(p.last_name,p.first_name,p.patient.naissance,search));
   return <section className="grid gap-3" aria-label="Fiches patients enregistrées"><h3 className="text-lg font-semibold">Fiches patients enregistrées</h3>
     {isLoading && <p role="status">Chargement des fiches…</p>}{error && <p role="alert">Les fiches ne peuvent pas être chargées. Réessayez.</p>}{!isLoading && !error && !rows.length && <p className="text-sm">Aucune fiche enregistrée pour le moment.</p>}
     <ul className="grid gap-3">{rows.map(r => <li key={r.id} id={`fiche-${r.id}`} className="grid gap-3 rounded-lg border border-border bg-card p-3">

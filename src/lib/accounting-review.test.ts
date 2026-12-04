@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyAccountingRows, normalizeIdentity, sameAccountingPatient, isRetainedCare } from "./accounting-review";
+import { classifyAccountingRows, isCalendarHolidayLabel, normalizeIdentity, sameAccountingPatient, isRetainedCare } from "./accounting-review";
 import { defaultAccount } from "./accounting";
 import { monthlyStatements } from "./accounting-statements";
 import { parseTimeTreeCsv } from "./timetree-import";
@@ -7,6 +7,20 @@ const base = { id: "a", starts_at: "2026-10-15T09:00:00+02:00", last_name: "Mart
 describe("nettoyage hors facturation", () => {
   it.each(["Indisponibilité", "Off", "Off - Stop", "LUCIE OFF", "OFF PEGGY", "off à partir de 14h", "Annulé", "Annule", "Réunion", "DoctorAnytime", "ÔCDP AGENDA", "teteauxpieds", "Facturation de test", "Test", "La Toussaint", "L'Armistice", "Halloween", "Heure d'hiver", "Courses personnelles"])("exclut %s", title => {
     expect(classifyAccountingRows([{ ...base, title }])["a"]?.validation).toBe("Exclu");
+  });
+  it.each([
+    "L Assomption", "Assomption", "La fête nationale", "Fete Des Peres", "Fête des pères",
+    "Fete Des Meres", "Fête des mères", "Pentecôte", "Pentecote", "Le lundi de Pentecôte",
+    "L Ascension", "Jour après l ascension", "La fête du Travail", "La Toussaint",
+    "L Armistice", "Halloween", "Heure d hiver", "Heure d été", "Noël", "La veille de Noël",
+    "Le lendemain de Noël", "Nouvel an", "Jour de l an", "Pâques", "Le lundi de Pâques",
+    "Vendredi saint", "Epiphanie", "Saint Nicolas", "Le jour de la Saint Valentin", "la Saint Sylvestre",
+  ])("reconnaît et exclut le jour férié ou repère calendaire %s", label => {
+    expect(isCalendarHolidayLabel(label)).toBe(true);
+    expect(classifyAccountingRows([{ ...base, title: label }])["a"]?.validation).toBe("Exclu");
+  });
+  it.each(["Detierre Noelle", "DE SAINT GHYSLAIN Denis", "PEETERS Nicole", "DUPONT Noël"])("ne bloque pas le vrai patient %s", realName => {
+    expect(isCalendarHolidayLabel(realName)).toBe(false);
   });
   it("exclut un Off dans le commentaire", () => expect(classifyAccountingRows([{ ...base, comments: "LUCIE OFF" }])["a"]?.validation).toBe("Exclu"));
   it("ne compte jamais une rafale d’Off", () => {

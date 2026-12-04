@@ -3,6 +3,7 @@ import {
   appointmentMapsAddress,
   appointmentPlaceLabel,
   buildCopyCalendarDots,
+  formatBirthAndAge,
   formatP3DateLine,
   toggleCopyDate,
   whatsappAppointmentUrl,
@@ -59,5 +60,13 @@ describe('Vue P3 — partage, adresse du jour et copie sur plusieurs dates', () 
     );
     expect(dots['2026-11-27']).toEqual(['peggy', 'lucie', 'grey']);
     expect(dots['2026-11-28']).toEqual(['grey']);
+  });
+
+  it('n’affiche jamais 01/01/1900, 126 ans ou Invalid Date pour une date de naissance inconnue ou invalide', () => {
+    expect(formatBirthAndAge('1900-01-01')).toBe('');
+    expect(formatBirthAndAge('Invalid Date')).toBe('');
+    expect(formatBirthAndAge('')).toBe('');
+    expect(formatBirthAndAge(null)).toBe('');
+    expect(formatBirthAndAge('1980-05-10')).toContain('1980');
   });
 });
