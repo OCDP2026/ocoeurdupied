@@ -1,3 +1,10 @@
+## Demande du 4 décembre — ligne Ma compta, doublons et provenance
+- [x] Import CSV/Excel placé avant les synthèses ; cinq montants sur une ligne avec défilement horizontal sur téléphone.
+- [x] Regroupement visuel des rendez-vous et résultats patients malgré inversion, accents et doubles formats ; conservation des coordonnées et vraie naissance.
+- [x] Prévention des doublons à la création et à l’import ; téléphone, e-mail, adresse et commentaires complétés sur l’entrée existante.
+- [x] Pastilles D/S/I sur l’agenda et les fiches ; provenance enregistrée pour les nouvelles réservations et encodages.
+- Vérifié : 98 tests ciblés, contrôle de cohérence, affichage connecté PC/GSM, pastilles sur une journée et une fiche. Deux imports fictifs inversés/décalés ont produit une seule entrée complète dans une opération entièrement annulée ; aucune donnée de test conservée. Non publié.
+
 ## Demande du 30 novembre — Ma compta et synchronisation
 - [x] Menu ⋮ de Ma compta : date/heure, annulation et adresse.
 - [x] Correction de la modification depuis Patient, suggestions d’adresse et confirmation détaillée.

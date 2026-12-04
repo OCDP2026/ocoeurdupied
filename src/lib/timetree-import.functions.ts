@@ -18,6 +18,8 @@ const importRowSchema = z.object({
   birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
   address: z.string().max(400),
   sector: z.string().max(80),
+  phone: z.string().max(50).default(""),
+  email: z.string().max(200).default(""),
   comments: z.string().max(4000),
   referral: z.enum(["Doctoranytime", "Import TimeTree"]),
   amountCents: z.number().int().min(0).max(10000000),
@@ -101,6 +103,8 @@ export const importTimeTreeBatch = createServerFn({ method: "POST" })
           _referral: row.referral,
           _amount_cents: row.amountCents,
           _performed: row.status !== "cancelled" && validation === "OK",
+          _phone: row.phone,
+          _email: row.email || null,
         });
         if (rpc.error || !rpc.data) {
           results.push({

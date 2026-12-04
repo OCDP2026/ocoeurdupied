@@ -110,6 +110,7 @@ export const createBooking = createServerFn({ method: "POST" })
         email: data.email,
         referral: data.referral || "Non précisé",
         referral_other: data.referralOther || null,
+        origin: "site",
         notes: data.notes || null,
       })
       .select("id")

@@ -8,6 +8,7 @@ import { TeamPurgeBooking } from './team-purge-booking';
 import { TeamAppointmentP3 } from './team-appointment-p3';
 import { ExternalAgendaCard } from './external-agenda-card';
 import { cleanExternalEventTitle } from '@/lib/external-event-fiche';
+import { careOriginLabel } from '@/lib/care-duplicates';
 import type { CalendarBooking, CalendarHistory, ExternalCalendarEvent } from '@/lib/patient-calendar';
 import type { CalendarView } from '@/lib/booking-flow';
 import {
@@ -266,7 +267,10 @@ export function TimeTreeAgenda({
                       <strong className={`tt-row-title${item.archived ? ' is-grey' : ''}`}>{item.title}</strong>
                       <span className="tt-row-sub">{item.subtitle}</span>
                     </span>
-                    <span className="tt-row-badge" data-tone={item.tone}>{item.badge}</span>
+                    <span className="tt-row-badges">
+                      {item.originLabel && <span className="care-origin-pill" title={item.originTitle} aria-label={`Provenance : ${item.originTitle}`}>{item.originLabel}</span>}
+                      <span className="tt-row-badge" data-tone={item.tone}>{item.badge}</span>
+                    </span>
                   </button>
                 </li>
               ))}
@@ -334,6 +338,7 @@ export function TimeTreeAgenda({
                   email: selectedBooking.email ?? null,
                   comment: selectedBooking.access_notes ?? null,
                   archived: selected.archived,
+                  originLabel: careOriginLabel(selectedBooking),
                 }}
                 adminView={adminView}
                 agendaContext

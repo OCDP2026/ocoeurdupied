@@ -293,16 +293,7 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
       {(["Sophie", "Peggy", "Lucie"] as const).map(name => <Button type="button" key={name} data-person={name.toLowerCase()} variant="medicalOutline" aria-pressed={practitionerFilter === name} onClick={() => setPractitionerFilter(name)}>{name}</Button>)}
     </div>}
 
-    <div className="accounting-summary-strip" aria-label="Totaux et comparaison avec l’année précédente">
-      {highlights.map(item => <article key={item.id} className="accounting-highlight">
-        <h3>{item.label}</h3><strong>{euros(item.amountCents)}</strong>
-        {item.id !== "week" && <p>N-1 : {euros(item.previousCents)}<span className={item.differenceCents >= 0 ? "is-up" : "is-down"}>{item.differenceCents >= 0 ? "+" : ""}{euros(item.differenceCents)}{item.variationPercent !== null ? ` · ${item.variationPercent > 0 ? "+" : ""}${item.variationPercent} %` : ""}</span></p>}
-      </article>)}
-      <article className="accounting-period-total"><span>Total des soins réalisés sur la période choisie</span><strong>{euros(total)}</strong><small>Part ÔCDP : {euros(charges)} · Net praticienne : {euros(netTotal)}</small></article>
-    </div>
-
-    <section className="accounting-period" aria-label="Choisir la période, importer et exporter">
-      <details className="accounting-file-import"><summary>Importer un tableau CSV ou Excel (optionnel)</summary><Label>Choisir le tableau exporté<Input type="file" accept=".csv,.xlsx" onChange={async event => {
+    <details className="accounting-file-import"><summary>Importer un tableau CSV ou Excel (optionnel)</summary><Label>Choisir le tableau exporté<Input type="file" accept=".csv,.xlsx" onChange={async event => {
         const file = event.target.files?.[0]; if (!file) return; setError(""); setImportRows([]);
         try {
           let matrix: unknown[][] = [];
@@ -328,6 +319,17 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
         event.target.value = "";
       }} /></Label>
       {!!importRows.length && <div className="grid gap-3 py-3"><p>{importRows.length} prestations à importer. Les réservations et les agendas ne seront pas modifiés.</p><Button variant="medical" disabled={exporting} onClick={async () => { setExporting(true); let done = 0; try { for (const row of importRows) { await saveImport({ data: row }); done++; } setImportRows([]); await refresh(); } catch { setError(`${done} prestations enregistrées. Import interrompu : vérifiez votre accès avant de reprendre.`); setImportRows(previous => previous.slice(done)); } finally { setExporting(false); } }}>Confirmer l’import des montants</Button><Button variant="medicalOutline" onClick={() => setImportRows([])}>Annuler l’import</Button></div>}</details>
+
+    <div className="accounting-summary-strip" aria-label="Totaux et comparaison avec l’année précédente">
+      {highlights.map(item => <article key={item.id} className="accounting-highlight">
+        <h3>{item.label}</h3><strong>{euros(item.amountCents)}</strong>
+        {item.id !== "week" && <p>N-1 : {euros(item.previousCents)}<span className={item.differenceCents >= 0 ? "is-up" : "is-down"}>{item.differenceCents >= 0 ? "+" : ""}{euros(item.differenceCents)}{item.variationPercent !== null ? ` · ${item.variationPercent > 0 ? "+" : ""}${item.variationPercent} %` : ""}</span></p>}
+      </article>)}
+      <article className="accounting-period-total"><span>Total des soins réalisés sur la période choisie</span><strong>{euros(total)}</strong><small>Part ÔCDP : {euros(charges)} · Net praticienne : {euros(netTotal)}</small></article>
+    </div>
+
+    <section className="accounting-period" aria-label="Choisir la période, importer et exporter">
+
 
       <div className="accounting-controls-stack">
         <div className="accounting-period-dates">

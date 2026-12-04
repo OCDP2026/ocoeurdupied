@@ -107,6 +107,21 @@ describe("TimeTree CSV import rules", () => {
     expect(res.unmatched[0]!.fileName).toBe("2025-06-10_16h00_INCONNU-Test.jpg");
   });
 
+  it("fusionne une ligne Doctoranytime brute et sa fiche complète malgré l’inversion du nom", () => {
+    const csv = [
+      "Date;Heure;Praticienne;Statut;Couleur_TimeTree;Nom;Prenom;Date_naissance;Adresse;Commentaires;Titre;Fichiers_photos",
+      "15/11/2026;09:00;;;Bleu;;;01/01/1900;;;BAKALLI meryem / Phone: 0476000000 / Email: meryem@example.be;",
+      "15/11/2026;11:00;Peggy;;Jaune;Meryem;Bakalli;12/05/1978;Rue du Test 1, 1860 Meise;Soin complet;;",
+    ].join("\n");
+    const rows = parseTimeTreeCsv(csv);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      firstName: "Bakalli", lastName: "Meryem", birthDate: "1978-05-12",
+      phone: "0476000000", email: "meryem@example.be", referral: "Doctoranytime",
+    });
+    expect(rows[0]?.startsAtIso).toContain("10:00:00.000Z");
+  });
+
   it("validates public HTTPS photo URLs and extracts clickable URLs from text", () => {
     expect(isAllowedPhotoUrl("https://attachments.timetreeapp.com/abc/123.jpg")).toBe(true);
     expect(isAllowedPhotoUrl("http://attachments.timetreeapp.com/abc.jpg")).toBe(false);

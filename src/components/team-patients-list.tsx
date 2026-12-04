@@ -90,6 +90,7 @@ export function TeamPatientsWithoutBooking({ search, adminView, practitioner, in
               email: r.patient.email,
               comment: r.patient.adresseInfo ?? '',
               ficheACompleter: Boolean(r.patient.ficheACompleter),
+              originLabel: 'I',
             }}
             adminView={adminView}
             onOpenPatient={() => setOpenId(r.id)}

@@ -42,6 +42,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { formatUserErrorMessage, normalizeIsoDatetime } from '@/lib/user-error-message';
 import type { Patient } from '@/lib/anamnesis/model';
 import type { ExternalCalendarEvent } from '@/lib/patient-calendar';
+import { careOriginTitle } from '@/lib/care-duplicates';
 
 export type P3CardData = {
   kind: 'booking' | 'patient' | 'external';
@@ -62,6 +63,7 @@ export type P3CardData = {
   comment?: string | null;
   archived?: boolean;
   ficheACompleter?: boolean;
+  originLabel?: 'D' | 'S' | 'I';
   externalEvent?: ExternalCalendarEvent | undefined;
 };
 
@@ -285,6 +287,7 @@ export function TeamAppointmentP3({
         <Button type="button" variant="medicalOutline" size="sm" className="p3-patient-btn" onClick={handlePatientAction}>
           <UserRound className="size-4" />Patient
         </Button>
+        {data.originLabel && <span className="care-origin-pill" title={careOriginTitle(data.originLabel)} aria-label={`Provenance : ${careOriginTitle(data.originLabel)}`}>{data.originLabel}</span>}
         {data.practitioner && (
           <span className="p3-prac-pill" data-tone={tone}>{data.practitioner}</span>
         )}

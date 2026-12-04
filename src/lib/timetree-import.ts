@@ -3,6 +3,7 @@ import { brusselsToUtc, appointmentDuration, timeToMinutes } from "./booking-rul
 import { defaultAccount } from "./accounting";
 import { sectorFromAddress } from "./home-sectors";
 import { classifyAccountingRows, type AccountingValidation } from "./accounting-review";
+import { isRawDoctoranytimeText, sameBookedCare } from "./care-duplicates";
 
 export type TimeTreePractitioner = "Peggy" | "Lucie" | "Sophie" | "À vérifier";
 export type TimeTreeStatus = "confirmed" | "cancelled";
@@ -41,6 +42,8 @@ export type TimeTreeParsedRow = {
   location: "cabinet" | "domicile";
   address: string;
   sector: string;
+  phone: string;
+  email: string;
   comments: string;
   referral: "Doctoranytime" | "Import TimeTree";
   amountCents: number;
@@ -210,12 +213,15 @@ export function splitBelgianAddress(address: string): { street: string; cp: stri
 export function resolveTimeTreeRow(raw: TimeTreeRawRow): TimeTreeParsedRow {
   const date = parseTimeTreeDate(raw.date, false);
   const parsedTime = parseTimeTreeTime(raw.time);
-  const birthDate = parseTimeTreeDate(raw.birthDate, true);
+  const parsedBirthDate = parseTimeTreeDate(raw.birthDate, true);
+  const birthDate = parsedBirthDate === "1900-01-01" ? null : parsedBirthDate;
   const cancelled = isCancelledTimeTreeRow(raw.color, `${raw.status} ${raw.title} ${raw.comments}`);
   const reviewReasons: string[] = [];
 
   const searchBlob = [raw.comments, raw.title, raw.status, raw.color].filter(Boolean).join(" ");
-  const isDoctoranytime = /doctoranytime/i.test(searchBlob);
+  const isDoctoranytime = /doctoranytime/i.test(searchBlob) || isRawDoctoranytimeText(searchBlob);
+  const phone = searchBlob.match(/(?:Phone|Tél(?:éphone)?|Tel|GSM)\s*[:\-]\s*([+\d][\d\s./()-]{6,22})/i)?.[1]?.replace(/[\s/;,.-]+$/, "").trim() ?? "";
+  const email = searchBlob.match(/(?:Email|E-mail|Mail)\s*[:\-]\s*([^\s/;,<>]+@[^\s/;,<>]+)/i)?.[1]?.replace(/[.,;]+$/, "").trim() ?? "";
 
   let practitioner: TimeTreePractitioner | null = matchKnownPractitioner(raw.practitioner);
   if (!practitioner) practitioner = practitionerFromTimeTreeColor(raw.color);
@@ -229,8 +235,17 @@ export function resolveTimeTreeRow(raw: TimeTreeRawRow): TimeTreeParsedRow {
     );
   }
 
-  const lastName = raw.lastName.trim();
-  const firstName = raw.firstName.trim();
+  let lastName = raw.lastName.trim();
+  let firstName = raw.firstName.trim();
+  if (!lastName && !firstName && isRawDoctoranytimeText(searchBlob)) {
+    const displayName = raw.title.split(/\s*\/\s*(?:Phone|Email|E-mail|Tél|Tel|GSM)\s*:/i)[0]?.trim() ?? "";
+    const parts = displayName.split(/\s+/).filter(Boolean);
+    if (parts.length > 1) {
+      const upperPrefix = parts.slice(0, -1).every(part => part === part.toUpperCase());
+      firstName = upperPrefix ? parts.at(-1) ?? "" : parts[0] ?? "";
+      lastName = upperPrefix ? parts.slice(0, -1).join(" ") : parts.slice(1).join(" ");
+    }
+  }
   if (!lastName && !firstName) {
     reviewReasons.push("Nom et prénom absents");
   }
@@ -267,6 +282,8 @@ export function resolveTimeTreeRow(raw: TimeTreeRawRow): TimeTreeParsedRow {
       location,
       address: finalAddress,
       sector,
+      phone,
+      email,
       comments: [raw.title.trim(), raw.comments.trim()].filter(Boolean).join(" — "),
       referral: isDoctoranytime ? "Doctoranytime" : "Import TimeTree",
       amountCents,
@@ -308,6 +325,8 @@ export function resolveTimeTreeRow(raw: TimeTreeRawRow): TimeTreeParsedRow {
     location,
     address: finalAddress,
     sector,
+    phone,
+    email,
     comments: [raw.title.trim(), raw.comments.trim()].filter(Boolean).join(" — "),
     referral: isDoctoranytime ? "Doctoranytime" : "Import TimeTree",
     amountCents,
@@ -336,6 +355,57 @@ const COLUMN_ALIASES: Record<keyof Omit<TimeTreeRawRow, "rowNumber">, string[]> 
   title: ["titre", "title", "evenement", "intitule", "objet"],
   photoFiles: ["fichiers_photos", "fichier_photo", "fichiers_photo", "photos", "photo", "urls_photos", "liens_photos", "pieces_jointes"],
 };
+
+function asImportBooking(row: TimeTreeParsedRow) {
+  return {
+    id: String(row.rowNumber), status: row.status, practitioner: row.practitioner,
+    starts_at: row.startsAtIso, ends_at: row.endsAtIso, first_name: row.firstName,
+    last_name: row.lastName, birth_date: row.birthDate, address: row.address,
+    phone: row.phone, email: row.email, access_notes: row.comments,
+  };
+}
+
+function importRowQuality(row: TimeTreeParsedRow): number {
+  return (row.valid ? 10 : 0) + (row.birthDate ? 4 : 0) + (row.address ? 2 : 0)
+    + (row.phone ? 2 : 0) + (row.email ? 2 : 0)
+    + (isRawDoctoranytimeText(row.comments) ? -5 : 2) + (row.status === "confirmed" ? 1 : 0);
+}
+
+/** Merge duplicate CSV formats before creating anything, retaining the most complete row. */
+export function mergeDuplicateTimeTreeRows(rows: TimeTreeParsedRow[]): TimeTreeParsedRow[] {
+  const result: TimeTreeParsedRow[] = [];
+  for (const row of rows) {
+    const index = result.findIndex(other => sameBookedCare(asImportBooking(row), asImportBooking(other)));
+    if (index < 0) { result.push(row); continue; }
+    const current = result[index]!;
+    const preferred = importRowQuality(row) > importRowQuality(current) ? row : current;
+    const secondary = preferred === row ? current : row;
+    const reasons = [...new Set([...current.reviewReasons, ...row.reviewReasons])].filter(reason => {
+      if (reason === "Nom et prénom absents" && (preferred.lastName || preferred.firstName)) return false;
+      if (/praticienne/i.test(reason) && preferred.practitioner !== "À vérifier") return false;
+      return true;
+    });
+    result[index] = {
+      ...current,
+      ...preferred,
+      rowNumber: current.rowNumber,
+      birthDate: preferred.birthDate ?? secondary.birthDate,
+      address: preferred.address || secondary.address,
+      phone: preferred.phone || secondary.phone,
+      email: preferred.email || secondary.email,
+      comments: [...new Set([secondary.comments, preferred.comments].filter(Boolean))].join("\n"),
+      referral: current.referral === "Doctoranytime" || row.referral === "Doctoranytime" ? "Doctoranytime" : "Import TimeTree",
+      photoUrls: [...new Set([...current.photoUrls, ...row.photoUrls])],
+      photoFileNames: [...new Set([...current.photoFileNames, ...row.photoFileNames])],
+      reviewReasons: reasons,
+      needsReview: reasons.length > 0,
+      validationStatus: preferred.status === "cancelled" ? "Exclu" : reasons.length ? "À vérifier" : "OK",
+      valid: current.valid || row.valid,
+      error: current.valid || row.valid ? "" : preferred.error,
+    };
+  }
+  return result;
+}
 
 export function parseTimeTreeMatrix(matrix: unknown[][]): TimeTreeParsedRow[] {
   const nonEmpty = matrix.filter((row) => row.some((cell) => String(cell ?? "").trim() !== ""));
@@ -423,9 +493,10 @@ export function parseTimeTreeMatrix(matrix: unknown[][]): TimeTreeParsedRow[] {
     if (!raw.date && !raw.lastName && !raw.firstName && !raw.comments) continue;
     rows.push(resolveTimeTreeRow(raw));
   }
-  const reviews = classifyAccountingRows(rows.map(r => ({ id: String(r.rowNumber), starts_at: r.startsAtIso, last_name: r.lastName, first_name: r.firstName, title: `${r.lastName} ${r.firstName}`, comments: r.comments, practitioner: r.practitioner, status: r.status, birth_date: r.birthDate, address: r.address })));
+  const mergedRows = mergeDuplicateTimeTreeRows(rows);
+  const reviews = classifyAccountingRows(mergedRows.map(r => ({ id: String(r.rowNumber), starts_at: r.startsAtIso, last_name: r.lastName, first_name: r.firstName, title: `${r.lastName} ${r.firstName}`, comments: r.comments, practitioner: r.practitioner, status: r.status, birth_date: r.birthDate, address: r.address })));
   const seenOff = new Map<string, TimeTreeParsedRow>();
-  return rows.map(r => {
+  return mergedRows.map(r => {
     const review = reviews[String(r.rowNumber)];
     if (!review || review.validation === "OK") return r;
     return { ...r, validationStatus: review.validation, needsReview: true, reviewReasons: [...r.reviewReasons, review.reason] };

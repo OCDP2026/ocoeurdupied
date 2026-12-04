@@ -4,6 +4,7 @@ export type CalendarBooking = {
   first_name: string; last_name: string; location: string; status: string;
   birth_date?: string | null; address?: string | null; sector?: string | null;
   phone?: string | null; email?: string | null; access_notes?: string | null;
+  referral?: string | null; origin?: string | null;
 };
 export type CalendarHistory = {
   id: string; booking_id: string; old_start: string | null;

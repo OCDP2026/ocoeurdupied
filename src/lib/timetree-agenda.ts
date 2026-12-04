@@ -1,6 +1,8 @@
 import { CABINET_BLOCK_MINUTES, DOMICILE_BLOCK_MINUTES, timeToMinutes } from './booking-rules';
 import { agendaTitle } from './appointment-title';
 import { withoutLiveCalendarDuplicates, type CalendarBooking, type CalendarHistory, type ExternalCalendarEvent } from './patient-calendar';
+import { careOriginLabel, careOriginTitle, consolidateBookedCare, isRawDoctoranytimeText, sameBookedCare } from './care-duplicates';
+import { splitExternalPatientName } from './external-event-fiche';
 
 export type AgendaTone = 'sophie' | 'peggy' | 'lucie' | 'off' | 'grey' | 'central';
 
@@ -22,6 +24,8 @@ export type AgendaItem = {
   bookingId?: string;
   historyId?: string;
   external?: ExternalCalendarEvent;
+  originLabel?: 'D' | 'S' | 'I';
+  originTitle?: string;
 };
 
 export const DAY_SLOTS = [
@@ -57,7 +61,17 @@ export function buildAgendaItems(
   history: CalendarHistory[],
   external: ExternalCalendarEvent[],
 ): AgendaItem[] {
-  const liveBookings = withoutLiveCalendarDuplicates(bookings, external);
+  const liveBookings = consolidateBookedCare(withoutLiveCalendarDuplicates(bookings, external));
+  const visibleExternal = external.filter(event => {
+    if (event.bookingId || event.allDay || event.unavailability) return true;
+    const name = splitExternalPatientName(event.title);
+    const candidate = {
+      id: event.id, status: event.cancelled ? 'cancelled' : 'confirmed', practitioner: event.practitioner ?? '',
+      starts_at: event.start, ends_at: event.end, first_name: name.firstName, last_name: name.lastName,
+      address: event.location, access_notes: `${event.title} ${event.description}`,
+    };
+    return !liveBookings.some(booking => sameBookedCare(booking, candidate));
+  });
   const items: AgendaItem[] = [];
 
   for (const b of liveBookings) {
@@ -90,6 +104,8 @@ export function buildAgendaItems(
       statusLabel: cancelled ? 'Annulé' : '',
       location: b.location === 'domicile' ? 'domicile' : 'cabinet',
       bookingId: b.id,
+      originLabel: careOriginLabel(b),
+      originTitle: careOriginTitle(careOriginLabel(b)),
     });
   }
   const dedupHistory = history.filter(
@@ -122,9 +138,11 @@ export function buildAgendaItems(
     });
   }
 
-  for (const e of external) {
+  for (const e of visibleExternal) {
     const tone = practitionerTone(e.practitioner, { off: Boolean(e.unavailability), archived: Boolean(e.cancelled) });
     const badge = practitionerBadge(e.practitioner);
+    const linkedBooking = e.bookingId ? bookings.find(booking => booking.id === e.bookingId) : null;
+    const originLabel = linkedBooking ? careOriginLabel(linkedBooking) : isRawDoctoranytimeText(`${e.title} ${e.description}`) ? 'D' : 'I';
     const externalStatusLabel = e.reassignedTo
       ? `Réattribué à ${e.reassignedTo}`
       : e.cancelled
@@ -152,6 +170,8 @@ export function buildAgendaItems(
           statusLabel: externalStatusLabel,
           ...(e.bookingId ? { bookingId: e.bookingId } : {}),
           external: e,
+          originLabel,
+          originTitle: careOriginTitle(originLabel),
         });
         const next = new Date(`${cur}T12:00:00Z`);
         next.setUTCDate(next.getUTCDate() + 1);
@@ -175,6 +195,8 @@ export function buildAgendaItems(
         location: externalIsHome(e) ? 'domicile' : 'cabinet',
         ...(e.bookingId ? { bookingId: e.bookingId } : {}),
         external: e,
+        originLabel,
+        originTitle: careOriginTitle(originLabel),
       });
     }
   }

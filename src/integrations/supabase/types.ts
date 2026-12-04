@@ -267,6 +267,7 @@ export type Database = {
           medical_deadline: string | null
           notes: string | null
           operation_id: string | null
+          origin: string | null
           patient_id: string | null
           payment_environment: string | null
           phone: string
@@ -314,6 +315,7 @@ export type Database = {
           medical_deadline?: string | null
           notes?: string | null
           operation_id?: string | null
+          origin?: string | null
           patient_id?: string | null
           payment_environment?: string | null
           phone: string
@@ -359,6 +361,7 @@ export type Database = {
           medical_deadline?: string | null
           notes?: string | null
           operation_id?: string | null
+          origin?: string | null
           patient_id?: string | null
           payment_environment?: string | null
           phone?: string
@@ -848,6 +851,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      append_unique_note: {
+        Args: { _addition: string; _existing: string }
+        Returns: string
+      }
       audit_dossier: {
         Args: { _action: string; _booking_id: string }
         Returns: undefined
@@ -911,25 +918,47 @@ export type Database = {
         }
         Returns: string
       }
-      import_timetree_booking: {
-        Args: {
-          _address?: string
-          _amount_cents?: number
-          _birth_date?: string
-          _comments?: string
-          _ends_at: string
-          _first_name: string
-          _last_name: string
-          _location: string
-          _performed?: boolean
-          _practitioner: string
-          _referral?: string
-          _sector?: string
-          _starts_at: string
-          _status: string
-        }
-        Returns: Json
-      }
+      import_timetree_booking:
+        | {
+            Args: {
+              _address?: string
+              _amount_cents?: number
+              _birth_date?: string
+              _comments?: string
+              _ends_at: string
+              _first_name: string
+              _last_name: string
+              _location: string
+              _performed?: boolean
+              _practitioner: string
+              _referral?: string
+              _sector?: string
+              _starts_at: string
+              _status: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              _address?: string
+              _amount_cents?: number
+              _birth_date?: string
+              _comments?: string
+              _email?: string
+              _ends_at: string
+              _first_name: string
+              _last_name: string
+              _location: string
+              _performed?: boolean
+              _phone?: string
+              _practitioner: string
+              _referral?: string
+              _sector?: string
+              _starts_at: string
+              _status: string
+            }
+            Returns: Json
+          }
       initial_booking_dossier: {
         Args: {
           b: Omit<
@@ -940,6 +969,10 @@ export type Database = {
         Returns: Json
       }
       is_team_member: { Args: { _user_id: string }; Returns: boolean }
+      normalized_patient_name: {
+        Args: { _first: string; _last: string }
+        Returns: string
+      }
       patient_identity_key: {
         Args: { _birth: string; _first: string; _last: string }
         Returns: string

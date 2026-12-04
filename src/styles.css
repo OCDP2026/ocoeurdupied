@@ -872,7 +872,7 @@ summary { cursor:pointer; background:var(--secondary); color:var(--secondary-for
 .tt-day-detail-title { font-size: 18px; font-weight: 700; margin: 0; text-transform: capitalize; }
 .tt-empty-day { font-size: 14px; color: var(--muted-foreground); padding: 8px 0; }
 .tt-day-rows { display: grid; gap: 6px; list-style: none; padding: 0; margin: 0; }
-.team-private .tt-day-row { display: grid; grid-template-columns: 52px 4px minmax(0, 1fr) 28px; align-items: center; gap: 10px; width: 100%; min-height: 54px; padding: 8px 6px; border: 0; border-bottom: 1px solid var(--border); border-radius: 6px; background: var(--background); color: var(--foreground); text-align: left; cursor: pointer; }
+.team-private .tt-day-row { display: grid; grid-template-columns: 52px 4px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 54px; padding: 8px 6px; border: 0; border-bottom: 1px solid var(--border); border-radius: 6px; background: var(--background); color: var(--foreground); text-align: left; cursor: pointer; }
 .team-private .tt-day-row:hover { background: var(--muted); }
 .tt-row-times { display: grid; font-size: 12px; line-height: 1.25; color: var(--muted-foreground); }
 .tt-row-times strong { color: var(--foreground); font-weight: 700; }
@@ -888,6 +888,8 @@ summary { cursor:pointer; background:var(--secondary); color:var(--secondary-for
 .tt-row-title.is-grey { color: var(--tt-grey-ink); text-decoration: line-through; }
 .tt-row-sub { font-size: 12px; color: var(--muted-foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tt-row-badge { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.tt-row-badges { display:inline-flex; align-items:center; gap:5px; }
+.care-origin-pill { display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; min-width:24px; height:24px; padding-inline:5px; border:1px solid var(--primary); border-radius:999px; background:var(--secondary); color:var(--primary); font-size:11px; font-weight:800; line-height:1; }
 
 .tt-slots-box { display: grid; gap: 8px; border-top: 1px solid var(--border); padding-top: 10px; }
 .tt-slots-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted-foreground); }
@@ -1030,8 +1032,9 @@ summary { cursor:pointer; background:var(--secondary); color:var(--secondary-for
 .accounting-practitioner-filter > button[data-person="peggy"] { border-color:var(--tt-peggy-bar); background:var(--tt-peggy-bg); color:var(--tt-peggy-ink); }
 .accounting-practitioner-filter > button[data-person="lucie"] { border-color:var(--tt-lucie-bar); background:var(--tt-lucie-bg); color:var(--tt-lucie-ink); }
 .accounting-practitioner-filter > button[aria-pressed="true"] { outline:2.5px solid var(--foreground); outline-offset:1px; }
-.accounting-summary-strip { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch; gap:8px; }
-.accounting-summary-strip > .accounting-period-total { grid-column:1 / -1; }
+.accounting-summary-strip { display:flex; align-items:stretch; gap:8px; max-width:100%; overflow-x:auto; overscroll-behavior-inline:contain; scroll-snap-type:inline proximity; padding-bottom:5px; -webkit-overflow-scrolling:touch; }
+.accounting-summary-strip > article { flex:0 0 190px; scroll-snap-align:start; }
+.accounting-summary-strip > .accounting-period-total { flex-basis:250px; }
 .accounting-highlight { min-width:0; overflow:hidden; padding:10px; border:1px solid var(--border); border-top:4px solid var(--identity); border-radius:var(--radius); background:var(--secondary); display:grid; align-content:start; gap:4px; }
 .accounting-highlight h3 { margin:0; font-size:12px; line-height:1.25; overflow-wrap:break-word; }
 .accounting-highlight > strong { display:block; color:var(--primary); font-size:clamp(16px,4.2vw,22px); line-height:1.2; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
@@ -1147,8 +1150,9 @@ summary { cursor:pointer; background:var(--secondary); color:var(--secondary-for
   .accounting-period-dates > :first-child { grid-column:auto; }
 }
 @media (min-width:960px) {
-  .accounting-summary-strip { grid-template-columns:repeat(5,minmax(0,1fr)); }
-  .accounting-summary-strip > .accounting-period-total { grid-column:auto; }
+  .accounting-summary-strip { overflow-x:auto; }
+  .accounting-summary-strip > article { flex:1 0 160px; }
+  .accounting-summary-strip > .accounting-period-total { flex-basis:230px; }
   .accounting-highlight > strong { font-size:clamp(16px,1.8vw,21px); }
   .accounting-period-total > strong { font-size:clamp(18px,2vw,23px); }
 }

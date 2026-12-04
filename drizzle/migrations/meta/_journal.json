@@ -435,6 +435,34 @@
       "when": 1796375374563,
       "tag": "0061_add_collected_by_sophie_to_booking_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1796379040722,
+      "tag": "0062_patient_duplicate_identity_and_origin",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1796379095172,
+      "tag": "0063_fix_timetree_import_amount_validation",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1796379669870,
+      "tag": "0064_restore_booking_team_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1796379768778,
+      "tag": "0065_fix_patient_birth_duplicate_guard",
+      "breakpoints": true
     }
   ]
 }

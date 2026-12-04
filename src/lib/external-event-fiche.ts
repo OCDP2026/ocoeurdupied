@@ -1,5 +1,6 @@
 /** Browser-safe matching between a read-only agenda event and a saved patient fiche. */
 import type { CalendarBooking, ExternalCalendarEvent } from './patient-calendar';
+import { careOriginLabel, isRawDoctoranytimeText } from './care-duplicates';
 
 export type SavedFicheRecord = {
   naissance?: string;
@@ -99,6 +100,7 @@ export function buildExternalP3Card(
       email: linkedBooking?.email ?? parsed.email,
       comment: linkedBooking?.access_notes ?? (event.description.trim() || null),
       archived: linkedBooking?.status === 'cancelled',
+      originLabel: linkedBooking ? careOriginLabel(linkedBooking) : 'I',
     };
   }
   const rec = fiche?.record ?? null;
@@ -123,6 +125,7 @@ export function buildExternalP3Card(
     comment: rec?.adresseInfo?.trim() || event.description.trim() || null,
     ficheACompleter: Boolean(rec?.ficheACompleter),
     archived: Boolean(event.cancelled),
+    originLabel: isRawDoctoranytimeText(`${event.title} ${event.description}`) ? 'D' as const : 'I' as const,
     externalEvent: event,
   };
 }
