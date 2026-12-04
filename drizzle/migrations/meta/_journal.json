@@ -470,6 +470,13 @@
       "when": 1796386156262,
       "tag": "0066_add_timetree_booking_origin",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1796387651388,
+      "tag": "0067_add_accounting_agenda_indexes",
+      "breakpoints": true
     }
   ]
 }

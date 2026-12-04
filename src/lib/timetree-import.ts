@@ -501,7 +501,7 @@ export function parseTimeTreeMatrix(matrix: unknown[][]): TimeTreeParsedRow[] {
     if (!review || review.validation === "OK") return r;
     return { ...r, validationStatus: review.validation, needsReview: true, reviewReasons: [...r.reviewReasons, review.reason] };
   }).filter(r => {
-    if (!/\b(off|indisponibilite\w*)\b/.test(normalizeText(`${r.lastName} ${r.firstName} ${r.comments}`))) return true;
+    if (!/\b(off|indisponib\w*)\b/.test(normalizeText(`${r.lastName} ${r.firstName} ${r.comments}`))) return true;
     const key = `${r.date}|${r.startTime}|${r.endTime}|${r.practitioner}`;
     const retained = seenOff.get(key);
     if (retained) {

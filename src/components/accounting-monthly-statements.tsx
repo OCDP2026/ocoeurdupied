@@ -4,7 +4,8 @@ import { csvCell } from "@/lib/accounting";
 import type { MonthlyStatement } from "@/lib/accounting-statements";
 import { downloadTeamBlob, exportTeamPdf } from "@/lib/team-exports";
 import { useState } from "react";
-const money = (cents: number) => (cents / 100).toLocaleString("fr-BE", { style: "currency", currency: "EUR" });
+const moneyFmt = new Intl.NumberFormat("fr-BE", { style: "currency", currency: "EUR" });
+const money = (cents: number) => moneyFmt.format(cents / 100);
 const monthLabel = (month: string) => new Intl.DateTimeFormat("fr-BE", { month: "long", year: "numeric" }).format(new Date(`${month}-15T12:00:00Z`));
 const headers = ["Mois", "Praticienne", "Soins retenus", "Total brut EUR", "Commission EUR", "Net EUR"];
 export function AccountingMonthlyStatements({ rows }: { rows: MonthlyStatement[] }) {

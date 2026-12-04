@@ -64,17 +64,20 @@ function OutilsPage() {
 
 function Tools({ session }: { session: Session }) {
   const [state, setState] = useState<{ allowed: boolean; admin: boolean; name: string } | null>(null);
+  const uid = session.user.id;
+  const userEmail = (session.user.email ?? "").toLowerCase();
   useEffect(() => {
+    let active = true;
     (async () => {
-      const uid = session.user.id;
       const [{ data: allowed }, { data: admin }, { data: me }] = await Promise.all([
         supabase.rpc("is_team_member", { _user_id: uid }),
         supabase.rpc("has_role", { _user_id: uid, _role: "admin" }),
-        supabase.from("team_members").select("display_name").eq("email", (session.user.email ?? "").toLowerCase()).maybeSingle(),
+        supabase.from("team_members").select("display_name").eq("email", userEmail).maybeSingle(),
       ]);
-      setState({ allowed: !!allowed, admin: !!admin, name: me?.display_name ?? (admin ? "Sophie" : session.user.email ?? "") });
+      if (active) setState({ allowed: !!allowed, admin: !!admin, name: me?.display_name ?? (admin ? "Sophie" : userEmail) });
     })();
-  }, [session]);
+    return () => { active = false; };
+  }, [uid, userEmail]);
 
   if (!state) return <p>Chargement…</p>;
   if (!state.allowed)

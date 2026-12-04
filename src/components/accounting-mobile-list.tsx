@@ -32,7 +32,8 @@ export type MobileAccountDraft = AccountValues & {
 
 const dateFmt = new Intl.DateTimeFormat("fr-BE", { timeZone: "Europe/Brussels", day: "2-digit", month: "2-digit", year: "numeric" });
 const timeFmt = new Intl.DateTimeFormat("fr-BE", { timeZone: "Europe/Brussels", hour: "2-digit", minute: "2-digit" });
-const euros = (cents: number) => (cents / 100).toLocaleString("fr-BE", { style: "currency", currency: "EUR" });
+const euroFmt = new Intl.NumberFormat("fr-BE", { style: "currency", currency: "EUR" });
+const euros = (cents: number) => euroFmt.format(cents / 100);
 const shortMethod = (method: string) =>
   method === "cash" ? "Espèces" : method === "payconiq" ? "Bancontact" : method === "transfer" ? "Virement" : method === "invoice" ? "Facture" : "";
 

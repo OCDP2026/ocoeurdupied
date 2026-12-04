@@ -16,19 +16,33 @@ function norm(text: string) { return text.normalize("NFD").replace(/[\u0300-\u03
 const HOLIDAY_PHRASE = /\b(assomption|fete nationale|fetes? des peres|fetes? des meres|pentecote|lundi de pentecote|ascension|jour apres l ascension|fete du travail|toussaint|armistice|halloween|heure d hiver|heure d ete|nouvel an|jour de l an|paques|lundi de paques|dimanche de paques|vendredi saint|jeudi saint|epiphanie|saint sylvestre|saint nicolas|saint valentin|veille de noel|lendemain de noel|jour de noel|reveillon de noel)\b/;
 const EXACT_NOEL = /^(la veille de |le lendemain de |veille de |lendemain de |jour de |reveillon de |joyeux )?noel$/;
 const EXPLICIT_TEST_LABEL = /^(?:(?:test|tests)(?:\s+(?:test|tests|\d+|de\s+facturation|facturation|agenda|compta|rdv|email|verification|lovable|peggy|lucie|sophie|gsm|essai|a\s+completer))*|\d+\s+test(?:\s+\d+)*|(?:facturation|agenda|compta|rdv|verification)\s+(?:de\s+)?test(?:\s+(?:lovable|email|peggy|lucie|sophie|\d+))*|verification\s+lovable\s+test)$/;
+const INTERNAL_BILLING_LABEL = /^(?:(?:peggy|pegi|lucie|sophie|so|o ?cdp|ocdp|et)\s+)*facturation(?:\s+(?:peggy|pegi|lucie|sophie|so|o ?cdp|ocdp|et))*$/;
+const OFF_OR_INTERNAL_TEXT = /\b(indisponib\w*|off|reunion\w*|teteauxpieds|halloween)\b/;
+const OCDP_AGENDA_TEXT = /\b(o ?cdp agenda|ocoeurdupied agenda|la toussaint|l armistice|heure d hiver)\b/;
 /** True when a label represents a Belgian public holiday, feast day, or calendar marker (never matches real names like Noelle). */
 export function isCalendarHolidayLabel(label: string): boolean {
   const cleaned = norm(label);
   if (!cleaned) return false;
   return HOLIDAY_PHRASE.test(cleaned) || EXACT_NOEL.test(cleaned);
 }
+/** True when an entry is a practitioner Off, unavailability, meeting, leave, holiday, or internal agenda marker that must never appear in Ma compta. */
+export function isAccountingExcludedMarker(label: string, comments = ""): boolean {
+  if (isCalendarHolidayLabel(label) || HOLIDAY_PHRASE.test(norm(comments))) return true;
+  const labelNorm = norm(label.replace(/https?:\/\/\S+|[\w.+-]+@[\w.-]+/gi, ""));
+  const text = norm(`${label} ${comments}`.replace(/https?:\/\/\S+|[\w.+-]+@[\w.-]+/gi, ""));
+  if (OFF_OR_INTERNAL_TEXT.test(text) || OCDP_AGENDA_TEXT.test(text)) return true;
+  if (INTERNAL_BILLING_LABEL.test(labelNorm)) return true;
+  if (/\b(conge\w*|vacances)\b/.test(labelNorm)) return true;
+  return false;
+}
 export function nonPatientReason(label: string, comments = ""): string | null {
   if (isCalendarHolidayLabel(label) || HOLIDAY_PHRASE.test(norm(comments))) return "Jour férié ou repère calendaire — hors facturation";
   const labelNorm = norm(label.replace(/https?:\/\/\S+|[\w.+-]+@[\w.-]+/gi, ""));
   const text = norm(`${label} ${comments}`.replace(/https?:\/\/\S+|[\w.+-]+@[\w.-]+/gi, ""));
   if (EXPLICIT_TEST_LABEL.test(labelNorm)) return "Repère de test — hors facturation";
-  if (/\b(indisponibilite\w*|off|reunion|teteauxpieds|halloween)\b/.test(text)
-    || /\b(o ?cdp agenda|ocoeurdupied agenda|la toussaint|l armistice|heure d hiver)\b/.test(text)) return "Repère interne, annulation ou indisponibilité — hors facturation";
+  if (OFF_OR_INTERNAL_TEXT.test(text) || OCDP_AGENDA_TEXT.test(text) || INTERNAL_BILLING_LABEL.test(labelNorm)) {
+    return "Repère interne, annulation ou indisponibilité — hors facturation";
+  }
   if (/^(doctor\s*anytime|doctoranytime)$/.test(labelNorm) || /^doctor\s*anytime$/.test(text)) return "DoctorAnytime sans identité patient";
   if (/\b(conge\w*|vacances|anniversaire|personnel|personnelle|pause|courses|dentiste|coiffeur)\b/.test(labelNorm)) return "Ligne personnelle — hors facturation";
   if (/\bannul\w*\b/.test(text)) return "Annulation — hors facturation";

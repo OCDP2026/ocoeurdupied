@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { classifyAccountingRows, isCalendarHolidayLabel, nonPatientReason, normalizeIdentity, sameAccountingPatient, isRetainedCare } from "./accounting-review";
+import { classifyAccountingRows, isAccountingExcludedMarker, isCalendarHolidayLabel, nonPatientReason, normalizeIdentity, sameAccountingPatient, isRetainedCare } from "./accounting-review";
 import { defaultAccount } from "./accounting";
+import { buildAccountingHighlights, combinePeriodImportEntries, summarizeByPractitioner, sumAccountingPeriod } from "./accounting-dashboard";
 import { monthlyStatements } from "./accounting-statements";
 import { parseTimeTreeCsv } from "./timetree-import";
 const base = { id: "a", starts_at: "2026-10-15T09:00:00+02:00", last_name: "Martin", first_name: "Gabriela", practitioner: "Peggy", status: "confirmed" };
@@ -51,6 +52,56 @@ describe("nettoyage hors facturation", () => {
     const rows = parseTimeTreeCsv(csv);
     expect(rows).toHaveLength(4);
     expect(rows.every(r => r.validationStatus === "OK")).toBe(true);
+  });
+  it.each([
+    ["Lucie off", "Lucie off"],
+    ["Peggy Off", "Peggy - Off"],
+    ["OFF PEGGY", "⛔️ - OFF - PEGGY"],
+    ["Off Stop", "Off - Stop"],
+    ["Peggy off à partir de 13h", "Peggy off à partir de 13h00 jusqu'à 19h00"],
+    ["Peggy Indisponible à partir de h", "Peggy Indisponible à partir de 13h00 jusqu'à 19h00"],
+    ["Indisponibilité", "Indisponibilité"],
+    ["LUCIE PEGGY SOPHIE Réunion", "Réunion appli Espace Équipe"],
+    ["OCDP Réunion Peggy Lucie", ""],
+    ["OFF Pegi", "Pegi OFF"],
+    ["SO OFF", "⛔️ - SO - OFF"],
+    ["Peggy congés du au juillet", "Peggy congés"],
+    ["Peggy Facturation", "Peggy - Facturation"],
+    ["Facturation", ""],
+  ])("exclut strictement de Ma compta la ligne Off/Indisponibilité/Réunion %s", (label, comments) => {
+    expect(isAccountingExcludedMarker(label, comments)).toBe(true);
+    expect(nonPatientReason(label, comments)).not.toBeNull();
+  });
+  it.each([
+    ["Testa Maria", ""],
+    ["Testelmans Jan", "Test au monofilament normal"],
+    ["Testaert Luc", "Soin de pédicurie médicale"],
+    ["Dupont Marie", "Demande une facturation par e-mail"],
+    ["Lincz Teste Julie", ""],
+  ])("ne masque jamais le vrai patient %s dans Ma compta", (label, comments) => {
+    expect(isAccountingExcludedMarker(label, comments)).toBe(false);
+    expect(nonPatientReason(label, comments)).toBeNull();
+  });
+  it("exclut les lignes Off/Indisponible/Réunion des totaux, récaps, relevés mensuels et imports Ma compta", () => {
+    const patient = { id: "p1", starts_at: "2026-11-25T10:00:00+01:00", practitioner: "Lucie", location: "cabinet", status: "confirmed", last_name: "Testa", first_name: "Maria", access_notes: "Test sensibilité OK" };
+    const lucieOff = { id: "off1", starts_at: "2026-11-25T09:00:00+01:00", practitioner: "Lucie", location: "cabinet", status: "confirmed", last_name: "Lucie", first_name: "off", access_notes: "Lucie off" };
+    const peggyIndispo = { id: "off2", starts_at: "2026-11-28T10:00:00+01:00", practitioner: "Peggy", location: "cabinet", status: "confirmed", last_name: "Peggy", first_name: "Indisponible", access_notes: "Peggy Indisponible à partir de 13h" };
+    const reunion = { id: "off3", starts_at: "2026-11-28T14:00:00+01:00", practitioner: "Peggy", location: "cabinet", status: "confirmed", last_name: "LUCIE PEGGY SOPHIE", first_name: "Réunion", access_notes: "Réunion équipe" };
+    const acc = { ...defaultAccount("cabinet", patient.starts_at), performed: true, validation_status: "OK" as const };
+    const accounts = { p1: acc, off1: acc, off2: acc, off3: acc };
+    const rows = [patient, lucieOff, peggyIndispo, reunion];
+    expect(sumAccountingPeriod(rows, accounts, "2026-11-01", "2026-11-30")).toBe(5000);
+    expect(buildAccountingHighlights(rows, accounts, "2026-11-28").find(h => h.id === "month")?.amountCents).toBe(5000);
+    expect(summarizeByPractitioner(rows, accounts, defaultAccount)).toEqual([
+      expect.objectContaining({ practitioner: "Lucie", performedCount: 1, totalCount: 1, totalCents: 5000 }),
+    ]);
+    expect(monthlyStatements(rows, accounts)).toEqual([
+      expect.objectContaining({ month: "2026-11", practitioner: "Lucie", count: 1, gross: 5000 }),
+    ]);
+    const combined = combinePeriodImportEntries(rows, [
+      { calendarEventId: "g-off", practitioner: "Peggy", starts_at: "2026-11-26T09:00:00+01:00", ends_at: "2026-11-26T18:00:00+01:00", last_name: "Peggy", first_name: "Off", birth_date: null, location: "cabinet", address: "", phone: "", email: "", title: "OFF PEGGY", amount_cents: 5000, comments: "OFF PEGGY" },
+    ], Date.parse("2026-12-01T10:00:00Z"));
+    expect(combined.map(c => c.key)).toEqual(["b:p1"]);
   });
 });
 describe("identités et doublons conservateurs", () => {

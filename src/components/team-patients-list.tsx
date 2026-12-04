@@ -63,7 +63,7 @@ export function TeamPatientsWithoutBooking({ search, adminView, practitioner, in
   const qc = useQueryClient();
   const [openId, setOpenId] = useState(initialOpenId??'');
   useEffect(()=>{setOpenId(initialOpenId??'');},[initialOpenId]);
-  const { data = [], isLoading, error } = useQuery({ queryKey: ['team-patients'], queryFn: async () => {
+  const { data = [], isLoading, error } = useQuery({ queryKey: ['team-patients'], staleTime: 60_000, queryFn: async () => {
     const { data, error } = await supabase.from('team_patients').select('id,last_name,first_name,practitioner,updated_at,record').order('updated_at', { ascending: false });
     if (error) throw error;
     return Promise.all(data.map(async r => ({ ...r, patient: await loadClinicalPhotos(migratePatient({ ...newPatient(), ...(r.record as unknown as Patient) })) })));

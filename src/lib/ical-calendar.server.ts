@@ -2,7 +2,7 @@ import { createServerOnlyFn } from "@tanstack/react-start";
 import { parseIcalEvents } from "./ical-events";
 import type { CalEvent } from "./google-calendar.server";
 
-export const listIcalEvents = createServerOnlyFn(async (timeMin: string, timeMax: string): Promise<CalEvent[]> => {
+export const listIcalEvents = createServerOnlyFn(async (timeMin: string, timeMax: string, timeoutMs = 15000): Promise<CalEvent[]> => {
   const feeds = [
     { url: process.env["ICAL_CENTRAL_URL"], practitioner: undefined },
     { url: process.env["ICAL_PEGGY_URL"], practitioner: "peggy" as const },
@@ -16,7 +16,7 @@ export const listIcalEvents = createServerOnlyFn(async (timeMin: string, timeMax
     let response: Response;
     try {
       // The Worker runtime rejects Request.cache and redirect: "error"; use "manual" and refuse redirects below.
-      response = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(15000), headers: { "Cache-Control": "no-cache", Accept: "text/calendar" } });
+      response = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(timeoutMs), headers: { "Cache-Control": "no-cache", Accept: "text/calendar" } });
     } catch (error) {
       // Never log errors containing private URLs or calendar contents.
       const message = error instanceof Error ? error.message : "";

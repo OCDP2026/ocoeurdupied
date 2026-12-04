@@ -1,3 +1,9 @@
+## Demande du 4 décembre (12 h 30) — exclusion Off, filtre Test et latence
+- [x] Exclusion stricte des jours Off, Indisponibilité/Indisponible, Réunion, congés, repères internes et jours fériés de la liste, des totaux, des récapitulatifs, des relevés mensuels, de l'import et des exports de « Ma compta ».
+- [x] Vérification et renforcement du filtre `nonPatientReason()` et `isAccountingExcludedMarker()` : les vrais patients dont le nom, prénom ou commentaire commence par « test » (Testa, Testelmans, Testaert, commentaires cliniques) ne sont jamais exclus.
+- [x] Réduction de la latence : suppression de la rafale d'appels d'historique sur l'Agenda (lazy mount), mise en cache et parallélisation des chargements Ma compta / Agenda / Google, découplage de Google Agenda dans Ma compta, index SQL sur `bookings` et `booking_history`, mémoïsation et simplification des cartes Ma compta.
+- Vérifié : 142 tests ciblés réussis, aperçu connecté PC et mobile vérifié sans aucun « Off / Indisponible / Réunion » sur juillet, novembre et décembre 2026, EL AISSATI Adil présent sur juillet 2026, 0 requête `booking_history` parasite à l'ouverture de l'Agenda, 0 erreur console. Non publié.
+
 ## Demande du 4 décembre — ligne Ma compta, doublons et provenance
 - [x] Import CSV/Excel placé avant les synthèses ; cinq montants sur une ligne avec défilement horizontal sur téléphone.
 - [x] Regroupement visuel des rendez-vous et résultats patients malgré inversion, accents et doubles formats ; conservation des coordonnées et vraie naissance.

@@ -13,7 +13,7 @@ import { availabilityEventId } from "./availability-calendar";
 import { isCalendarUnavailability } from "./external-calendar-policy";
 import { cleanExternalEventTitle, parseExternalEventDetails, savedFicheForEvent, splitExternalPatientName, type SavedFicheRef } from "./external-event-fiche";
 import { sectorFromAddress } from "./home-sectors";
-import { classifyAccountingRows, isCalendarHolidayLabel } from "./accounting-review";
+import { classifyAccountingRows, isAccountingExcludedMarker, isCalendarHolidayLabel } from "./accounting-review";
 
 const paymentMethod = z.enum(["cash", "payconiq", "transfer", "invoice"]);
 
@@ -54,17 +54,19 @@ export const getAccountingBookings = createServerFn({ method: "POST" })
       : requested.length && requested.includes(own.toLowerCase()) ? [own.toLowerCase()] : [own.toLowerCase()];
     const { readAccountingRows } = await import("./accounting-review.server");
     const rows = await readAccountingRows(context.supabase, new Date(Date.parse(data.from) - 7200000).toISOString(), new Date(Date.parse(data.until) + 86400000).toISOString());
-    const nonHolidayRows = (rows ?? []).filter(b => !isCalendarHolidayLabel(`${b.last_name} ${b.first_name}`));
-    const review = classifyAccountingRows(nonHolidayRows.map(b => ({ ...b, comments: `${b.access_notes ?? ""}` })));
-    const bookings = nonHolidayRows.filter(b =>
+    const billableCandidates = (rows ?? []).filter(b => !isAccountingExcludedMarker(`${b.last_name} ${b.first_name}`, `${b.access_notes ?? ""}`));
+    const review = classifyAccountingRows(billableCandidates.map(b => ({ ...b, comments: `${b.access_notes ?? ""}` })));
+    const bookings = billableCandidates.filter(b =>
       inBrusselsPeriod(b.starts_at, data.from, data.until)
       && (selected.length === 0 || selected.includes(b.practitioner.toLowerCase())),
     ).map(b => ({ ...b, review_validation: review[b.id]?.validation ?? "À vérifier", review_reason: review[b.id]?.reason ?? "" }));
     const ids = bookings.map(b => b.id);
     const readAccounts = (batch: string[]) => context.supabase.from("booking_accounts").select("booking_id,amount_cents,charge_mode,commission_percent,rent_cents,performed,payment_method,parking_cents,collected_by_sophie,validation_status,care_location").in("booking_id", batch);
+    const batches: string[][] = [];
+    for (let offset = 0; offset < ids.length; offset += 250) batches.push(ids.slice(offset, offset + 250));
+    const accountResults = await Promise.all(batches.map(batch => readAccounts(batch)));
     const accounts: NonNullable<Awaited<ReturnType<typeof readAccounts>>["data"]> = [];
-    for (let offset = 0; offset < ids.length; offset += 150) {
-      const result = await readAccounts(ids.slice(offset, offset + 150));
+    for (const result of accountResults) {
       if (result.error) throw new Error("Les montants de Ma compta n’ont pas pu être chargés.");
       accounts.push(...(result.data ?? []));
     }
@@ -95,8 +97,8 @@ export const saveBookingAccount = createServerFn({ method: "POST" })
       context.supabase.from('booking_accounts').select('validation_status,collected_by_sophie').eq('booking_id',data.booking_id).maybeSingle(),
     ]);
     if (bookingRead.error || !bookingRead.data || storedRead.error) throw new Error("Le rendez-vous ne peut pas être contrôlé.");
-    if (isCalendarHolidayLabel(`${bookingRead.data.last_name} ${bookingRead.data.first_name}`)) {
-      throw new Error("Ce repère calendaire est exclu de la facturation.");
+    if (isAccountingExcludedMarker(`${bookingRead.data.last_name} ${bookingRead.data.first_name}`, `${bookingRead.data.access_notes ?? ""}`)) {
+      throw new Error("Cette ligne (jour off, indisponibilité, réunion ou jour férié) est exclue de Ma compta.");
     }
     const override = data.validation_status === undefined ? storedRead.data?.validation_status : data.validation_status;
     const automatic = await dayReview(context.supabase, { ...bookingRead.data, comments: `${bookingRead.data.access_notes ?? ""}` });
@@ -218,35 +220,35 @@ export const getAccountingCalendarAppointments = createServerFn({ method: "POST"
     }
 
     const { listTeamEvents } = await import("./google-calendar.server");
+    const { readAccountingRows } = await import("./accounting-review.server");
     const sliceMs = 31 * 86400000;
-    const rawEvents: Awaited<ReturnType<typeof listTeamEvents>>["events"] = [];
-    let calendarError = "";
+    const slices: { min: string; max: string }[] = [];
     for (let cursor = startMs; cursor < endMs; cursor += sliceMs) {
-      const sliceMin = new Date(cursor - 7200000).toISOString();
-      const sliceMax = new Date(Math.min(endMs, cursor + sliceMs) + 7200000).toISOString();
-      try {
-        const chunk = await listTeamEvents(sliceMin, sliceMax);
-        rawEvents.push(...chunk.events);
-        if (chunk.error && !calendarError) calendarError = chunk.error;
-      } catch {
-        calendarError = "Les rendez-vous Google Agenda ne peuvent pas être lus pour le moment.";
-      }
+      slices.push({
+        min: new Date(cursor - 7200000).toISOString(),
+        max: new Date(Math.min(endMs, cursor + sliceMs) + 7200000).toISOString(),
+      });
     }
-
-    const [{ data: existingBookings }, { data: windows }, { data: fiches }] = await Promise.all([
-      context.supabase
-        .from("bookings")
-        .select("id,calendar_event_id,starts_at,practitioner,status")
-        .is("purged_at", null)
-        .gte("starts_at", new Date(startMs - 86400000).toISOString())
-        .lt("starts_at", new Date(endMs + 86400000).toISOString())
-        .limit(5000),
+    const [sliceResults, existingRows, { data: windows }, { data: fiches }] = await Promise.all([
+      Promise.all(slices.map(slice =>
+        listTeamEvents(slice.min, slice.max).catch(() => ({
+          events: [] as Awaited<ReturnType<typeof listTeamEvents>>["events"],
+          error: "Les rendez-vous Google Agenda ne peuvent pas être lus pour le moment.",
+        })),
+      )),
+      readAccountingRows(context.supabase, new Date(startMs - 86400000).toISOString(), new Date(endMs + 86400000).toISOString()),
       context.supabase.from("availability_windows").select("id").eq("active", true).eq("kind", "indisponible"),
       context.supabase.from("team_patients").select("id,last_name,first_name,practitioner,record").limit(2000),
     ]);
+    const rawEvents: Awaited<ReturnType<typeof listTeamEvents>>["events"] = [];
+    let calendarError = "";
+    for (const chunk of sliceResults) {
+      rawEvents.push(...chunk.events);
+      if (chunk.error && !calendarError) calendarError = chunk.error;
+    }
 
     const localIds = new Set((windows ?? []).map(w => availabilityEventId(w.id)));
-    const linkedBookings = existingBookings ?? [];
+    const linkedBookings = existingRows;
     const savedFiches = (fiches ?? []) as unknown as SavedFicheRef[];
     const seen = new Set<string>();
     const events: AccountingCalendarAppointment[] = [];
@@ -258,6 +260,7 @@ export const getAccountingCalendarAppointments = createServerFn({ method: "POST"
       if (!e.start.dateTime) continue;
       if (isCalendarUnavailability(e.summary ?? "")) continue;
       if (isCalendarHolidayLabel(e.summary ?? "")) continue;
+      if (isAccountingExcludedMarker(e.summary ?? "", e.description ?? "")) continue;
       const uid = (e.iCalUID ?? "").split("@")[0] ?? "";
       if (localIds.has(e.id.split("_")[0] ?? "") || localIds.has(uid)) continue;
 
@@ -314,9 +317,8 @@ export const getAccountingCalendarAppointments = createServerFn({ method: "POST"
     }
 
     events.sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
-    const { readAccountingRows } = await import("./accounting-review.server");
-    const existingRows = await readAccountingRows(context.supabase, new Date(startMs - 86400000).toISOString(), new Date(endMs + 86400000).toISOString());
-    const reviews = classifyAccountingRows([...existingRows.map(b => ({ ...b, comments: `${b.access_notes ?? ""}` })), ...events.map(e => ({ ...e, id: `google:${e.calendarEventId}` }))]);
+    const billableExisting = existingRows.filter(b => !isAccountingExcludedMarker(`${b.last_name} ${b.first_name}`, `${b.access_notes ?? ""}`));
+    const reviews = classifyAccountingRows([...billableExisting.map(b => ({ ...b, comments: `${b.access_notes ?? ""}` })), ...events.map(e => ({ ...e, id: `google:${e.calendarEventId}` }))]);
     return { events: events.map(e => ({ ...e, validation_status: reviews[`google:${e.calendarEventId}`]?.validation ?? "À vérifier", review_reason: reviews[`google:${e.calendarEventId}`]?.reason ?? "" })), error: calendarError };
   });
 
@@ -345,6 +347,9 @@ export const importCalendarCareAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(d => importCalendarCareSchema.parse(d))
   .handler(async ({ data, context }) => {
+    if (isAccountingExcludedMarker(data.title || `${data.last_name} ${data.first_name}`, data.comments ?? "")) {
+      throw new Error("Cette ligne (jour off, indisponibilité, réunion ou jour férié) est exclue de Ma compta.");
+    }
     const { reviewCandidate: dayReview } = await import("./accounting-review.server");
     const review = await dayReview(context.supabase, { ...data, id: `google:${data.calendar_event_id}` });
     const validation = data.validation_status ?? review?.validation ?? "À vérifier";

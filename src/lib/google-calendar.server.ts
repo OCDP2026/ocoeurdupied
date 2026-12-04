@@ -107,7 +107,7 @@ async function list(calendarId: string, timeMin: string, timeMax: string, query?
 async function readCalendarSources(timeMin: string, timeMax: string, allowPartial: boolean, includeGreyTransparent = false) {
   const { listIcalEvents } = await import("./ical-calendar.server");
   const sources = await Promise.allSettled([
-    listIcalEvents(timeMin, timeMax),
+    listIcalEvents(timeMin, timeMax, allowPartial ? 6000 : 15000),
     list(TEAM_CALENDAR, timeMin, timeMax, undefined, false, includeGreyTransparent),
     list(HOLIDAYS, timeMin, timeMax),
     ...PRACTITIONER_CALENDARS.map(async (c) =>
@@ -157,12 +157,35 @@ export async function listEvents(timeMin: string, timeMax: string) {
   return (await readCalendarSources(timeMin, timeMax, false)).events;
 }
 
+const TEAM_EVENTS_CACHE_TTL_MS = 20_000;
+const teamEventsCache = new Map<string, { expiresAt: number; value: { events: CalEvent[]; error: string } }>();
+const teamEventsInFlight = new Map<string, Promise<{ events: CalEvent[]; error: string }>>();
+function clearTeamEventsCache() {
+  teamEventsCache.clear();
+}
 export async function listTeamEvents(timeMin: string, timeMax: string) {
-  return readCalendarSources(timeMin, timeMax, true, true);
+  const key = `${timeMin}|${timeMax}`;
+  const now = Date.now();
+  const cached = teamEventsCache.get(key);
+  if (cached && cached.expiresAt > now) return cached.value;
+  const pending = teamEventsInFlight.get(key);
+  if (pending) return pending;
+  const request = readCalendarSources(timeMin, timeMax, true, true)
+    .then(value => {
+      if (teamEventsCache.size >= 24) teamEventsCache.clear();
+      teamEventsCache.set(key, { expiresAt: Date.now() + TEAM_EVENTS_CACHE_TTL_MS, value });
+      return value;
+    })
+    .finally(() => {
+      teamEventsInFlight.delete(key);
+    });
+  teamEventsInFlight.set(key, request);
+  return request;
 }
 
 /** Idempotent mirror of a saved dated off window, never an extra patient reservation. */
 export async function syncAvailabilityWindow(practitioner:string,w:DatedWindow) {
+  clearTeamEventsCache();
   const calendarId=writeCalendarId(practitioner);if(!calendarId)throw new Error('Agenda introuvable.');
   const id=availabilityEventId(w.id), base=`${GATEWAY_URL}/calendars/${encodeURIComponent(calendarId)}/events`;
   const existing=await fetch(`${base}/${id}`,{headers:headers()});
@@ -180,6 +203,7 @@ export async function syncAvailabilityWindow(practitioner:string,w:DatedWindow) 
 }
 
 export async function insertEvent(practitioner: string, body: Record<string, unknown>) {
+  clearTeamEventsCache();
   // Each practitioner's bookings go to her dedicated sub-calendar.
   const calendarId = writeCalendarId(practitioner);
   if (!calendarId) throw new Error("Sous-agenda introuvable");
@@ -203,6 +227,7 @@ export async function patchEvent(
   eventId: string,
   body: Record<string, unknown>,
 ) {
+  clearTeamEventsCache();
   const calendarId = writeCalendarId(practitioner);
   if (!calendarId) throw new Error("Sous-agenda introuvable");
   const eventUrl = `${GATEWAY_URL}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`;
@@ -221,6 +246,7 @@ export async function patchEvent(
   await syncMirror(practitioner, eventId);
 }
 export async function copyMovedEvent(source:string,eventId:string,target:string,body:Record<string,unknown>) {
+  clearTeamEventsCache();
   const calendarId=writeCalendarId(source);
   if(!calendarId)throw new Error('Sous-agenda introuvable');
   const response=await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`,{headers:headers()});
@@ -232,6 +258,7 @@ export async function copyMovedEvent(source:string,eventId:string,target:string,
 }
 /** Admin-only purge of a cancelled booking's event; a missing event counts as already removed. */
 export async function deleteEvent(practitioner:string,eventId:string){
+  clearTeamEventsCache();
   const calendarId=writeCalendarId(practitioner);
   if(!calendarId)throw new Error('Sous-agenda introuvable');
   const response=await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`,{method:'DELETE',headers:headers()});
@@ -249,6 +276,7 @@ export async function searchCalendarEvents(query: string, practitioner?: string)
 }
 /** An atomic Google ownership transfer keeps the same time, notes, attendees and attachments. */
 export async function reassignCalendarEvent(source:string,target:string,eventId:string,expectedStart:string,expectedEnd:string,colorId:string) {
+  clearTeamEventsCache();
   const event=await getCalendarEvent(source,eventId);
   if(source===target||event.status==='cancelled'||isCalendarUnavailability(event.summary??'')||!event.start.dateTime||!event.end.dateTime)throw new Error('Ce rendez-vous ne peut pas être réattribué.');
   if(Date.parse(event.start.dateTime)!==Date.parse(expectedStart)||Date.parse(event.end.dateTime)!==Date.parse(expectedEnd))throw new Error('Le rendez-vous a changé. Rechargez l’agenda.');
@@ -279,6 +307,7 @@ export async function updateCalendarAppointment(
     colorId: string;
   },
 ) {
+  clearTeamEventsCache();
   const event = await getCalendarEvent(source, eventId);
   if (event.status === 'cancelled' || isCalendarUnavailability(event.summary ?? '') || !event.start.dateTime || !event.end.dateTime) {
     throw new Error('Ce rendez-vous ne peut pas être modifié.');
@@ -359,6 +388,7 @@ export async function updateCalendarAppointment(
   };
 }
 export async function repairReassignedCalendarEvent(target:string,eventId:string,colorId:string,expectedStart:string,expectedEnd:string) {
+  clearTeamEventsCache();
   const event=await getCalendarEvent(target,eventId);
   if(event.status==='cancelled'||Date.parse(event.start.dateTime??'')!==Date.parse(expectedStart)||Date.parse(event.end.dateTime??'')!==Date.parse(expectedEnd))throw new Error('Le rendez-vous transféré a changé. Rechargez l’agenda.');
   const description=[event.description,...((event.description??'').includes('[Coordonnées ÔCDP]')?[]:['[Coordonnées ÔCDP]\nRendez-vous réattribué par Admin.\n[Fin coordonnées ÔCDP]']),...((event.description??'').includes(CALENDAR_REASSIGNED_MARKER)?[]:[CALENDAR_REASSIGNED_MARKER])].filter(Boolean).join('\n\n');
@@ -374,6 +404,7 @@ export async function getCalendarEvent(practitioner: string, eventId: string): P
   return {...await r.json() as CalEvent,calendarId:id,practitioner};
 }
 export async function updateCalendarUnavailability(practitioner: string, eventId: string, start: string, end: string, expectedStart: string, expectedEnd: string, allDay=false) {
+  clearTeamEventsCache();
   const event=await getCalendarEvent(practitioner,eventId);
   if(allDay){
     if(!isCalendarUnavailability(event.summary??'') || event.status==='cancelled' || !event.start.date)throw new Error('Seules les indisponibilités peuvent être modifiées ici.');
