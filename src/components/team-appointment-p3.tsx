@@ -42,7 +42,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { formatUserErrorMessage, normalizeIsoDatetime } from '@/lib/user-error-message';
 import type { Patient } from '@/lib/anamnesis/model';
 import type { ExternalCalendarEvent } from '@/lib/patient-calendar';
-import { careOriginTitle } from '@/lib/care-duplicates';
+import { careOriginTitle, type CareOriginLabel } from '@/lib/care-duplicates';
 
 export type P3CardData = {
   kind: 'booking' | 'patient' | 'external';
@@ -63,7 +63,7 @@ export type P3CardData = {
   comment?: string | null;
   archived?: boolean;
   ficheACompleter?: boolean;
-  originLabel?: 'D' | 'S' | 'I';
+  originLabel?: CareOriginLabel;
   externalEvent?: ExternalCalendarEvent | undefined;
 };
 

@@ -15,6 +15,7 @@ export function normalizeIdentity(text: string): string[] {
 function norm(text: string) { return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); }
 const HOLIDAY_PHRASE = /\b(assomption|fete nationale|fetes? des peres|fetes? des meres|pentecote|lundi de pentecote|ascension|jour apres l ascension|fete du travail|toussaint|armistice|halloween|heure d hiver|heure d ete|nouvel an|jour de l an|paques|lundi de paques|dimanche de paques|vendredi saint|jeudi saint|epiphanie|saint sylvestre|saint nicolas|saint valentin|veille de noel|lendemain de noel|jour de noel|reveillon de noel)\b/;
 const EXACT_NOEL = /^(la veille de |le lendemain de |veille de |lendemain de |jour de |reveillon de |joyeux )?noel$/;
+const EXPLICIT_TEST_LABEL = /^(?:(?:test|tests)(?:\s+(?:test|tests|\d+|de\s+facturation|facturation|agenda|compta|rdv|email|verification|lovable|peggy|lucie|sophie|gsm|essai|a\s+completer))*|\d+\s+test(?:\s+\d+)*|(?:facturation|agenda|compta|rdv|verification)\s+(?:de\s+)?test(?:\s+(?:lovable|email|peggy|lucie|sophie|\d+))*|verification\s+lovable\s+test)$/;
 /** True when a label represents a Belgian public holiday, feast day, or calendar marker (never matches real names like Noelle). */
 export function isCalendarHolidayLabel(label: string): boolean {
   const cleaned = norm(label);
@@ -23,11 +24,13 @@ export function isCalendarHolidayLabel(label: string): boolean {
 }
 export function nonPatientReason(label: string, comments = ""): string | null {
   if (isCalendarHolidayLabel(label) || HOLIDAY_PHRASE.test(norm(comments))) return "Jour férié ou repère calendaire — hors facturation";
+  const labelNorm = norm(label.replace(/https?:\/\/\S+|[\w.+-]+@[\w.-]+/gi, ""));
   const text = norm(`${label} ${comments}`.replace(/https?:\/\/\S+|[\w.+-]+@[\w.-]+/gi, ""));
-  if (/\b(indisponibilite\w*|off|reunion|test\w*|teteauxpieds|halloween)\b/.test(text)
+  if (EXPLICIT_TEST_LABEL.test(labelNorm)) return "Repère de test — hors facturation";
+  if (/\b(indisponibilite\w*|off|reunion|teteauxpieds|halloween)\b/.test(text)
     || /\b(o ?cdp agenda|ocoeurdupied agenda|la toussaint|l armistice|heure d hiver)\b/.test(text)) return "Repère interne, annulation ou indisponibilité — hors facturation";
-  if (/^(doctor\s*anytime|doctoranytime)$/.test(norm(label)) || /^doctor\s*anytime$/.test(text)) return "DoctorAnytime sans identité patient";
-  if (/\b(conge\w*|vacances|anniversaire|personnel|personnelle|pause|courses|dentiste|coiffeur)\b/.test(norm(label))) return "Ligne personnelle — hors facturation";
+  if (/^(doctor\s*anytime|doctoranytime)$/.test(labelNorm) || /^doctor\s*anytime$/.test(text)) return "DoctorAnytime sans identité patient";
+  if (/\b(conge\w*|vacances|anniversaire|personnel|personnelle|pause|courses|dentiste|coiffeur)\b/.test(labelNorm)) return "Ligne personnelle — hors facturation";
   if (/\bannul\w*\b/.test(text)) return "Annulation — hors facturation";
   return null;
 }

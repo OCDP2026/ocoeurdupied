@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyAccountingRows, isCalendarHolidayLabel, normalizeIdentity, sameAccountingPatient, isRetainedCare } from "./accounting-review";
+import { classifyAccountingRows, isCalendarHolidayLabel, nonPatientReason, normalizeIdentity, sameAccountingPatient, isRetainedCare } from "./accounting-review";
 import { defaultAccount } from "./accounting";
 import { monthlyStatements } from "./accounting-statements";
 import { parseTimeTreeCsv } from "./timetree-import";
@@ -29,6 +29,29 @@ describe("nettoyage hors facturation", () => {
     expect(rows).toHaveLength(1);
   });
   it("conserve un vrai patient DoctorAnytime", () => expect(classifyAccountingRows([{ ...base, comments: "RDV DoctorAnytime avec Peggy" }])["a"]?.validation).toBe("OK"));
+  it.each([
+    { last_name: "Testa", first_name: "Maria", comments: "" },
+    { last_name: "Testelmans", first_name: "Jean", comments: "" },
+    { last_name: "Testaert", first_name: "Luc", comments: "" },
+    { last_name: "Testa", first_name: "", comments: "" },
+    { last_name: "Dupont", first_name: "Marie", comments: "Test au monofilament réalisé" },
+    { last_name: "Testaert", first_name: "Anne", comments: "test de sensibilité plantaire normal" },
+  ])("ne marque jamais Exclu un vrai patient ou commentaire clinique commençant par Test ($last_name $first_name)", ({ last_name, first_name, comments }) => {
+    expect(nonPatientReason(`${last_name} ${first_name}`.trim(), comments)).toBeNull();
+    expect(classifyAccountingRows([{ ...base, last_name, first_name, comments }])["a"]?.validation).toBe("OK");
+  });
+  it("conserve les vrais patients Test... et les notes cliniques contenant test dans l’import TimeTree", () => {
+    const csv = [
+      "Date;Heure;Praticienne;Nom;Prenom;Adresse;Commentaires",
+      "2026-10-15;09:00;Peggy;Testa;Maria;Cabinet;Soin complet",
+      "2026-10-15;10:00;Lucie;Testelmans;Jean;Cabinet;Test au monofilament normal",
+      "2026-10-15;11:00;Peggy;Testaert;Luc;Cabinet;Controle ongles",
+      "2026-10-15;12:00;Peggy;Dupont;Marie;Cabinet;test glycémie ok",
+    ].join("\n");
+    const rows = parseTimeTreeCsv(csv);
+    expect(rows).toHaveLength(4);
+    expect(rows.every(r => r.validationStatus === "OK")).toBe(true);
+  });
 });
 describe("identités et doublons conservateurs", () => {
   it("retire les titres, préfixes et accents", () => expect(normalizeIdentity("Ok Med Dr Mr Mme Mad P ch h Stéphanie VAN BUYTEN")).toEqual(["buyten", "stephanie", "van"]));

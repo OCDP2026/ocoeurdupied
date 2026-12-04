@@ -11,7 +11,13 @@ import { downloadTeamBlob } from '@/lib/team-exports';
 import { Printer } from 'lucide-react';
 import { printPatientDocument } from '@/lib/print-patient-document';
 import { saveBookingAccount } from '@/lib/team-accounts.functions';
-export function PatientCheckout({bookingId,location,practitioner,onSaved}:{bookingId:string;location:string;practitioner:string;onSaved?:()=>void}){
+const PAYMENT_METHODS: ReadonlyArray<{ value: 'cash' | 'payconiq' | 'transfer' | 'invoice'; label: string }> = [
+ { value: 'cash', label: 'Espèces' },
+ { value: 'payconiq', label: 'Bancontact / QR' },
+ { value: 'transfer', label: 'Virement' },
+ { value: 'invoice', label: 'Facture' },
+];
+export function PatientCheckout({bookingId,location,practitioner,compact=false,onSaved}:{bookingId:string;location:string;practitioner:string;compact?:boolean;onSaved?:()=>void}){
  const create=useServerFn(createPatientDocument),load=useServerFn(getPatientDocuments),mail=useServerFn(sendPatientDocumentEmail);
  const refreshPdf=useServerFn(refreshPatientDocumentPdf),link=useServerFn(getPatientDocumentLink);
  const saveAccount=useServerFn(saveBookingAccount);
@@ -65,9 +71,24 @@ export function PatientCheckout({bookingId,location,practitioner,onSaved}:{booki
   const popup=window.open('about:blank','_blank');if(popup)popup.opener=null;
   void action(async()=>{try{const {url}=await link({data:{id:d.id}});const wa=whatsappDocumentUrl(number,d.kind==='invoice'?'facture':'reçu',d.number,url);if(popup)popup.location.href=wa;else window.location.href=wa;setMessage('WhatsApp est ouvert avec le message et le lien du document : appuyez sur « Envoyer ».');}catch(e){popup?.close();throw e;}});
  }
- return <section id="facturation" className="patient-checkout-block grid min-w-0 gap-4 border-t border-border pt-4"><h3 className="text-lg font-semibold">Encaissement &amp; documents</h3>{careDateLabel&&<p className="text-sm text-muted-foreground">Soin du <strong>{careDateLabel}</strong> (enregistré dans Ma compta sur <strong>{careMonthLabel}</strong>)</p>}<div className="patient-checkout-grid grid min-w-0 gap-3 sm:grid-cols-2"><Field label="Montant de la prestation (€)"><input className="input w-full min-w-0" type="number" min="0" step="0.01" value={amount} onChange={e=>setAmount(Number(e.target.value))}/></Field><Field label="Frais de stationnement (€)"><input className="input w-full min-w-0" type="number" min="0" step="0.01" value={parking} onChange={e=>setParking(Number(e.target.value))}/></Field><Field label="Moyen de paiement"><select className="input w-full min-w-0" value={method} onChange={e=>{const v=e.target.value;if(v==='cash'||v==='payconiq'||v==='transfer'||v==='invoice'){setMethod(v);}}}><option value="cash">Espèces / Cash</option><option value="payconiq">Bancontact / QR / en ligne</option><option value="transfer">Virement</option><option value="invoice">Facture</option></select></Field><Field label="Document"><label className="flex min-h-12 items-center gap-2"><input type="checkbox" checked={kind!=='none'} onChange={e=>setKind(e.target.checked?(method==='invoice'?'invoice':'receipt'):'none')}/>Reçu / Facture patient</label><select disabled={kind==='none'} className="input w-full min-w-0" value={kind} onChange={e=>{const v=e.target.value;if(v==='none'||v==='invoice'||v==='receipt'){setKind(v);if(method==='invoice'&&v!=='invoice')setMethod('transfer');}}}><option value="none">Aucun</option><option value="invoice">Facture</option><option value="receipt">Reçu</option></select></Field></div>{!isSophieCare&&<label className="flex min-h-11 items-center gap-2 rounded-md border border-border bg-secondary/60 px-3 py-2 text-sm font-medium"><input type="checkbox" checked={collectedBySophie} onChange={e=>setCollectedBySophie(e.target.checked)}/><span>Encaissé chez Sophie (-80 % sur la part ÔCDP)</span></label>}<div className="grid gap-1 text-sm"><p className="font-semibold">Total encaissé : {(amount+parking).toFixed(2).replace('.',',')} €</p>{!isSophieCare&&<p className="text-muted-foreground">Brut : {euros(previewAccount.amount_cents)} · Part ÔCDP ({collectedBySophie?'-80 %':chargeMode==='fixed'?'fixe':`${commissionPercent} %`}) : <strong>{euros(previewPartOcdp)}</strong> · Net praticienne : <strong>{euros(previewNet)}</strong></p>}</div>
- {kind!=='none'&&<details><summary className="font-semibold">Coordonnées de l’émettrice indépendante</summary><div className="grid gap-3 py-3">{([['name','Nom complet'],['address','Adresse professionnelle'],['bce','Numéro BCE'],['iban','Compte bancaire'],['tax','Régime TVA / mention légale confirmée']] as const).map(([key,label])=><Field label={label} key={key}><input className="input" value={issuer[key]} onChange={e=>setIssuer({...issuer,[key]:e.target.value})}/></Field>)}</div></details>}
- <Button variant="medical" disabled={busy} onClick={()=>void action(async()=>{
+ return <section id={compact?undefined:'facturation'} className={`patient-checkout-block grid min-w-0 gap-4${compact?'':' border-t border-border pt-4'}`}>
+  {!compact&&<h3 className="text-lg font-semibold">Encaissement &amp; documents</h3>}
+  {careDateLabel&&<p className="text-sm text-muted-foreground">Soin du <strong>{careDateLabel}</strong> (Ma compta : <strong>{careMonthLabel}</strong>)</p>}
+  <Field label="Montant du soin (€)">
+   <input className="input checkout-amount-input w-full min-w-0" type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={e=>setAmount(Number(e.target.value))}/>
+  </Field>
+  <div className="grid gap-2" role="group" aria-label="Moyen de paiement">
+   <span className="text-sm font-semibold">Moyen de paiement</span>
+   <div className="checkout-method-grid">
+    {PAYMENT_METHODS.map(option=><button key={option.value} type="button" className={`checkout-method-btn${method===option.value?' is-selected':''}`} aria-pressed={method===option.value} onClick={()=>{setMethod(option.value);if(option.value==='invoice'&&kind==='receipt')setKind('invoice');}}>{option.label}</button>)}
+   </div>
+  </div>
+  {!isSophieCare&&<label className="checkout-ocdp-toggle"><input type="checkbox" checked={collectedBySophie} onChange={e=>setCollectedBySophie(e.target.checked)}/><span>Encaissé chez OCDP (-80 % sur la part ÔCDP)</span></label>}
+  <div className="checkout-summary-box">
+   <p className="text-base font-bold">Total encaissé : {(amount+parking).toFixed(2).replace('.',',')} €</p>
+   {!isSophieCare&&<p className="text-sm text-muted-foreground">Brut : {euros(previewAccount.amount_cents)} · Part ÔCDP ({collectedBySophie?'-80 %':chargeMode==='fixed'?'fixe':`${commissionPercent} %`}) : <strong>{euros(previewPartOcdp)}</strong> · Net praticienne : <strong>{euros(previewNet)}</strong></p>}
+  </div>
+  <Button variant="medical" className="checkout-submit-btn" disabled={busy} onClick={()=>void action(async()=>{
   if(!Number.isFinite(amount)||!Number.isFinite(parking)||amount<0||parking<0)throw new Error('Renseignez des montants positifs.');
   if(kind==='none'){
    const saved=await saveAccount({data:{booking_id:bookingId,amount_cents:Math.round(amount*100),parking_cents:Math.round(parking*100),charge_mode:chargeMode,commission_percent:commissionPercent,rent_cents:rentCents,payment_method:method,collected_by_sophie:!isSophieCare&&collectedBySophie,validation_status:'OK',performed:true}});
@@ -76,5 +97,17 @@ export function PatientCheckout({bookingId,location,practitioner,onSaved}:{booki
   else{const d=await create({data:{bookingId,kind,amount:Math.round(amount*100),parking:Math.round(parking*100),method,collectedBySophie:!isSophieCare&&collectedBySophie,issuer}});await refresh();await download(d);setMessage(`PDF numéroté archivé dans le dossier privé${careMonthLabel?` (Ma compta : ${careMonthLabel})`:''}.`);}
  onSaved?.();
  })}>{busy?'Veuillez patienter…':method==='invoice'?'Créer la facture':'Valider l’encaissement'}</Button>
- <ul className="grid gap-3">{docs.map(d=><li key={d.id} className="border-b border-border pb-3"><p className="font-semibold">{d.kind==='invoice'?'Facture':'Reçu'} · {d.number}</p><p className="text-sm">Destinataire : {d.snapshot.recipient.nom} {d.snapshot.recipient.prenom}</p><div className="billing-document-actions"><Button variant="medicalOutline" disabled={busy||!d.storage_path} onClick={()=>void action(()=>printPatientDocument(d.storage_path))}><Printer />{d.kind==='invoice'?'Imprimer la facture':'Imprimer le reçu'}</Button><Button variant="medicalOutline" disabled={busy} onClick={()=>void action(()=>download(d))}>Télécharger PDF</Button><Button variant="medicalOutline" disabled={busy} onClick={()=>void action(async()=>{await refreshPdf({data:{id:d.id}});await refresh();setMessage('Présentation actualisée avec le logo. Numéro et montants conservés, ancien PDF conservé.');})}>Actualiser le PDF avec le logo</Button><Button variant="medicalOutline" disabled={busy||!d.snapshot.recipient.email} onClick={()=>void action(async()=>{await mail({data:{id:d.id,requestId:crypto.randomUUID()}});setMessage('E-mail envoyé avec un lien personnel sans expiration automatique.');})}>Envoyer par E-mail</Button><Button variant="medicalOutline" disabled={busy||!d.snapshot.recipient.tel} onClick={()=>whatsapp(d)}>Envoyer par WhatsApp</Button></div></li>)}</ul>{message&&<p role="status">{message}</p>}</section>;
+ {message&&<p role="status" className="checkout-status-msg">{message}</p>}
+ <details className="checkout-extra-details" open={kind!=='none'||parking>0||undefined}>
+  <summary>Stationnement, reçu ou facture PDF (optionnel)</summary>
+  <div className="grid gap-3 pt-3">
+   <Field label="Frais de stationnement (€)"><input className="input w-full min-w-0" type="number" inputMode="decimal" min="0" step="0.01" value={parking} onChange={e=>setParking(Number(e.target.value))}/></Field>
+   <Field label="Document patient">
+    <label className="flex min-h-12 items-center gap-2"><input type="checkbox" className="size-5 shrink-0" checked={kind!=='none'} onChange={e=>setKind(e.target.checked?(method==='invoice'?'invoice':'receipt'):'none')}/>Reçu / Facture patient</label>
+    <select disabled={kind==='none'} className="input w-full min-w-0" value={kind} onChange={e=>{const v=e.target.value;if(v==='none'||v==='invoice'||v==='receipt'){setKind(v);if(method==='invoice'&&v!=='invoice')setMethod('transfer');}}}><option value="none">Aucun</option><option value="invoice">Facture</option><option value="receipt">Reçu</option></select>
+   </Field>
+   {kind!=='none'&&<details><summary className="font-semibold">Coordonnées de l’émettrice indépendante</summary><div className="grid gap-3 py-3">{([['name','Nom complet'],['address','Adresse professionnelle'],['bce','Numéro BCE'],['iban','Compte bancaire'],['tax','Régime TVA / mention légale confirmée']] as const).map(([key,label])=><Field label={label} key={key}><input className="input" value={issuer[key]} onChange={e=>setIssuer({...issuer,[key]:e.target.value})}/></Field>)}</div></details>}
+  </div>
+ </details>
+ {!!docs.length&&<ul className="grid gap-3">{docs.map(d=><li key={d.id} className="border-b border-border pb-3"><p className="font-semibold">{d.kind==='invoice'?'Facture':'Reçu'} · {d.number}</p><p className="text-sm">Destinataire : {d.snapshot.recipient.nom} {d.snapshot.recipient.prenom}</p><div className="billing-document-actions"><Button variant="medicalOutline" disabled={busy||!d.storage_path} onClick={()=>void action(()=>printPatientDocument(d.storage_path))}><Printer />{d.kind==='invoice'?'Imprimer la facture':'Imprimer le reçu'}</Button><Button variant="medicalOutline" disabled={busy} onClick={()=>void action(()=>download(d))}>Télécharger PDF</Button><Button variant="medicalOutline" disabled={busy} onClick={()=>void action(async()=>{await refreshPdf({data:{id:d.id}});await refresh();setMessage('Présentation actualisée avec le logo. Numéro et montants conservés, ancien PDF conservé.');})}>Actualiser le PDF avec le logo</Button><Button variant="medicalOutline" disabled={busy||!d.snapshot.recipient.email} onClick={()=>void action(async()=>{await mail({data:{id:d.id,requestId:crypto.randomUUID()}});setMessage('E-mail envoyé avec un lien personnel sans expiration automatique.');})}>Envoyer par E-mail</Button><Button variant="medicalOutline" disabled={busy||!d.snapshot.recipient.tel} onClick={()=>whatsapp(d)}>Envoyer par WhatsApp</Button></div></li>)}</ul>}</section>;
 }

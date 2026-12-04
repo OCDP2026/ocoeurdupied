@@ -18,6 +18,7 @@ import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { classifyAccountingRows, isRetainedCare, validationOptions, type AccountingValidation } from '@/lib/accounting-review';
 import { monthlyStatements } from '@/lib/accounting-statements';
 import { AccountingMonthlyStatements } from './accounting-monthly-statements';
+import { AccountingMobileList } from './accounting-mobile-list';
 
 type AccountingData = Awaited<ReturnType<typeof getAccountingBookings>>;
 type Booking = AccountingData["bookings"][number];
@@ -142,7 +143,7 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
     return listRows.map(b => {
       const a = accounts[b.id] ?? accountDraft(b.location, undefined, b.starts_at);
       const retained = isRetainedCare(a);
-      const modeLabel = a.collected_by_sophie ? "Encaissé chez Sophie (-80 %)" : a.charge_mode === "fixed" ? "Loyer fixe" : "Commission";
+      const modeLabel = a.collected_by_sophie ? "Encaissé chez OCDP (-80 %)" : a.charge_mode === "fixed" ? "Loyer fixe" : "Commission";
       const rateCell = a.collected_by_sophie ? -80 : a.charge_mode === "fixed" ? "" : a.commission_percent;
       return [b.id, date.format(new Date(b.starts_at)), `${b.last_name} ${b.first_name}`, b.practitioner, a.care_location ?? b.location, a.validation_status, retained ? "Oui" : "Non", (a.amount_cents / 100).toFixed(2), modeLabel, rateCell, (retained ? chargeCents(a) / 100 : 0).toFixed(2), (retained ? netPractitionerCents(a) / 100 : 0).toFixed(2), paymentMethodLabel(a.payment_method), b.address];
     });
@@ -304,7 +305,7 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
             const id = String(r[0]); if (!listRows.some(b => b.id === id)) throw new Error();
             const numeric = (v: unknown) => { const n = Number(String(v).replace(",", ".")); if (!Number.isFinite(n) || n < 0) throw new Error(); return n; };
             const modeCell = String(r[8] ?? "");
-            const collectedBySophie = /encaiss[eé]\s+chez\s+sophie/i.test(modeCell) || String(r[9] ?? "").trim() === "-80";
+            const collectedBySophie = /encaiss[eé]\s+chez\s+(?:sophie|o?cdp|ôcdp)/i.test(modeCell) || String(r[9] ?? "").trim() === "-80";
             const mode = modeCell === "Loyer fixe" ? "fixed" as const : "percentage" as const;
             const amount = Math.round(numeric(r[7]) * 100); const rate = mode === "fixed" ? 0 : collectedBySophie ? 20 : numeric(r[9]);
             if (rate > 100 || amount > 10000000) throw new Error();
@@ -416,6 +417,14 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
       </section>}
       <AccountingMonthlyStatements rows={monthlyStatements(shown, accounts)} />
       <div className="accounting-list-heading"><h3>Soins et rendez-vous de la période</h3><span>{completed.length} réalisé{completed.length > 1 ? "s" : ""} · {listRows.length} affiché{listRows.length > 1 ? "s" : ""}</span></div>
+      <AccountingMobileList
+        bookings={listRows}
+        accounts={accounts}
+        adminView={!selectedName}
+        highlightedBookingId={highlightedBookingId}
+        onSavedAccount={(id, draft) => setAccounts(previous => ({ ...previous, [id]: draft }))}
+        onRefresh={() => { void refresh(); onAppointmentsChanged?.(); }}
+      />
       <div className="accounting-card-list">
         {!listRows.length && <p className="accounting-empty">Aucun rendez-vous sur cette période.</p>}
         {listRows.map(b => <AccountCard key={b.id} booking={b} value={accounts[b.id] ?? accountDraft(b.location)} highlighted={highlightedBookingId === b.id} onSaved={draft => setAccounts(previous => ({ ...previous, [b.id]: draft }))} adminView={!selectedName} onRefresh={() => { void refresh(); onAppointmentsChanged?.(); }} />)}
@@ -507,7 +516,7 @@ function AccountCard({ booking: b, value, highlighted, onSaved, onRefresh, admin
       <Label>Part ÔCDP<select className="input" value={draft.charge_mode} disabled={busy} onChange={event => { const next: AccountDraft = { ...draft, charge_mode: event.target.value === "fixed" ? "fixed" : "percentage" }; setDraft(next); onSaved(next); }}><option value="percentage">Commission (%)</option><option value="fixed">Commission fixe / loyer (€)</option></select></Label>
       <Label>{draft.charge_mode === "percentage" ? "Commission (%)" : "Commission fixe / loyer (€)"}<Input aria-label={`Commission ou loyer pour ${b.last_name}`} type="number" min="0" max={draft.charge_mode === "percentage" ? 100 : undefined} step="0.01" value={draft.charge_mode === "percentage" ? draft.commission_percent : draft.rent_cents / 100} disabled={busy} onChange={event => { const n = Number(event.target.value); const next = { ...draft, ...(draft.charge_mode === "percentage" ? { commission_percent: Number.isFinite(n) && n >= 0 ? Math.min(100, n) : 0 } : { rent_cents: Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : 0 }) }; setDraft(next); onSaved(next); setMessage("Commission modifiée — enregistrez les montants."); }} /></Label>
     </div>
-    {!isSophieCare && <label className="accounting-collected-sophie"><input type="checkbox" disabled={busy} checked={Boolean(draft.collected_by_sophie)} onChange={event => { const next = { ...draft, collected_by_sophie: event.target.checked }; setDraft(next); onSaved(next); void persist(next, event.target.checked ? "Encaissement chez Sophie (-80 %) enregistré." : "Encaissement praticienne (+20 %) enregistré."); }} /><span>Encaissé chez Sophie (-80 % sur la part ÔCDP)</span></label>}
+    {!isSophieCare && <label className="accounting-collected-sophie"><input type="checkbox" disabled={busy} checked={Boolean(draft.collected_by_sophie)} onChange={event => { const next = { ...draft, collected_by_sophie: event.target.checked }; setDraft(next); onSaved(next); void persist(next, event.target.checked ? "Encaissement chez OCDP (-80 %) enregistré." : "Encaissement praticienne (+20 %) enregistré."); }} /><span>Encaissé chez OCDP (-80 % sur la part ÔCDP)</span></label>}
     {b.review_reason && <p className="text-sm text-muted-foreground">{b.review_reason}{draft.review_override ? " · Validation manuelle appliquée" : ""}</p>}
     <div className="accounting-split"><span>Part ÔCDP{draft.collected_by_sophie && !isSophieCare ? " (-80 %)" : ""} : <strong>{euros(charge)}</strong></span><span>Net praticienne : <strong>{euros(netAmount)}</strong></span></div>
     <label className={`accounting-performed${future || draft.validation_status !== "OK" ? " is-locked" : draft.performed ? " is-active is-checked" : " is-active"}`}><input aria-label={`Soin réalisé pour ${b.last_name}`} type="checkbox" disabled={future || busy || draft.validation_status !== "OK"} checked={isRetainedCare(draft)} onChange={event => togglePerformed(event.target.checked)} /><span><strong>Soin réalisé</strong>{draft.validation_status !== "OK" ? " · hors totaux, validation OK requise" : future ? " (disponible le jour du RDV)" : busy ? " · enregistrement…" : draft.performed ? " · compté dans les totaux ✓" : " · cliquer pour valider ce soin"}</span></label>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { careOriginLabel, consolidateBookedCare } from './care-duplicates';
+import { careOriginLabel, careOriginTitle, consolidateBookedCare } from './care-duplicates';
 
 const base = {
   id: 'one', status: 'confirmed', practitioner: 'Peggy',
@@ -33,10 +33,16 @@ describe('regroupement des rendez-vous', () => {
     expect(consolidateBookedCare([{ ...base, birth_date: '1980-01-01' }, { ...base, id: 'other', birth_date: '1981-01-01' }])).toHaveLength(2);
   });
 
-  it('affiche D, S ou I selon la provenance', () => {
+  it('affiche I, D, S ou T et leurs libellés exacts selon la provenance', () => {
     expect(careOriginLabel({ origin: 'doctoranytime', referral: null })).toBe('D');
     expect(careOriginLabel({ origin: 'site', referral: null })).toBe('S');
     expect(careOriginLabel({ origin: 'internal', referral: null })).toBe('I');
+    expect(careOriginLabel({ origin: 'timetree', referral: null })).toBe('T');
+    expect(careOriginLabel({ origin: 'internal', referral: 'Import TimeTree' })).toBe('T');
     expect(careOriginLabel({ origin: null, referral: 'Doctoranytime' })).toBe('D');
+    expect(careOriginTitle('I')).toBe('Import interne');
+    expect(careOriginTitle('D')).toBe('Doctoranytime');
+    expect(careOriginTitle('S')).toBe('Site');
+    expect(careOriginTitle('T')).toBe('TimeTree');
   });
 });

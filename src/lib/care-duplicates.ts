@@ -1,6 +1,7 @@
 import { realBirthDate, samePatientIdentity } from './patient-identity';
 
-export type CareOrigin = 'doctoranytime' | 'site' | 'internal';
+export type CareOrigin = 'doctoranytime' | 'site' | 'internal' | 'timetree';
+export type CareOriginLabel = 'D' | 'S' | 'I' | 'T';
 
 export type MergeableBooking = {
   id: string;
@@ -21,18 +22,21 @@ export type MergeableBooking = {
 };
 
 export function careOrigin(booking: { origin?: string | null | undefined; referral?: string | null | undefined }): CareOrigin {
-  if (booking.origin === 'doctoranytime' || booking.origin === 'site' || booking.origin === 'internal') return booking.origin;
-  if (booking.referral?.trim().toLowerCase() === 'doctoranytime') return 'doctoranytime';
+  const ref = booking.referral?.trim().toLowerCase() ?? '';
+  if (booking.origin === 'doctoranytime' || ref === 'doctoranytime') return 'doctoranytime';
+  if (booking.origin === 'site') return 'site';
+  if (booking.origin === 'timetree' || ref === 'import timetree') return 'timetree';
+  if (booking.origin === 'internal') return 'internal';
   return 'internal';
 }
 
-export function careOriginLabel(booking: { origin?: string | null | undefined; referral?: string | null | undefined }): 'D' | 'S' | 'I' {
+export function careOriginLabel(booking: { origin?: string | null | undefined; referral?: string | null | undefined }): CareOriginLabel {
   const origin = careOrigin(booking);
-  return origin === 'doctoranytime' ? 'D' : origin === 'site' ? 'S' : 'I';
+  return origin === 'doctoranytime' ? 'D' : origin === 'site' ? 'S' : origin === 'timetree' ? 'T' : 'I';
 }
 
-export function careOriginTitle(label: 'D' | 'S' | 'I'): string {
-  return label === 'D' ? 'Doctoranytime' : label === 'S' ? 'Réservation sur le site' : 'Apport interne encodé par l’équipe';
+export function careOriginTitle(label: CareOriginLabel): string {
+  return label === 'D' ? 'Doctoranytime' : label === 'S' ? 'Site' : label === 'T' ? 'TimeTree' : 'Import interne';
 }
 
 export function isRawDoctoranytimeText(value: string | null | undefined): boolean {

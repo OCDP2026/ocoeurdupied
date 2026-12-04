@@ -1,7 +1,7 @@
 import { CABINET_BLOCK_MINUTES, DOMICILE_BLOCK_MINUTES, timeToMinutes } from './booking-rules';
 import { agendaTitle } from './appointment-title';
 import { withoutLiveCalendarDuplicates, type CalendarBooking, type CalendarHistory, type ExternalCalendarEvent } from './patient-calendar';
-import { careOriginLabel, careOriginTitle, consolidateBookedCare, isRawDoctoranytimeText, sameBookedCare } from './care-duplicates';
+import { careOriginLabel, careOriginTitle, consolidateBookedCare, isRawDoctoranytimeText, sameBookedCare, type CareOriginLabel } from './care-duplicates';
 import { splitExternalPatientName } from './external-event-fiche';
 
 export type AgendaTone = 'sophie' | 'peggy' | 'lucie' | 'off' | 'grey' | 'central';
@@ -24,7 +24,7 @@ export type AgendaItem = {
   bookingId?: string;
   historyId?: string;
   external?: ExternalCalendarEvent;
-  originLabel?: 'D' | 'S' | 'I';
+  originLabel?: CareOriginLabel;
   originTitle?: string;
 };
 
