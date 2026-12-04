@@ -117,7 +117,7 @@ export function PhotoPicker({ label, photos, onChange, max = 4, titles }: { labe
       const p = at(i);
       if (p) return photoCard(p, i, t);
       return (
-        <label key={`vide-${i}`} className="photo-slot-tile no-print">
+        <label key={`vide-${i}`} className="photo-slot-tile no-print" aria-label={`${label} — ${t}`}>
           <PhotoViewGuide slot={i}/>
           <span className="photo-slot-cta"><Camera size={12}/>Photo</span>
           <input type="file" accept="image/*" capture="environment" disabled={checking} className="hidden" onChange={(e) => { void add(e.target.files, i); e.target.value = ''; }} />
@@ -126,7 +126,7 @@ export function PhotoPicker({ label, photos, onChange, max = 4, titles }: { labe
     };
     if (titles.length === 16) {
       return (
-        <div className="space-y-2">
+        <div className="photo-stage-section space-y-2" aria-label={label}>
           <div className="flex items-center justify-between">
             <span className="text-sm font-semibold">{label}</span>
             <span className="text-xs text-muted-foreground">{photos.length}/{max}</span>

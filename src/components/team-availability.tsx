@@ -67,11 +67,11 @@ export function TeamAvailability({ admin, userId, selectedMember, initialWindowI
   }
   return <section className="team-availability grid gap-4">
     <h2 className="text-2xl font-semibold">{title}</h2>
-    <div className="availability-member-controls" role="group" aria-label="Praticiennes affichées">{members.map(m=><Button key={m.id} variant="ghost" aria-pressed={selected.includes(m.id)} className="planning-person" data-person={m.display_name.toLowerCase()} onClick={()=>{
+    <details className="availability-team-filter" open={admin}><summary>Consulter les horaires de l’équipe</summary><div className="availability-member-controls" role="group" aria-label="Praticiennes affichées">{members.map(m=><Button key={m.id} variant="ghost" aria-pressed={selected.includes(m.id)} className="planning-person" data-person={m.display_name.toLowerCase()} onClick={()=>{
       setSelected(s=>s.includes(m.id)?s.length>1?s.filter(x=>x!==m.id):s:[...s,m.id]);
       if(canEdit(m.id)&&!editing)setMember(m.id);setMessage('');
     }}>{m.display_name}</Button>)}{admin&&<Button variant="medicalOutline" aria-pressed={selected.length===members.length} onClick={()=>setSelected(members.map(m=>m.id))}>Toute l’équipe</Button>}
-    </div>
+    </div></details>
     {members.length>0&&canEdit(member)&&<form id="availability-editor" className="availability-editor grid gap-3" onSubmit={async e=>{
       e.preventDefault();if(saving||!member||!canEdit(member))return;
       if(!start||!end||end<=start){setMessage('L’heure de fin doit être après l’heure de début.');return;}
@@ -91,7 +91,7 @@ export function TeamAvailability({ admin, userId, selectedMember, initialWindowI
         <label className="grid gap-1" htmlFor="availability-exception">{offEditor?'Date de l’indisponibilité':'Date exceptionnelle (facultative)'}<Input id="availability-exception" type="date" required={offEditor&&!(editing&&!date)} value={date} onChange={e=>setDate(e.target.value)}/></label></div>
         <div className="availability-time-row"><Button type="button" variant="medicalOutline" onClick={()=>{setStart('08:30');setEnd('13:00');}}>Matin</Button><Button type="button" variant="medicalOutline" onClick={()=>{setStart('13:00');setEnd('18:00');}}>Après-midi</Button><Button type="button" variant="medicalOutline" onClick={()=>{setStart('00:00');setEnd('23:59');setKind('indisponible');}}>Journée off</Button><label htmlFor="availability-start">Début<Input id="availability-start" required type="time" step={60} value={start} onChange={e=>setStart(e.target.value)}/></label><label htmlFor="availability-end">Fin<Input id="availability-end" required type="time" step={60} value={end} onChange={e=>setEnd(e.target.value)}/></label></div>
         <Label htmlFor="availability-kind">Type de plage</Label><select id="availability-kind" value={kind} onChange={e=>setKind(e.target.value)}>{Object.entries(kinds).map(([k,label])=><option key={k} value={k}>{label}</option>)}</select>
-        {['domicile','flexible','indisponible'].includes(kind)&&<fieldset className="availability-sectors"><legend>{kind==='indisponible'?'Zones concernées (aucune cochée : tous les lieux)':'Secteurs de tournée (aucun coché : tous)'}</legend>{homeSectors.map(s=><label key={s.slug}><input type="checkbox" checked={sectors.includes(s.slug)} onChange={e=>setSectors(e.target.checked?[...sectors,s.slug]:sectors.filter(x=>x!==s.slug))}/><span>{s.name}</span></label>)}</fieldset>}
+        {['domicile','flexible','indisponible'].includes(kind)&&<fieldset className="availability-sectors"><legend>{kind==='indisponible'?'Zones concernées (aucune cochée : tous les lieux)':'Secteurs de tournée (aucun coché : tous)'}</legend>{homeSectors.map(s=><label key={s.slug} title={s.name}><input type="checkbox" aria-label={s.name} checked={sectors.includes(s.slug)} onChange={e=>setSectors(e.target.checked?[...sectors,s.slug]:sectors.filter(x=>x!==s.slug))}/><span>{s.name.split(' (')[0]}</span></label>)}</fieldset>}
       </fieldset>
       <div className="flex flex-wrap gap-2"><Button variant="medical" type="submit" disabled={saving}>{saving?'Enregistrement…':editing?'Enregistrer les modifications':offEditor?'Enregistrer l’indisponibilité':'Enregistrer la plage'}</Button>{editing&&<Button variant="medicalOutline" type="button" disabled={saving} onClick={resetForm}><X className="size-4"/>Annuler</Button>}</div>
     </form>}

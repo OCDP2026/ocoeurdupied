@@ -14,7 +14,7 @@ export function AccountingMonthlyStatements({ rows }: { rows: MonthlyStatement[]
   if (!rows.length) return null;
   return <section className="grid gap-3" aria-label="Relevés mensuels par praticienne">
     <h3 className="font-semibold">Relevés mensuels par praticienne</h3>
-    <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>{["Mois / praticienne", "Soins retenus", "Total brut", "Commission", "Net", "Relevé"].map(h => <th className="border-b border-border p-2" key={h}>{h}</th>)}</tr></thead>
+    <div className="accounting-statements-scroll" role="region" aria-label="Tableau des relevés mensuels" tabIndex={0}><table className="accounting-statements-table w-full text-left text-sm"><thead><tr>{["Mois / praticienne", "Soins retenus", "Total brut", "Commission", "Net", "Relevé"].map(h => <th className="border-b border-border p-2" key={h}>{h}</th>)}</tr></thead>
       <tbody>{rows.map(row => {
         const key = `${row.month}-${row.practitioner}`;
         const cells = [monthLabel(row.month), row.practitioner, row.count, (row.gross / 100).toFixed(2), (row.commission / 100).toFixed(2), (row.net / 100).toFixed(2)];

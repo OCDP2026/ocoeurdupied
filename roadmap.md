@@ -261,6 +261,13 @@
 
 - Vérifié : 67 tests réussis ; comptes complets d’octobre/novembre relus, sauvegarde de type/tarif/validation et exclusion d’un doublon sur un compte fictif puis restauration exacte ; relevés mensuels et affichage PC contrôlés. Aucun compte patient réel modifié. Non publié.
 
+## Demande du 4 décembre — cinq affichages compacts
+- [x] Période sur une ligne et relevés lisibles sans mots coupés.
+- [x] Factures et reçus en lignes, détails et actions conservés.
+- [x] Vue praticienne épurée et zones compactes sans changer les droits.
+- [x] Photos gauche/droite côte à côte, avant/après séparés.
+- [x] Vérifier les cinq affichages dans l’espace connecté sur téléphone et ordinateur : périodes alignées à 390/636/1280 px, exports sans coupure, documents en lignes et actions accessibles, filtres praticiennes repliés, 16 emplacements avant et après côte à côte. 138 tests réussis ; aucun dossier modifié, non publié.
+
 ## Demande du 4 décembre — Ma compta, jours fériés et encaissement (-80 %)
 - [x] Grille 2×2 des 4 encadrés sur mobile sans débordement ni chevauchement.
 - [x] Alignement des champs de période et accordéon CSV/Excel placé en haut de la gestion Ma compta.

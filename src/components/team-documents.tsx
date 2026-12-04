@@ -36,7 +36,8 @@ export function TeamDocuments({ admin,selectedName }: { admin: boolean;selectedN
     {rows === null ? <p>Chargement des factures…</p> : <p className="text-sm text-muted-foreground">{shown.length} document(s){query ? ` pour « ${query} »` : ''}</p>}
     <ul className="billing-documents">{shown.map(r => <li key={r.id} className="billing-document">
       <div className="billing-document-head"><span className={`billing-kind billing-kind-${r.kind}`}><FileText className="size-4" />{r.kind === 'invoice' ? 'Facture' : 'Reçu'}</span><span className="text-sm text-muted-foreground">{r.number}</span></div>
-      <p className="billing-document-name">{r.lastName.toUpperCase()} {r.firstName}</p>
+      <div className="billing-document-summary"><p className="billing-document-name">{r.lastName.toUpperCase()} {r.firstName}</p><span>{day(r.careDate)} · {r.practitioner}</span><strong>{euros(r.totalCents)}</strong></div>
+      <details className="billing-document-details"><summary>Détails et actions</summary>
       <dl className="billing-document-facts"><div><dt>Naissance</dt><dd>{day(r.birthDate)}</dd></div><div><dt>Soin</dt><dd>{day(r.careDate)}</dd></div><div><dt>Praticienne</dt><dd>{r.practitioner || '—'}</dd></div><div><dt>Montant</dt><dd><strong>{euros(r.totalCents)}</strong></dd></div><div><dt>Paiement</dt><dd>{methods[r.paymentMethod] ?? r.paymentMethod}</dd></div></dl>
       <div className="billing-document-actions">
         <Button variant="medical" size="sm" disabled={!!busy} onClick={() => void run(r.id, async () => { await download(r); return `${r.number} téléchargé.`; })}><Download />PDF</Button>
@@ -44,7 +45,7 @@ export function TeamDocuments({ admin,selectedName }: { admin: boolean;selectedN
         <Button variant="medicalOutline" size="sm" disabled={!!busy || !r.email} onClick={() => void run(r.id, async () => { await mail({ data: { id: r.id, requestId: crypto.randomUUID() } }); return `E-mail envoyé à ${r.email} (lien sans expiration).`; })}><Mail />E-mail</Button>
         <Button variant="medicalOutline" size="sm" disabled={!!busy || !r.phone} onClick={() => { const n = whatsappNumber(r.phone); if (!/^\d{8,15}$/.test(n)) { setMessage('Numéro WhatsApp non valide.'); return; } const popup = window.open('about:blank', '_blank'); if (popup) popup.opener = null; void run(r.id, async () => { try { const { url } = await link({ data: { id: r.id } }); const wa = whatsappDocumentUrl(n, r.kind === 'invoice' ? 'facture' : 'reçu', r.number, url); if (popup) popup.location.href = wa; else window.location.href = wa; return 'WhatsApp est ouvert avec le message et le lien du document : appuyez sur « Envoyer ».'; } catch (e) { popup?.close(); throw e; } }); }}><MessageCircle />WhatsApp</Button>
         <Button variant="ghost" size="sm" asChild><Link to="/anamnese/$bookingId" params={{ bookingId: r.bookingId }}>Dossier</Link></Button>
-      </div>
+      </div></details>
     </li>)}</ul>
     {rows && !shown.length && <p>Aucune facture ni reçu ne correspond.</p>}
   </section>;
