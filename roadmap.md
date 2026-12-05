@@ -1,3 +1,9 @@
+## Demande du 5 décembre à 14 h 36 — rendez-vous Peytier/Sonia Josse, photos et généralisation TimeTree
+- [x] Enregistrer les deux rendez-vous TimeTree confirmés chez Lucie au cabinet : Dirk Peytier (né le 08/11/1973) le 14/12/2026 à 16 h 00 et Sonia Josse (née le 03/07/1971) le 09/01/2027 à 13 h 00, avec historique horodaté et reprise automatique des coordonnées protégées de Sonia (`sonia@peytier.be`, `0475370751`) sans doublon.
+- [x] Généraliser l’import TimeTree : reprise automatique des coordonnées protégées d’un patient déjà connu (migration `0068`), conservation de la date/heure réelle des photos locales (repli sur la date du fichier), choix étape Avant/Après, pied gauche/droit et rendez-vous cible, et historique incluant les anciens imports sans date de naissance.
+- [x] Fiabiliser l’espace Photo et l’anamnèse IA pour tous les patients : espace Photo + bouton « Pré-remplir l’anamnèse via IA » et galerie visibles dans chaque fiche d’anamnèse et dans la fenêtre Photo, accord photo prérempli à la coche, conservation de l’heure réelle de prise de vue, conversion auto des formats pour l’IA, reprise automatique en cas de conflit de version, alerte avant fermeture si photos non enregistrées, et sauvegarde non bloquée par Drive.
+- [ ] Photos de Sonia Josse du 05/12/2026 à 13 h 04 : TimeTree ne permettant aucune récupération automatique externe des photos, la cliente doit enregistrer les 2 photos depuis TimeTree puis les ajouter sur la visite de Sonia du 05/12/2026 (via Photo ou l’import TimeTree Admin).
+
 ## Demande du 5 décembre à 14 h 24 — dossier de Sonia Josse
 - [x] Retrouver et restaurer l’e-mail, l’adresse postale et le téléphone sur la fiche principale de Sonia Josse.
 - [x] Rechercher les photos prises entre 13 h et 14 h : aucune photo ni analyse IA enregistrée dans les sept versions du dossier ou les fichiers privés.

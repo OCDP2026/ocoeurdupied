@@ -56,7 +56,12 @@ export const saveAnamnesis = createServerFn({ method: "POST" }).middleware([requ
       }
     }
     const { archiveClinicalDossier } = await import('./clinical-drive.server');
-    const driveArchived = await archiveClinicalDossier(data.bookingId, result.data, savedDossier, context.supabase);
+    let driveArchived = false;
+    try {
+      driveArchived = await archiveClinicalDossier(data.bookingId, result.data, savedDossier, context.supabase);
+    } catch (e) {
+      console.warn('Archivage Google Drive ignoré à la sauvegarde', e instanceof Error ? e.message : e);
+    }
     return { version: result.data, driveArchived, contactsSynced };
   });
 export const getClinicalRevisions=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({bookingId:z.string().uuid()}).parse(d)).handler(async({data,context})=>{

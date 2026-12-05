@@ -2,6 +2,10 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 
+function normalizeHistoryName(value: string) {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
+}
+
 export const getPatientActionHistory = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator(d => z.object({ bookingId: z.string().uuid().optional(), patientId: z.string().uuid().optional() }).refine(d => d.bookingId || d.patientId).parse(d))
@@ -23,14 +27,22 @@ export const getPatientActionHistory = createServerFn({ method: 'POST' })
       patientCreated = { at: r.data.created_at, doctoranytime: record.source?.kind === 'doctoranytime' };
     }
     if (!identity) return entries;
-    // Exact identity, with every source still filtered by the caller's RLS.
-    const sources = await db.from('bookings').select('id,last_name,first_name,created_at,origin,starts_at').eq('birth_date', identity.birth);
+    // Exact identity (plus 1900-01-01 unknown-birth imports), with every source still filtered by the caller's RLS.
+    const birthCandidates = identity.birth && identity.birth !== '1900-01-01' ? [identity.birth, '1900-01-01'] : ['1900-01-01'];
+    const sources = await db.from('bookings').select('id,last_name,first_name,created_at,origin,starts_at').in('birth_date', birthCandidates);
     if (sources.error) throw new Error('Historique des rendez-vous inaccessible.');
-    const ids = (sources.data ?? []).filter(b => b.last_name.trim().toLocaleLowerCase() === identity.last.trim().toLocaleLowerCase() && b.first_name.trim().toLocaleLowerCase() === identity.first.trim().toLocaleLowerCase()).map(b => b.id);
+    const targetLast = normalizeHistoryName(identity.last);
+    const targetFirst = normalizeHistoryName(identity.first);
+    const matchedSources = (sources.data ?? []).filter(b => {
+      const last = normalizeHistoryName(b.last_name);
+      const first = normalizeHistoryName(b.first_name);
+      return (last === targetLast && first === targetFirst) || (last === targetFirst && first === targetLast);
+    });
+    const ids = matchedSources.map(b => b.id);
     if (ids.length) {
       const r = await db.from('booking_history').select('id,booking_id,action,actor_name,created_at,change_reason,old_start,new_start,old_practitioner,new_practitioner').in('booking_id', ids).order('created_at', { ascending: false });
       if (r.error) throw new Error('Historique des actions inaccessible.');
-      const sourceById = new Map((sources.data ?? []).map(source => [source.id, source]));
+      const sourceById = new Map(matchedSources.map(source => [source.id, source]));
       const creationTraced = new Set<string>();
       entries.push(...(r.data ?? []).map(h => {
         const source = sourceById.get(h.booking_id);
@@ -39,7 +51,7 @@ export const getPatientActionHistory = createServerFn({ method: 'POST' })
         const externalArrival = creation && (source?.origin === 'doctoranytime' || source?.origin === 'timetree');
         return { id: h.id, actor: h.actor_name, action: externalArrival ? 'Arrivée dans l’agenda équipe' : h.old_practitioner && h.new_practitioner && h.old_practitioner !== h.new_practitioner ? 'Réattribution' : h.action, at: h.created_at, detail: [h.change_reason, h.old_practitioner && h.new_practitioner && h.old_practitioner !== h.new_practitioner ? `Praticienne : ${h.old_practitioner} → ${h.new_practitioner}` : '', h.new_start ? `RDV : ${new Date(h.new_start).toLocaleString('fr-BE', { timeZone: 'Europe/Brussels' })}` : '', externalArrival ? `Provenance : ${source?.origin === 'doctoranytime' ? 'Doctoranytime' : 'TimeTree'}` : ''].filter(Boolean).join(' · ') };
       }));
-      for (const source of sources.data ?? []) {
+      for (const source of matchedSources) {
         if ((source.origin !== 'doctoranytime' && source.origin !== 'timetree') || creationTraced.has(source.id)) continue;
         entries.push({ id: `arrival-${source.id}`, actor: source.origin === 'doctoranytime' ? 'Doctoranytime' : 'TimeTree', action: 'Arrivée dans l’agenda équipe', at: source.created_at, detail: `RDV : ${new Date(source.starts_at).toLocaleString('fr-BE', { timeZone: 'Europe/Brussels' })} · Provenance enregistrée, heure de réception externe non connue` });
       }

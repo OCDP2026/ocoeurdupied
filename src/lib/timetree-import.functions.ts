@@ -151,6 +151,8 @@ export const importTimeTreeBatch = createServerFn({ method: "POST" })
           firstName: row.firstName,
           birthDate: row.birthDate,
           address: row.address,
+          phone: row.phone,
+          email: row.email,
           location: row.location,
           date: row.date,
           startsAtIso: row.startsAtIso,
@@ -216,6 +218,8 @@ export const attachTimeTreeLocalPhotos = createServerFn({ method: "POST" })
     z
       .object({
         bookingId: z.string().uuid(),
+        stage: z.enum(["avant", "apres"]).default("avant"),
+        side: z.enum(["gauche", "droit", "libre"]).default("libre"),
         photos: z
           .array(
             z.object({
@@ -223,6 +227,7 @@ export const attachTimeTreeLocalPhotos = createServerFn({ method: "POST" })
               storagePath: z.string().min(1).max(400),
               takenAt: z.string().max(40),
               title: z.string().max(120),
+              slot: z.number().int().min(0).max(15).optional(),
             }),
           )
           .min(1)
@@ -238,7 +243,7 @@ export const attachTimeTreeLocalPhotos = createServerFn({ method: "POST" })
     }
     const bookingRes = await context.supabase
       .from("bookings")
-      .select("id,last_name,first_name,birth_date,address,location,starts_at,practitioner,status,referral")
+      .select("id,last_name,first_name,birth_date,address,phone,email,location,starts_at,practitioner,status,referral")
       .eq("id", data.bookingId)
       .single();
     if (bookingRes.error || !bookingRes.data) throw new Error("Rendez-vous introuvable.");
@@ -255,6 +260,8 @@ export const attachTimeTreeLocalPhotos = createServerFn({ method: "POST" })
       firstName: b.first_name,
       birthDate: b.birth_date === "1900-01-01" ? null : b.birth_date,
       address: b.address ?? "",
+      phone: b.phone ?? "",
+      email: b.email ?? "",
       location: b.location === "domicile" ? "domicile" : "cabinet",
       date: day,
       startsAtIso: b.starts_at,
@@ -263,6 +270,8 @@ export const attachTimeTreeLocalPhotos = createServerFn({ method: "POST" })
       comments: "",
       status: b.status === "cancelled" ? "cancelled" : "confirmed",
       referral: b.referral === "Doctoranytime" ? "Doctoranytime" : "Import TimeTree",
+      photoStage: data.stage,
+      photoSide: data.side,
       photos: data.photos.map((p) => ({
         id: p.id,
         data: "",
@@ -271,6 +280,7 @@ export const attachTimeTreeLocalPhotos = createServerFn({ method: "POST" })
         recordedAt: new Date().toISOString(),
         title: p.title,
         source: "timetree" as const,
+        ...(typeof p.slot === "number" ? { slot: p.slot } : {}),
       })),
       fallbackLinks: [],
     });

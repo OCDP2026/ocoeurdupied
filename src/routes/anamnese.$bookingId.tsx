@@ -22,7 +22,9 @@ import { TeamReview } from "@/components/team-review";
 import { patientAge, visitToday } from "@/lib/anamnesis/visit-details";
 import { formatBirthAndAge } from "@/lib/appointment-share";
 import { CalendarClock, CalendarPlus, MapPin, UserCog } from "lucide-react";
-import { missingPhotoDate } from "@/lib/anamnesis/photo-gallery";
+import { missingPhotoDate, updatePhotoDate } from "@/lib/anamnesis/photo-gallery";
+import { photoConsentError } from "@/lib/anamnesis/photo-policy";
+import { PhotoGallery } from "@/components/anamnesis/photo-gallery";
 import { PatientBilanDates } from "@/components/patient-bilan-dates";
 import { TeamAppointmentEditor } from "@/components/team-appointment-editor";
 import { PractitionerField } from '@/components/practitioner-field';
@@ -142,6 +144,8 @@ function Dossier({ bookingId }: { bookingId: string }) {
   if (!patient) return <div className="grid gap-4"><p role={error ? "alert" : undefined}>{error || "Chargement de la fiche…"}</p><Link to="/outils">Retour aux outils</Link></div>;
   const saveNow = async () => {
     if (!patient) return false;
+    const consentErr = photoConsentError(patient.visits);
+    if (consentErr) { setError(consentErr); setStep(3); return false; }
     if (missingPhotoDate(patient.visits)) { setError('Veuillez renseigner la date de prise de chaque nouvelle photo.'); setStep(3); return false; }
     const clawError = clawLocalisationError(patient.visits);
     if (clawError) { setError(clawError); setStep(3); return false; }
@@ -209,7 +213,8 @@ function Dossier({ bookingId }: { bookingId: string }) {
       {chooseVisit && <section className="grid gap-3 border-b border-border pb-4"><label className="grid gap-2">Choisir une visite<select className="input" value={visitIndex} onChange={e => setVisitIndex(Number(e.target.value))}>{patient.visits.map((v, i) => <option key={v.id} value={i}>{v.date}</option>)}</select></label><label className="grid gap-2">Date de la visite antérieure<input type="date" className="input" max={visitToday()} value={pastDate} onChange={e => setPastDate(e.target.value)} /></label><Button variant="medical" disabled={!pastDate || pastDate > visitToday()} onClick={() => { const existing = patient.visits.findIndex(v => v.date === pastDate); if (existing >= 0) setVisitIndex(existing); else { update({ ...patient, visits: [...patient.visits, { ...newVisit(), date: pastDate, praticienne: visit.praticienne, lieu: visit.lieu }] }); setVisitIndex(patient.visits.length); } setChooseVisit(false); }}>Compléter cette visite</Button></section>}
       <PractitionerField label={`Praticienne ayant pris en charge le patient le ${new Date(`${visit.date}T12:00:00`).toLocaleDateString('fr-BE')}`} value={visit.praticienne} editable onChange={name=>setV('praticienne',name)}/>
       <ConsultStep v={visit} setV={setV} />
-      <PodologySections key={visit.id} v={visit} setV={setV} bookingId={bookingId} />
+      <PodologySections key={visit.id} v={visit} setV={setV} bookingId={bookingId} defaultPractitioner={assigned} />
+      <PhotoGallery visits={patient.visits} onDateChange={(visitId, photoId, date) => update({ ...patient, visits: updatePhotoDate(patient.visits, visitId, photoId, date) })} />
     </div>}{step === 4 && <><PatientCheckout bookingId={bookingId} practitioner={visit.praticienne || assigned} location={visit.lieu === 'Domicile' ? 'domicile' : 'cabinet'} onSaved={() => setPaymentVersion(v => v + 1)} /><PatientPaymentHistory patient={patient} refreshKey={paymentVersion} /></>}{step === 5 && <TeamReview onClose={() => goStep(0)} />}</div>
     {step < steps.length - 1 && <div className="flex justify-between gap-3"><Button variant="medicalOutline" disabled={step === 0} onClick={() => goStep(step - 1)}>← Précédent</Button><Button variant="medicalOutline" onClick={() => goStep(step + 1)}>Suivant : {steps[step + 1]} →</Button></div>}
     {error && <p role="alert" className="text-destructive">{error}</p>}{notice && <p role="status">{notice}</p>}

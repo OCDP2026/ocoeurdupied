@@ -74,6 +74,10 @@ export function AdminTimeTreeImport({
   const [csvName, setCsvName] = useState("");
   const [rows, setRows] = useState<TimeTreeParsedRow[]>([]);
   const [localFiles, setLocalFiles] = useState<File[]>([]);
+  const [photoStage, setPhotoStage] = useState<"avant" | "apres">("avant");
+  const [photoSide, setPhotoSide] = useState<"libre" | "gauche" | "droit">("libre");
+  const [dateBookings, setDateBookings] = useState<{ bookingId: string; date: string; startTime: string; lastName: string; firstName: string; practitioner: string; status: string }[]>([]);
+  const [manualBookingId, setManualBookingId] = useState("");
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
@@ -124,6 +128,21 @@ export function AdminTimeTreeImport({
     }
   };
 
+  const fileBrusselsDate = (file: File): { date: string; time: string; takenAt: string } | null => {
+    const parsed = parsePhotoFileName(file.name);
+    if (parsed.date) {
+      const time = parsed.time ?? "09:00";
+      return { date: parsed.date, time, takenAt: `${parsed.date}T${time}` };
+    }
+    if (typeof file.lastModified === "number" && Number.isFinite(file.lastModified) && file.lastModified > Date.UTC(2010, 0, 1)) {
+      const d = new Date(file.lastModified);
+      const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Brussels" }).format(d);
+      const time = new Intl.DateTimeFormat("fr-BE", { timeZone: "Europe/Brussels", hour: "2-digit", minute: "2-digit" }).format(d).replace("h", ":");
+      return { date, time, takenAt: d.toISOString() };
+    }
+    return null;
+  };
+
   const addLocalFiles = (incoming: FileList | File[]) => {
     const accepted = [...incoming].filter((f) => f.type.startsWith("image/") || /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(f.name));
     if (!accepted.length) return;
@@ -131,7 +150,12 @@ export function AdminTimeTreeImport({
     setSummary(null);
     setLocalFiles((prev) => {
       const seen = new Set(prev.map((f) => `${f.name}-${f.size}`));
-      return [...prev, ...accepted.filter((f) => !seen.has(`${f.name}-${f.size}`))];
+      const merged = [...prev, ...accepted.filter((f) => !seen.has(`${f.name}-${f.size}`))];
+      const dates = [...new Set(merged.map((f) => fileBrusselsDate(f)?.date).filter((d): d is string => Boolean(d)))];
+      if (dates.length && !rows.length) {
+        void lookupDates({ data: { dates } }).then((found) => setDateBookings(found)).catch(() => {});
+      }
+      return merged;
     });
   };
 
@@ -184,7 +208,7 @@ export function AdminTimeTreeImport({
     let attached = 0;
     for (const [bookingId, photos] of byBooking.entries()) {
       try {
-        const res = await attachLocal({ data: { bookingId, photos } });
+        const res = await attachLocal({ data: { bookingId, stage: photoStage, side: photoSide, photos } });
         attached += res.photosAdded;
       } catch {
         for (const p of photos) failed.push({ fileName: p.title, reason: "Rattachement au dossier impossible" });
@@ -236,6 +260,8 @@ export function AdminTimeTreeImport({
               birthDate: r.birthDate,
               address: r.address,
               sector: r.sector,
+              phone: r.phone,
+              email: r.email,
               comments: r.comments,
               referral: r.referral,
               amountCents: r.amountCents,
@@ -309,7 +335,7 @@ export function AdminTimeTreeImport({
         if (!allTargets.length) {
           setProgress("Recherche des rendez-vous correspondants aux photos…");
           const dates = localFiles
-            .map((f) => parsePhotoFileName(f.name).date)
+            .map((f) => fileBrusselsDate(f)?.date)
             .filter((d): d is string => Boolean(d));
           if (dates.length) {
             const found = await lookupDates({ data: { dates } });
@@ -324,16 +350,25 @@ export function AdminTimeTreeImport({
             }));
           }
         }
-        const match = matchLocalPhotosToRows(localFiles.map((f) => f.name), allTargets);
-        nextSummary.unmatchedLocalPhotos = match.unmatched.map((u) => ({ fileName: u.fileName, reason: u.reason }));
-        const targetByKey = new Map(allTargets.map((t) => [t.key, t]));
-        const uploadPairs = match.matched
-          .map((m) => {
+        const uploadPairs: { file: File; bookingId: string; takenAt: string }[] = [];
+        if (manualBookingId) {
+          for (const file of localFiles) {
+            const meta = fileBrusselsDate(file);
+            uploadPairs.push({ file, bookingId: manualBookingId, takenAt: meta?.takenAt ?? new Date().toISOString() });
+          }
+        } else {
+          const match = matchLocalPhotosToRows(localFiles.map((f) => f.name), allTargets);
+          nextSummary.unmatchedLocalPhotos = match.unmatched.map((u) => ({ fileName: u.fileName, reason: u.reason }));
+          const targetByKey = new Map(allTargets.map((t) => [t.key, t]));
+          for (const m of match.matched) {
             const t = targetByKey.get(m.targetKey);
             const file = localFiles[m.fileIndex];
-            return t && file ? { file, bookingId: t.bookingId, takenAt: t.takenAt } : null;
-          })
-          .filter((x): x is { file: File; bookingId: string; takenAt: string } => Boolean(x));
+            if (t && file) {
+              const meta = fileBrusselsDate(file);
+              uploadPairs.push({ file, bookingId: t.bookingId, takenAt: meta?.takenAt ?? t.takenAt });
+            }
+          }
+        }
         if (uploadPairs.length) {
           const uploaded = await uploadLocalPhotoList(uploadPairs);
           nextSummary.photosAttachedFromFiles = uploaded.attached;
@@ -440,17 +475,49 @@ export function AdminTimeTreeImport({
               Sélectionner des photos
             </Button>
             {localFiles.length > 0 && (
-              <Button type="button" variant="ghost" size="sm" onClick={() => { setLocalFiles([]); setSummary(null); }}>
+              <Button type="button" variant="ghost" size="sm" onClick={() => { setLocalFiles([]); setDateBookings([]); setManualBookingId(""); setSummary(null); }}>
                 <Trash2 className="size-4" />
                 Retirer ({localFiles.length})
               </Button>
             )}
           </div>
           {localFiles.length > 0 && (
-            <p className="text-xs font-medium text-primary">
-              {localFiles.length} photo(s) prête(s)
-              {photoTargets.length > 0 && ` · ${localMatchPreview.matched.length} associée(s) au CSV`}
-            </p>
+            <div className="grid gap-2 pt-1 text-left">
+              <p className="text-center text-xs font-medium text-primary">
+                {localFiles.length} photo(s) prête(s)
+                {photoTargets.length > 0 && ` · ${localMatchPreview.matched.length} associée(s) au CSV`}
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="grid gap-1 text-[11px] font-medium">
+                  Étape
+                  <select className="input h-9 text-xs" value={photoStage} onChange={(e) => setPhotoStage(e.target.value === "apres" ? "apres" : "avant")}>
+                    <option value="avant">Avant le soin</option>
+                    <option value="apres">Après le soin</option>
+                  </select>
+                </label>
+                <label className="grid gap-1 text-[11px] font-medium">
+                  Pied
+                  <select className="input h-9 text-xs" value={photoSide} onChange={(e) => setPhotoSide(e.target.value === "gauche" ? "gauche" : e.target.value === "droit" ? "droit" : "libre")}>
+                    <option value="libre">Libre</option>
+                    <option value="gauche">Pied gauche</option>
+                    <option value="droit">Pied droit</option>
+                  </select>
+                </label>
+              </div>
+              {!rows.length && dateBookings.length > 0 && (
+                <label className="grid gap-1 text-[11px] font-medium">
+                  Rendez-vous cible (facultatif si le nom est dans le fichier)
+                  <select className="input h-9 text-xs" value={manualBookingId} onChange={(e) => setManualBookingId(e.target.value)}>
+                    <option value="">Association automatique par date / nom</option>
+                    {dateBookings.map((b) => (
+                      <option key={b.bookingId} value={b.bookingId}>
+                        {b.date} · {b.startTime} — {b.lastName.toUpperCase()} {b.firstName} ({b.practitioner})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
           )}
         </div>
       </div>

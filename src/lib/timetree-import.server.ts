@@ -117,6 +117,8 @@ export type MergeTimeTreeDossierInput = {
   firstName: string;
   birthDate: string | null;
   address: string;
+  phone?: string;
+  email?: string;
   location: "cabinet" | "domicile";
   date: string;
   startsAtIso: string;
@@ -126,6 +128,8 @@ export type MergeTimeTreeDossierInput = {
   status: "confirmed" | "cancelled";
   referral: "Doctoranytime" | "Import TimeTree";
   photos: Photo[];
+  photoStage?: "avant" | "apres";
+  photoSide?: "gauche" | "droit" | "libre";
   fallbackLinks: string[];
 };
 
@@ -169,6 +173,8 @@ export async function mergeTimeTreeDossier(
     adresse: base.adresse?.trim() || parsedAddr.street || input.address,
     cp: base.cp?.trim() || parsedAddr.cp,
     commune: base.commune?.trim() || parsedAddr.commune,
+    tel: base.tel?.trim() || input.phone?.trim() || "",
+    email: base.email?.trim() || input.email?.trim() || "",
     ...(base.referral || input.referral === "Doctoranytime" ? { referral: base.referral || "Doctoranytime" } : {}),
     updatedAt: new Date().toISOString(),
   };
@@ -195,10 +201,29 @@ export async function mergeTimeTreeDossier(
 
   const currentVisit = visits[targetIndex]!;
   const existingPaths = new Set(
-    currentVisit.photosAvant.map((p) => p.storagePath).filter((v): v is string => Boolean(v)),
+    [...currentVisit.photosAvant, ...currentVisit.photosApres]
+      .map((p) => p.storagePath)
+      .filter((v): v is string => Boolean(v)),
   );
   const newPhotos = input.photos.filter((p) => !p.storagePath || !existingPaths.has(p.storagePath));
-  const mergedPhotos = [...currentVisit.photosAvant, ...newPhotos];
+  const assignSlots = (existing: Photo[], incoming: Photo[]): Photo[] => {
+    if (!incoming.length) return existing;
+    const used = new Set(existing.map((p) => p.slot).filter((s): s is number => typeof s === "number"));
+    const range = input.photoSide === "gauche" ? [0, 1, 2, 3, 4, 5] : input.photoSide === "droit" ? [8, 9, 10, 11, 12, 13] : [];
+    const placed = incoming.map((photo) => {
+      if (typeof photo.slot === "number") return photo;
+      const nextSlot = range.find((slot) => !used.has(slot));
+      if (nextSlot !== undefined) {
+        used.add(nextSlot);
+        return { ...photo, slot: nextSlot };
+      }
+      return photo;
+    });
+    return [...existing, ...placed];
+  };
+  const targetStage = input.photoStage === "apres" ? "apres" : "avant";
+  const mergedAvant = targetStage === "avant" ? assignSlots(currentVisit.photosAvant, newPhotos) : currentVisit.photosAvant;
+  const mergedApres = targetStage === "apres" ? assignSlots(currentVisit.photosApres, newPhotos) : currentVisit.photosApres;
 
   const existingLinks = new Set(currentVisit.externalPhotoLinks ?? []);
   const newLinks = input.fallbackLinks.filter((link) => !existingLinks.has(link));
@@ -219,7 +244,7 @@ export async function mergeTimeTreeDossier(
 
   const consentPrac = visitPrac || (input.actorName === "Peggy" || input.actorName === "Lucie" || input.actorName === "Sophie" ? input.actorName : "Sophie");
   const photoConsent =
-    mergedPhotos.length > 0 && !currentVisit.photoConsent?.granted
+    (mergedAvant.length > 0 || mergedApres.length > 0) && !currentVisit.photoConsent?.granted
       ? {
           granted: true,
           method: "Archive TimeTree (import historique)",
@@ -234,7 +259,8 @@ export async function mergeTimeTreeDossier(
     praticienne: currentVisit.praticienne || visitPrac,
     notes,
     suivi,
-    photosAvant: mergedPhotos,
+    photosAvant: mergedAvant,
+    photosApres: mergedApres,
     ...(mergedLinks.length ? { externalPhotoLinks: mergedLinks } : {}),
     ...(photoConsent ? { photoConsent } : {}),
   };

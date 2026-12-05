@@ -58,6 +58,8 @@ export function TeamPhotoModal({
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [info, setInfo] = useState('');
+  const [dirty, setDirty] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   /** Fiche found or created for an appointment opened without one. */
   const [linked, setLinked] = useState<{ kind: 'booking' | 'patient' | 'pending'; id: string } | null>(null);
   const effBookingId = bookingId ?? (linked?.kind === 'booking' ? linked.id : undefined);
@@ -69,6 +71,8 @@ export function TeamPhotoModal({
     setLoading(true);
     setError('');
     setNotice('');
+    setDirty(false);
+    setConfirmDiscard(false);
     const targetDay = visitDate?.slice(0, 10) || visitToday();
 
     const pickVisit = (p: Patient, defaultPrac: string, defaultLieu: 'Cabinet' | 'Domicile') => {
@@ -170,7 +174,17 @@ export function TeamPhotoModal({
   const visit = patient?.visits[visitIndex];
   const setV = <K extends keyof Visit>(key: K, value: Visit[K]) => {
     setPatient((current) => current ? { ...current, visits: current.visits.map((v, i) => (i === visitIndex ? { ...v, [key]: value } : v)) } : current);
+    setDirty(true);
+    setConfirmDiscard(false);
     setNotice('');
+  };
+
+  const requestClose = (nextOpen: boolean) => {
+    if (nextOpen) { onOpenChange(true); return; }
+    if (dirty && !busy && !confirmDiscard) { setConfirmDiscard(true); return; }
+    setConfirmDiscard(false);
+    setDirty(false);
+    onOpenChange(false);
   };
 
   const handleSave = async () => {
@@ -183,14 +197,51 @@ export function TeamPhotoModal({
     try {
       if (effBookingId) {
         const stored = await storeClinicalPhotos(patient, effBookingId);
-        const res = await saveBooking({ data: { bookingId: effBookingId, version, dossier: stored } });
-        setPatient(await loadClinicalPhotos(stored));
+        let finalDossier = stored;
+        let res: { version: number; driveArchived: boolean; contactsSynced: boolean };
+        try {
+          res = await saveBooking({ data: { bookingId: effBookingId, version, dossier: stored } });
+        } catch (firstErr) {
+          const msg = firstErr instanceof Error ? firstErr.message : '';
+          if (!/changé/i.test(msg)) throw firstErr;
+          const fresh = await loadBooking({ data: { bookingId: effBookingId } });
+          const latestBase = fresh.record ? migratePatient(fresh.record.dossier as unknown as Patient) : stored;
+          const editedVisit = stored.visits[visitIndex];
+          const mergedVisits = [...latestBase.visits];
+          if (editedVisit) {
+            const matchIdx = mergedVisits.findIndex((v) => v.id === editedVisit.id || v.date === editedVisit.date);
+            if (matchIdx >= 0) {
+              mergedVisits[matchIdx] = {
+                ...mergedVisits[matchIdx]!,
+                photosAvant: editedVisit.photosAvant,
+                photosApres: editedVisit.photosApres,
+                photosPansement: editedVisit.photosPansement,
+                pieds: editedVisit.pieds,
+                ...(editedVisit.photoConsent ? { photoConsent: editedVisit.photoConsent } : {}),
+                ...(editedVisit.aiFields ? { aiFields: editedVisit.aiFields } : {}),
+                ...(editedVisit.aiWarnings ? { aiWarnings: editedVisit.aiWarnings } : {}),
+                ...(editedVisit.aiReport ? { aiReport: editedVisit.aiReport } : {}),
+                ...(editedVisit.compteRendu !== undefined ? { compteRendu: editedVisit.compteRendu } : {}),
+                ...(editedVisit.compteRenduValideLe ? { compteRenduValideLe: editedVisit.compteRenduValideLe } : {}),
+              };
+            } else {
+              mergedVisits.push(editedVisit);
+            }
+          }
+          finalDossier = { ...latestBase, visits: mergedVisits };
+          res = await saveBooking({ data: { bookingId: effBookingId, version: fresh.record?.version ?? 0, dossier: finalDossier } });
+        }
+        setPatient(await loadClinicalPhotos(finalDossier));
         setVersion(res.version);
+        setDirty(false);
+        setConfirmDiscard(false);
         setNotice(res.driveArchived ? 'Photos enregistrées et archivées dans Google Drive.' : 'Photos enregistrées.');
       } else if (effPatientId && linked?.kind !== 'pending') {
         const stored = await storeClinicalPhotos(patient, effPatientId);
         await saveTeamPatient(stored, practitioner ?? null, effPatientId);
         setPatient(await loadClinicalPhotos(stored));
+        setDirty(false);
+        setConfirmDiscard(false);
         setNotice('Photos enregistrées dans la fiche patient.');
       } else {
         const ficheId = effPatientId ?? await createPendingPhotoFiche(patient, practitioner ?? null);
@@ -199,6 +250,8 @@ export function TeamPhotoModal({
         await updatePendingPhotoFiche(ficheId, stored);
         setPatient(await loadClinicalPhotos(stored));
         setInfo('');
+        setDirty(false);
+        setConfirmDiscard(false);
         setNotice('Photos enregistrées. Une « Fiche à compléter » a été créée et reliée à ce rendez-vous dans Patients.');
       }
       onSaved?.();
@@ -210,7 +263,7 @@ export function TeamPhotoModal({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={requestClose}>
       <DialogContent className="patient-calendar-dialog p3-photo-dialog">
         <DialogTitle className="p3-photo-title"><Camera className="size-5" />Photos soins — Avant-Après</DialogTitle>
         <DialogDescription>{patientLabel}{visit ? ` · Visite du ${new Date(`${visit.date}T12:00:00`).toLocaleDateString('fr-BE')}` : ''}</DialogDescription>
@@ -218,7 +271,7 @@ export function TeamPhotoModal({
         {loading && <p role="status" className="text-sm">Chargement des photos…</p>}
         {!loading && visit && (
           <div className="podology-section podology-photos rounded-lg p-3">
-            <PhotoAssistance v={visit} setV={setV} bookingId={effBookingId} />
+            <PhotoAssistance v={visit} setV={setV} bookingId={effBookingId} defaultPractitioner={practitioner} />
             {(() => {
               const links = [...new Set([...(visit.externalPhotoLinks ?? []), ...extractUrlsFromText(`${visit.suivi ?? ''} ${visit.notes ?? ''}`)])];
               if (!links.length) return null;
@@ -239,6 +292,15 @@ export function TeamPhotoModal({
         {info && <p role="status" className="text-sm text-muted-foreground">{info}</p>}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {notice && <p role="status" className="text-sm font-semibold text-primary">{notice}</p>}
+        {confirmDiscard && (
+          <div role="alert" className="grid gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm">
+            <p className="font-semibold text-destructive">Des photos ou modifications ne sont pas encore enregistrées.</p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="medical" size="sm" disabled={busy} onClick={() => void handleSave()}>Enregistrer maintenant</Button>
+              <Button type="button" variant="medicalOutline" size="sm" onClick={() => { setDirty(false); setConfirmDiscard(false); onOpenChange(false); }}>Fermer sans enregistrer</Button>
+            </div>
+          </div>
+        )}
 
         <div className="flex flex-wrap gap-2">
           {visit && (
@@ -246,7 +308,7 @@ export function TeamPhotoModal({
               {busy ? 'Enregistrement…' : 'Enregistrer les photos'}
             </Button>
           )}
-          <Button type="button" variant="medicalOutline" onClick={() => onOpenChange(false)}>Fermer</Button>
+          <Button type="button" variant="medicalOutline" onClick={() => requestClose(false)}>Fermer</Button>
         </div>
       </DialogContent>
     </Dialog>

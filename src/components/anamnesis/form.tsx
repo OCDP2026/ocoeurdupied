@@ -72,9 +72,13 @@ export function PhotoPicker({ label, photos, onChange, max = 4, titles }: { labe
       // No imposed angle: the server still checks that the image is a usable human foot.
       const result = await validate({ data: { image: data, title: '' } });
       if (!result.accepted) throw new Error(result.message || 'Photo non acceptée.');
-      const capturedAt = new Date().toISOString();
+      const nowIso = new Date().toISOString();
+      const capturedAt =
+        typeof file.lastModified === 'number' && Number.isFinite(file.lastModified) && file.lastModified > Date.UTC(2010, 0, 1) && file.lastModified <= Date.now() + 86400000
+          ? new Date(file.lastModified).toISOString()
+          : nowIso;
       const { data: _oldData, storagePath: _oldStoragePath, ...rest } = (replaceId ? previous.find(p => p.id === replaceId) : undefined) ?? { id: uid() };
-      const nextPhoto = { ...rest, data, takenAt: capturedAt, recordedAt: capturedAt, ...(titles ? { slot } : {}) };
+      const nextPhoto = { ...rest, data, takenAt: capturedAt, recordedAt: nowIso, ...(titles ? { slot } : {}) };
       onChange(replaceId ? previous.map(p => p.id === replaceId ? nextPhoto : p) : [...previous, nextPhoto]);
     } catch (cause) {
       onChange(previous);
@@ -89,7 +93,10 @@ export function PhotoPicker({ label, photos, onChange, max = 4, titles }: { labe
     const slot = p.slot ?? index;
     const title = p.title?.trim() || titles?.[slot] || 'Photo du soin';
     const compact = Boolean(titles);
-    return <div className={`photo-filled-card${compact ? ' is-care' : ''}`} key={p.id}>
+    const takenLabel = p.takenAt && Number.isFinite(Date.parse(p.takenAt))
+      ? new Date(p.takenAt).toLocaleString('fr-BE', { timeZone: 'Europe/Brussels', dateStyle: 'short', timeStyle: 'short' })
+      : '';
+    return <div className={`photo-filled-card${compact ? ' is-care' : ''}`} key={p.id} title={takenLabel ? `${title} · ${takenLabel}` : title}>
       {p.data ? <img src={p.data} alt={title} className="photo-filled-image" /> : <span className="text-[11px] text-muted-foreground">Photo indisponible</span>}
       {!compact && isFreeImport(p, index) && <input className="input" aria-label="Titre libre de la photo" placeholder="Titre libre" value={p.title ?? ''} onChange={e => patch(p.id, { title: e.target.value })} />}
       <div className="photo-filled-actions">
