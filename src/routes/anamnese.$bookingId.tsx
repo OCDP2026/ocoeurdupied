@@ -95,7 +95,16 @@ function Dossier({ bookingId }: { bookingId: string }) {
     let active = true;
     load({ data: { bookingId } }).then(async ({ booking: b, record, legacyFolders: folders }) => {
       if (!active) return;
-      const p = record ? migratePatient(record.dossier as unknown as Patient) : { ...newPatient(), id: b.id, nom: b.last_name, prenom: b.first_name, naissance: b.birth_date, adresse: b.address, tel: b.phone, email: b.email ?? "", visits: [{ ...newVisit(), date: visitToday(), praticienne: b.practitioner === "Peggy" || b.practitioner === "Lucie" || b.practitioner === "Sophie" ? b.practitioner : "", lieu: b.location === "domicile" ? "Domicile" : "Cabinet", motif: b.care } as Visit] };
+      const defaultVisit: Visit = {
+        ...newVisit(),
+        id: b.id,
+        date: b.starts_at ? new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Brussels" }).format(new Date(b.starts_at)) : visitToday(),
+        praticienne: b.practitioner === "Peggy" || b.practitioner === "Lucie" || b.practitioner === "Sophie" ? b.practitioner : "",
+        lieu: b.location === "domicile" ? "Domicile" : "Cabinet",
+        motif: b.care,
+      };
+      const loaded = record ? migratePatient(record.dossier as unknown as Patient) : { ...newPatient(), id: b.id, nom: b.last_name, prenom: b.first_name, naissance: b.birth_date, adresse: b.address, tel: b.phone, email: b.email ?? "", visits: [defaultVisit] };
+      const p = loaded.visits.length ? loaded : { ...loaded, visits: [defaultVisit] };
       if (!p.referral) { const ref = await supabase.from("bookings").select("referral,referral_other").eq("id", bookingId).maybeSingle(); const choice = referralChoice(ref.data?.referral); if (choice) { p.referral = choice; p.referralOther = ref.data?.referral_other ?? ""; } }
       const hydrated = await loadClinicalPhotos(p);
       if (active) {
@@ -133,9 +142,9 @@ function Dossier({ bookingId }: { bookingId: string }) {
   if (!patient) return <div className="grid gap-4"><p role={error ? "alert" : undefined}>{error || "Chargement de la fiche…"}</p><Link to="/outils">Retour aux outils</Link></div>;
   const saveNow = async () => {
     if (!patient) return false;
-    if (missingPhotoDate(patient.visits)) { setError('Veuillez renseigner la date de prise de chaque nouvelle photo.'); setStep(2); return false; }
+    if (missingPhotoDate(patient.visits)) { setError('Veuillez renseigner la date de prise de chaque nouvelle photo.'); setStep(3); return false; }
     const clawError = clawLocalisationError(patient.visits);
-    if (clawError) { setError(clawError); setStep(2); return false; }
+    if (clawError) { setError(clawError); setStep(3); return false; }
     setBusy(true); setError("");
     try { const stored = await storeClinicalPhotos(patient, bookingId); const result = await save({ data: { bookingId, version, dossier: stored } }); setPatient(await loadClinicalPhotos(stored)); setVersion(result.version); setDirty(false); setNotice(result.driveArchived ? "Fiche enregistrée et archivée dans Google Drive." : "Fiche enregistrée. La copie Google Drive sera réessayée à la prochaine ouverture ou sauvegarde."); return true; }
     catch (e) { setError(formatUserErrorMessage(e, "Enregistrement impossible.")); return false; }

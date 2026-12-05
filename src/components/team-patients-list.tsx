@@ -66,7 +66,11 @@ export function TeamPatientsWithoutBooking({ search, adminView, practitioner, in
   const { data = [], isLoading, error } = useQuery({ queryKey: ['team-patients'], staleTime: 60_000, queryFn: async () => {
     const { data, error } = await supabase.from('team_patients').select('id,last_name,first_name,practitioner,updated_at,record').order('updated_at', { ascending: false });
     if (error) throw error;
-    return Promise.all(data.map(async r => ({ ...r, patient: await loadClinicalPhotos(migratePatient({ ...newPatient(), ...(r.record as unknown as Patient) })) })));
+    return Promise.all(data.map(async r => {
+      const base = migratePatient({ ...newPatient(), ...(r.record as unknown as Patient) });
+      const patient = await loadClinicalPhotos(base).catch(() => base);
+      return { ...r, patient };
+    }));
   } });
   useEffect(() => { if (initialOpenId && data.some(r => r.id === initialOpenId)) document.getElementById(`fiche-${initialOpenId}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, [initialOpenId, data]);
   const refresh = () => void qc.invalidateQueries({ queryKey: ['team-patients'] });

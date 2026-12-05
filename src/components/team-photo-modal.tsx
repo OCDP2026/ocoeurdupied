@@ -14,6 +14,7 @@ import { missingContactPatch } from '@/lib/doctoranytime-email';
 import { createPendingPhotoFiche, findPhotoFicheMatch, saveTeamPatient, updatePendingPhotoFiche } from '@/lib/team-patients';
 import { extractUrlsFromText } from '@/lib/timetree-import';
 import { supabase } from '@/integrations/supabase/client';
+import { formatUserErrorMessage } from '@/lib/user-error-message';
 
 export type PhotoIdentity = {
   firstName: string;
@@ -132,11 +133,17 @@ export function TeamPhotoModal({
       const match = await findPhotoFicheMatch(draft).catch(() => null);
       if (!active) return;
       if (match) {
-        setLinked(match);
-        setInfo('Fiche existante de ce patient reliée automatiquement à ce rendez-vous.');
-        if (match.kind === 'booking') await fromBooking(match.id);
-        else await fromPatient(match.id);
-        return;
+        try {
+          if (match.kind === 'booking') await fromBooking(match.id);
+          else await fromPatient(match.id);
+          if (!active) return;
+          setLinked(match);
+          setInfo('Fiche existante de ce patient reliée automatiquement à ce rendez-vous.');
+          return;
+        } catch {
+          if (!active) return;
+          setLinked(null);
+        }
       }
       const { p, idx } = pickVisit(draft, practitioner ?? '', who.location === 'domicile' ? 'Domicile' : 'Cabinet');
       setPatient(p);
@@ -150,7 +157,7 @@ export function TeamPhotoModal({
         else if (patientId) await fromPatient(patientId);
         else await fromIdentity(identity ?? { firstName: '', lastName: patientLabel });
       } catch (e) {
-        if (active) setError(e instanceof Error ? e.message : 'Chargement des photos impossible.');
+        if (active) setError(formatUserErrorMessage(e, 'Chargement des photos impossible.'));
       } finally {
         if (active) setLoading(false);
       }
@@ -196,7 +203,7 @@ export function TeamPhotoModal({
       }
       onSaved?.();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Enregistrement des photos impossible.');
+      setError(formatUserErrorMessage(e, 'Enregistrement des photos impossible.'));
     } finally {
       setBusy(false);
     }

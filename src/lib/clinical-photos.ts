@@ -31,7 +31,14 @@ export async function loadClinicalPhotos(patient: Patient): Promise<Patient> {
     // Authenticated download re-evaluates current storage policies on every read.
     // Never issue a bearer URL that survives withdrawal of dossier access.
     const { data, error } = await supabase.storage.from('clinical-photos').download(p['storagePath']);
-    if (error || !data) throw new Error('Une photo ne peut pas être chargée.');
+    if (error) {
+      const status = String((error as { statusCode?: string | number; status?: string | number }).statusCode ?? (error as { status?: string | number }).status ?? '');
+      if (status === '404' || /not\s*found|no\s*such\s*object/i.test(error.message ?? '')) {
+        return { ...p, data: '' };
+      }
+      throw new Error('Une photo ne peut pas être chargée.');
+    }
+    if (!data) return { ...p, data: '' };
     const image = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Photo illisible.'));

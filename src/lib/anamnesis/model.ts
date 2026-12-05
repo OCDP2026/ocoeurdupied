@@ -122,7 +122,19 @@ export const newPatient = (): Patient => ({
 export function migratePatient(p: Patient): Patient {
   const chirurgies = p.chirurgies ?? (p.chirurgie ? [{ id: uid(), label: p.chirurgie, annee: "" }] : []);
   const pathologiesList = p.pathologiesList ?? (p.pathologies ? [{ id: uid(), label: p.pathologies, periode: "Actuelle" as const }] : []);
-  const visits = (p.visits ?? []).map((v) => ({ ...v, typePied: v.typePied ?? "", pointsAppui: v.pointsAppui ?? "", bilan: v.bilan ?? {}, pieds: { droit: v.pieds?.droit ?? emptyFoot(), gauche: v.pieds?.gauche ?? emptyFoot() }, praticienne: v.praticienne ?? "" }));
+  const visits = (Array.isArray(p.visits) ? p.visits : []).map((v) => ({
+    ...newVisit(),
+    ...v,
+    actes: Array.isArray(v.actes) ? v.actes : [],
+    photosAvant: Array.isArray(v.photosAvant) ? v.photosAvant : [],
+    photosApres: Array.isArray(v.photosApres) ? v.photosApres : [],
+    photosPansement: Array.isArray(v.photosPansement) ? v.photosPansement : [],
+    typePied: v.typePied ?? "",
+    pointsAppui: v.pointsAppui ?? "",
+    bilan: v.bilan ?? {},
+    pieds: { droit: v.pieds?.droit ?? emptyFoot(), gauche: v.pieds?.gauche ?? emptyFoot() },
+    praticienne: v.praticienne ?? "",
+  }));
   return { ...p, responsable: p.responsable ?? { nom: "", prenom: "", lien: "", tel: "", email: "", destinatairePrincipal: false }, chirurgies, pathologiesList, visits, docs: p.docs ?? [], medications: p.medications ?? [] };
 }
 
@@ -132,14 +144,24 @@ export function compressImage(file: File, max = 1280): Promise<string> {
     img.onload = () => {
       const k = Math.min(1, max / Math.max(img.width, img.height));
       const c = document.createElement("canvas");
-      c.width = img.width * k; c.height = img.height * k;
+      c.width = Math.max(1, Math.round(img.width * k));
+      c.height = Math.max(1, Math.round(img.height * k));
       const ctx = c.getContext("2d");
       if (!ctx) { URL.revokeObjectURL(img.src); rej(new Error("Photo non disponible")); return; }
       ctx.drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(img.src);
-      res(c.toDataURL("image/webp", 0.78));
+      const webp = c.toDataURL("image/webp", 0.78);
+      if (webp.startsWith("data:image/webp;base64,") && webp.length <= 2_200_000) {
+        res(webp);
+        return;
+      }
+      const jpeg = c.toDataURL("image/jpeg", 0.8);
+      res(jpeg.length <= 2_200_000 ? jpeg : c.toDataURL("image/jpeg", 0.62));
     };
-    img.onerror = rej;
+    img.onerror = () => {
+      URL.revokeObjectURL(img.src);
+      rej(new Error("Photo illisible. Essayez un autre format (JPEG, PNG ou WebP)."));
+    };
     img.src = URL.createObjectURL(file);
   });
 }

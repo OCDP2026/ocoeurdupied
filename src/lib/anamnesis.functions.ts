@@ -24,8 +24,12 @@ export const getAnamnesis = createServerFn({ method: "POST" }).middleware([requi
       }
     }
     if (clinical.record) {
-      const { archiveClinicalDossier } = await import('./clinical-drive.server');
-      await archiveClinicalDossier(data.bookingId, clinical.record.version, clinical.record.dossier, context.supabase);
+      try {
+        const { archiveClinicalDossier } = await import('./clinical-drive.server');
+        await archiveClinicalDossier(data.bookingId, clinical.record.version, clinical.record.dossier, context.supabase);
+      } catch (e) {
+        console.warn('Archivage Google Drive ignoré à l’ouverture', e instanceof Error ? e.message : e);
+      }
     }
     return {...(result as object),record:clinical.record,legacyFolders:clinical.legacyFolders ?? []} as unknown as { booking: { id: string; first_name: string; last_name: string; birth_date: string; address: string; phone: string; email: string | null; starts_at: string; practitioner: string; location: string; care: string }; record: { dossier: Patient; version: number } | null; legacyFolders: LegacyFolderOption[] };
   });

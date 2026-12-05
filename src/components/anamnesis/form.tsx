@@ -9,6 +9,7 @@ import { validatePodologyPhoto } from "@/lib/podology-photo.functions";
 import { basePhotoViewTitle } from "@/lib/anamnesis/photo-policy";
 import { CARE_PHOTO_SLOTS_PER_FOOT } from "@/lib/anamnesis/podology";
 import { photoViewLabel } from "./photo-view-guide";
+import { formatUserErrorMessage } from "@/lib/user-error-message";
 
 export function Card({ title, icon, children }: { title: string; icon?: ReactNode; children: ReactNode }) {
   return <div className="card-soft"><h4>{icon}{title}</h4>{children}</div>;
@@ -72,12 +73,12 @@ export function PhotoPicker({ label, photos, onChange, max = 4, titles }: { labe
       const result = await validate({ data: { image: data, title: '' } });
       if (!result.accepted) throw new Error(result.message || 'Photo non acceptée.');
       const capturedAt = new Date().toISOString();
-      const { data: _oldData, ...rest } = (replaceId ? previous.find(p => p.id === replaceId) : undefined) ?? { id: uid() };
+      const { data: _oldData, storagePath: _oldStoragePath, ...rest } = (replaceId ? previous.find(p => p.id === replaceId) : undefined) ?? { id: uid() };
       const nextPhoto = { ...rest, data, takenAt: capturedAt, recordedAt: capturedAt, ...(titles ? { slot } : {}) };
       onChange(replaceId ? previous.map(p => p.id === replaceId ? nextPhoto : p) : [...previous, nextPhoto]);
     } catch (cause) {
       onChange(previous);
-      setError(cause instanceof Error ? cause.message : 'Cette photo n’a pas pu être contrôlée.');
+      setError(formatUserErrorMessage(cause, 'Cette photo n’a pas pu être contrôlée.'));
     } finally { setBusy(false); }
   };
   const patch = (id: string, values: Partial<Photo>) => onChange(photos.map(p => p.id === id ? { ...p, ...values } : p));
@@ -89,7 +90,7 @@ export function PhotoPicker({ label, photos, onChange, max = 4, titles }: { labe
     const title = p.title?.trim() || titles?.[slot] || 'Photo du soin';
     const compact = Boolean(titles);
     return <div className={`photo-filled-card${compact ? ' is-care' : ''}`} key={p.id}>
-      {p.data && <img src={p.data} alt={title} className="photo-filled-image" />}
+      {p.data ? <img src={p.data} alt={title} className="photo-filled-image" /> : <span className="text-[11px] text-muted-foreground">Photo indisponible</span>}
       {!compact && isFreeImport(p, index) && <input className="input" aria-label="Titre libre de la photo" placeholder="Titre libre" value={p.title ?? ''} onChange={e => patch(p.id, { title: e.target.value })} />}
       <div className="photo-filled-actions">
         <label className="photo-icon-action" aria-label={`Remplacer ${title}`}><Camera aria-hidden="true" /><input type="file" accept="image/*" capture="environment" disabled={busy} onChange={e => { void add(slot, e.target.files?.[0], p.id); e.target.value = ''; }} /></label>
