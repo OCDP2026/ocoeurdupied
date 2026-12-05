@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Json } from "@/integrations/supabase/types";
 import type { Patient } from './anamnesis/model';
 import type { LegacyFolderOption } from './legacy-clinical';
+import { clinicalContactPatch } from './clinical-contact-sync';
 
 export const getAnamnesis = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator(d => z.object({ bookingId: z.string().uuid(), chosenFolderId: z.string().regex(/^[A-Za-z0-9_-]{10,200}$/).optional() }).parse(d))
@@ -41,11 +42,22 @@ export const saveAnamnesis = createServerFn({ method: "POST" }).middleware([requ
     const serialized = JSON.stringify({...data.dossier,updatedAt:new Date().toISOString()});
     if (serialized.length > 12000000) throw new Error("Cette fiche contient trop de photos. Réduisez leur nombre avant d’enregistrer.");
     if (serialized.includes('data:image/') || serialized.includes('/object/sign/')) throw new Error('Les photos doivent être enregistrées dans le stockage privé.');
-    const result = await context.supabase.rpc('write_clinical_dossier', { _booking_id: data.bookingId, _version: data.version, _dossier: JSON.parse(serialized) as Json });
+    const savedDossier = JSON.parse(serialized) as Patient;
+    const result = await context.supabase.rpc('write_clinical_dossier', { _booking_id: data.bookingId, _version: data.version, _dossier: savedDossier as unknown as Json });
     if (result.error || !result.data) throw new Error("Enregistrement impossible : la fiche a peut-être changé. Gardez vos notes et rechargez la fiche.");
+    let contactsSynced = false;
+    const booking = await context.supabase.from('bookings').select('location').eq('id', data.bookingId).maybeSingle();
+    if (!booking.error && booking.data) {
+      const patch = clinicalContactPatch(savedDossier, booking.data.location);
+      if (!Object.keys(patch).length) contactsSynced = true;
+      else {
+        const synced = await context.supabase.from('bookings').update(patch).eq('id', data.bookingId);
+        contactsSynced = !synced.error;
+      }
+    }
     const { archiveClinicalDossier } = await import('./clinical-drive.server');
-    const driveArchived = await archiveClinicalDossier(data.bookingId, result.data, JSON.parse(serialized), context.supabase);
-    return { version: result.data, driveArchived };
+    const driveArchived = await archiveClinicalDossier(data.bookingId, result.data, savedDossier, context.supabase);
+    return { version: result.data, driveArchived, contactsSynced };
   });
 export const getClinicalRevisions=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({bookingId:z.string().uuid()}).parse(d)).handler(async({data,context})=>{
  const result=await context.supabase.rpc('read_clinical_revisions',{_booking_id:data.bookingId});if(result.error)throw new Error('Historique inaccessible.');return result.data as unknown as {version:number;recorded_at:string;actor_name:string;dossier:Patient}[];

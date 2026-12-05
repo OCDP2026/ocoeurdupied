@@ -146,7 +146,7 @@ function Dossier({ bookingId }: { bookingId: string }) {
     const clawError = clawLocalisationError(patient.visits);
     if (clawError) { setError(clawError); setStep(3); return false; }
     setBusy(true); setError("");
-    try { const stored = await storeClinicalPhotos(patient, bookingId); const result = await save({ data: { bookingId, version, dossier: stored } }); setPatient(await loadClinicalPhotos(stored)); setVersion(result.version); setDirty(false); setNotice(result.driveArchived ? "Fiche enregistrée et archivée dans Google Drive." : "Fiche enregistrée. La copie Google Drive sera réessayée à la prochaine ouverture ou sauvegarde."); return true; }
+    try { const stored = await storeClinicalPhotos(patient, bookingId); const result = await save({ data: { bookingId, version, dossier: stored } }); setPatient(await loadClinicalPhotos(stored)); setVersion(result.version); setDirty(false); setNotice(!result.contactsSynced ? "Fiche enregistrée. Rechargez-la pour vérifier la reprise des coordonnées sur le rendez-vous." : result.driveArchived ? "Fiche enregistrée et archivée dans Google Drive." : "Fiche enregistrée. La copie Google Drive sera réessayée à la prochaine ouverture ou sauvegarde."); return true; }
     catch (e) { setError(formatUserErrorMessage(e, "Enregistrement impossible.")); return false; }
     finally { setBusy(false); }
   };

@@ -1,3 +1,9 @@
+## Demande du 5 décembre à 14 h 24 — dossier de Sonia Josse
+- [x] Retrouver et restaurer l’e-mail, l’adresse postale et le téléphone sur la fiche principale de Sonia Josse.
+- [x] Rechercher les photos prises entre 13 h et 14 h : aucune photo ni analyse IA enregistrée dans les sept versions du dossier ou les fichiers privés.
+- [x] Vérifier les rendez-vous Peytier du 14/12/2026 et Josse des 07 ou 09/01/2027 : aucune création enregistrée retrouvée ; informations exactes nécessaires pour les recréer.
+- [x] Synchroniser les coordonnées non vides du dossier clinique vers le rendez-vous, sans remplacer l’adresse du cabinet ; trois tests réussis et compilation vérifiée.
+
 ## Demande du 5 décembre — disponibilités, agenda, photos et fiches patients
 - [x] Disponibilités : sélecteur jour/date compact et cliquable, secteurs repliables, couleurs Cabinet/Tournée/OFF uniquement dans cet onglet, vues Jour/Semaine/Mois et OFF seuls.
 - [x] Modification de plage : Cabinet et/ou Tournée à domicile, retrait de Flexible et du second choix de type, créneau/indisponibilité compact, grille planning équipe appliquée aux plages existantes sans remplacer leurs horaires réels.
