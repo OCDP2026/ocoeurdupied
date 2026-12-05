@@ -8,6 +8,10 @@ const ACTION_LABELS: Record<string, string> = {
   'déplacement': 'Report rdv',
   modification: 'Modification rdv',
   commentaire: 'Commentaire rdv',
+  'arrivée dans l’agenda équipe': 'Arrivée dans l’agenda équipe',
+  'réception doctoranytime et création de la fiche à compléter': 'Réception Doctoranytime · fiche à compléter',
+  'création de la fiche patient': 'Création de la fiche patient',
+  'réattribution': 'Réattribution de la praticienne',
 };
 
 export function PatientActionHistory({ bookingId, patientId, revision = 0 }: { bookingId?: string | undefined; patientId?: string | undefined; revision?: number }) {

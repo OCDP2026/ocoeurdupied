@@ -9,26 +9,40 @@ export const getPatientActionHistory = createServerFn({ method: 'POST' })
     const db = context.supabase;
     const entries: { id: string; actor: string; action: string; at: string; detail: string }[] = [];
     let identity: { last: string; first: string; birth: string } | null = null;
+    let patientCreated: { at: string; doctoranytime: boolean } | null = null;
     if (data.bookingId) {
       const r = await db.from('bookings').select('last_name,first_name,birth_date').eq('id', data.bookingId).single();
       if (r.error || !r.data) throw new Error('Historique inaccessible.');
       identity = { last: r.data.last_name, first: r.data.first_name, birth: r.data.birth_date };
     }
     if (data.patientId) {
-      const r = await db.from('team_patients').select('record').eq('id', data.patientId).single();
+      const r = await db.from('team_patients').select('record,created_at').eq('id', data.patientId).single();
       if (r.error || !r.data) throw new Error('Historique inaccessible.');
-      const record = z.object({ nom: z.string(), prenom: z.string(), naissance: z.string() }).parse(r.data.record);
+      const record = z.object({ nom: z.string(), prenom: z.string(), naissance: z.string(), source: z.object({ kind: z.string() }).optional() }).parse(r.data.record);
       identity = { last: record.nom, first: record.prenom, birth: record.naissance };
+      patientCreated = { at: r.data.created_at, doctoranytime: record.source?.kind === 'doctoranytime' };
     }
     if (!identity) return entries;
     // Exact identity, with every source still filtered by the caller's RLS.
-    const sources = await db.from('bookings').select('id,last_name,first_name').eq('birth_date', identity.birth);
+    const sources = await db.from('bookings').select('id,last_name,first_name,created_at,origin,starts_at').eq('birth_date', identity.birth);
     if (sources.error) throw new Error('Historique des rendez-vous inaccessible.');
     const ids = (sources.data ?? []).filter(b => b.last_name.trim().toLocaleLowerCase() === identity.last.trim().toLocaleLowerCase() && b.first_name.trim().toLocaleLowerCase() === identity.first.trim().toLocaleLowerCase()).map(b => b.id);
     if (ids.length) {
-      const r = await db.from('booking_history').select('id,action,actor_name,created_at,change_reason,old_start,new_start').in('booking_id', ids).order('created_at', { ascending: false });
+      const r = await db.from('booking_history').select('id,booking_id,action,actor_name,created_at,change_reason,old_start,new_start,old_practitioner,new_practitioner').in('booking_id', ids).order('created_at', { ascending: false });
       if (r.error) throw new Error('Historique des actions inaccessible.');
-      entries.push(...(r.data ?? []).map(h => ({ id: h.id, actor: h.actor_name, action: h.action, at: h.created_at, detail: [h.change_reason, h.new_start ? `RDV : ${new Date(h.new_start).toLocaleString('fr-BE', { timeZone: 'Europe/Brussels' })}` : ''].filter(Boolean).join(' · ') })));
+      const sourceById = new Map((sources.data ?? []).map(source => [source.id, source]));
+      const creationTraced = new Set<string>();
+      entries.push(...(r.data ?? []).map(h => {
+        const source = sourceById.get(h.booking_id);
+        const creation = h.action.toLowerCase() === 'création';
+        if (creation) creationTraced.add(h.booking_id);
+        const externalArrival = creation && (source?.origin === 'doctoranytime' || source?.origin === 'timetree');
+        return { id: h.id, actor: h.actor_name, action: externalArrival ? 'Arrivée dans l’agenda équipe' : h.old_practitioner && h.new_practitioner && h.old_practitioner !== h.new_practitioner ? 'Réattribution' : h.action, at: h.created_at, detail: [h.change_reason, h.old_practitioner && h.new_practitioner && h.old_practitioner !== h.new_practitioner ? `Praticienne : ${h.old_practitioner} → ${h.new_practitioner}` : '', h.new_start ? `RDV : ${new Date(h.new_start).toLocaleString('fr-BE', { timeZone: 'Europe/Brussels' })}` : '', externalArrival ? `Provenance : ${source?.origin === 'doctoranytime' ? 'Doctoranytime' : 'TimeTree'}` : ''].filter(Boolean).join(' · ') };
+      }));
+      for (const source of sources.data ?? []) {
+        if ((source.origin !== 'doctoranytime' && source.origin !== 'timetree') || creationTraced.has(source.id)) continue;
+        entries.push({ id: `arrival-${source.id}`, actor: source.origin === 'doctoranytime' ? 'Doctoranytime' : 'TimeTree', action: 'Arrivée dans l’agenda équipe', at: source.created_at, detail: `RDV : ${new Date(source.starts_at).toLocaleString('fr-BE', { timeZone: 'Europe/Brussels' })} · Provenance enregistrée, heure de réception externe non connue` });
+      }
       for (const id of ids) {
         const access = await db.rpc('can_access_clinical', { _booking_id: id });
         if (access.error) throw new Error('Vérification du dossier interrompue.');
@@ -40,6 +54,7 @@ export const getPatientActionHistory = createServerFn({ method: 'POST' })
       }
     }
     if (data.patientId) {
+      if (patientCreated) entries.push({ id: `patient-created-${data.patientId}`, actor: patientCreated.doctoranytime ? 'Doctoranytime' : 'Ô Cœur du Pied', action: patientCreated.doctoranytime ? 'Réception Doctoranytime et création de la fiche à compléter' : 'Création de la fiche patient', at: patientCreated.at, detail: patientCreated.doctoranytime ? 'Heure enregistrée à la création de la fiche dans l’application.' : '' });
       const r = await db.from('team_patient_revisions').select('id,actor_id,recorded_at').eq('patient_id', data.patientId);
       if (r.error) throw new Error('Historique de la fiche inaccessible.');
       const members = await db.from('team_members').select('user_id,display_name');

@@ -1,193 +1,124 @@
-import { Button } from "@/components/ui/button";
-import { useRef, useState, type ReactNode } from "react";
-import { useServerFn } from '@tanstack/react-start';
-import { validatePodologyPhoto } from '@/lib/podology-photo.functions';
-import { basePhotoViewTitle } from '@/lib/anamnesis/photo-policy';
-import { PhotoViewGuide, photoViewLabel } from './photo-view-guide';
-import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogAction } from '@/components/ui/alert-dialog';
-import { Camera, X } from "lucide-react";
-import { compressImage, uid, type Photo } from "@/lib/anamnesis/model";
+import { useState, useEffect, useRef, type ReactNode } from "react";
+import { Camera, Mic, Square, Trash2 } from "lucide-react";
+import { normalizeClinicalDictation } from "@/lib/anamnesis/dictation";
+import type { Photo } from "@/lib/anamnesis/model";
+import { compressImage } from "@/lib/anamnesis/model";
+import { uid } from "@/lib/anamnesis/model";
+import { useServerFn } from "@tanstack/react-start";
+import { validatePodologyPhoto } from "@/lib/podology-photo.functions";
+import { basePhotoViewTitle } from "@/lib/anamnesis/photo-policy";
+import { CARE_PHOTO_SLOTS_PER_FOOT } from "@/lib/anamnesis/podology";
+import { photoViewLabel } from "./photo-view-guide";
 
-export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
-  return (
-    <label className="block space-y-1.5">
-      <span className="text-sm font-semibold text-foreground">{label}</span>
-      {children}
-      {hint && <span className="block text-xs text-muted-foreground">{hint}</span>}
-    </label>
-  );
-}
 export function Card({ title, icon, children }: { title: string; icon?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="card-soft space-y-4 p-4 sm:p-6">
-      <h3 className="flex items-center gap-2 font-display text-lg text-primary">{icon}{title}</h3>
-      {children}
-    </section>
-  );
+  return <div className="card-soft"><h4>{icon}{title}</h4>{children}</div>;
 }
-export function Choice<T extends string>({ value, options, onChange }: { value: T; options: readonly T[]; onChange: (v: T) => void }) {
-  return (
-    <div className="flex flex-wrap gap-2">
-      {options.map((o) => (
-        <Button variant="medicalOutline" type="button" key={o} onClick={() => onChange(o)} className={value === o ? "chip chip-on" : "chip"}>{o}</Button>
-      ))}
-    </div>
-  );
+export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return <label className="field">{label}{hint && <small>{hint}</small>}{children}</label>;
 }
-export function PhotoPicker({ label, photos, onChange, max = 4, titles }: { label: string; photos: Photo[]; onChange: (p: Photo[]) => void; max?: number; titles?: readonly string[] }) {
-  const validate=useServerFn(validatePodologyPhoto);
-  const [checking,setChecking]=useState(false);
-  const [error,setError]=useState('');
-  const pending=useRef(false);
-  const latest=useRef({photos,onChange});latest.current={photos,onChange};
-  const checkedImage=async(file:File,slotIndex?:number)=>{
-    const data=await compressImage(file);
-    const expected=slotIndex !== undefined && titles ? basePhotoViewTitle(slotIndex) : '';
-    const result=await validate({data:{image:data,title:expected}});
-    if(!result.accepted)throw new Error(result.message || 'Veuillez reprendre la photo du pied.');
-    return data;
-  };
-  // Titled pickers keep every view in a fixed slot so removing one photo never shifts the others.
-  const normalize = (list: Photo[]) => list.map((p, i) => ({ ...p, slot: p.slot ?? i }));
-  const add = async (files: FileList | null, slot?: number) => {
-    if (!files || photos.length >= max || pending.current) return;
-    pending.current=true;setChecking(true);setError('');
-    try {
-    const list = Array.from(files).slice(0, max - photos.length);
-    const out:Photo[]=[];
-    for(const [i,f] of list.entries())out.push({
-      id: uid(),
-      data: await checkedImage(f, titles ? (slot ?? photos.length) + i : undefined),
-      recordedAt: new Date().toISOString(),
-      ...(titles ? { title: titles[(slot ?? photos.length) + i] ?? '', slot: (slot ?? photos.length) + i } : {}),
-    });
-    const current=latest.current;
-    current.onChange(titles ? normalize([...current.photos, ...out]) : [...current.photos, ...out]);
-    }catch(e){setError(e instanceof Error?e.message:'Le contrôle photo a échoué.');}
-    finally{pending.current=false;setChecking(false);}
-  };
-  const patch = (id: string, value: Partial<Photo>) => onChange(photos.map((x) => (x.id === id ? { ...x, ...value } : x)));
-  const remove = (id: string) => onChange(photos.filter((x) => x.id !== id));
-  const replace = async (id: string, files: FileList | null) => {
-    const file = files?.[0];
-    if (!file || pending.current) return;
-    pending.current=true;setChecking(true);setError('');
-    try {
-    const photo=photos.find(p=>p.id===id);
-    const index=photo?.slot ?? photos.findIndex(p=>p.id===id);
-    const data = await checkedImage(file, titles ? index : undefined);
-    // Dropping the old storage path makes the new picture upload as a fresh private file.
-    latest.current.onChange(latest.current.photos.map((x) => {
-      if (x.id !== id) return x;
-      const { storagePath: _dropped, ...rest } = x;
-      return { ...rest, data, takenAt: '', recordedAt: new Date().toISOString() };
-    }));
-    }catch(e){setError(e instanceof Error?e.message:'Le contrôle photo a échoué.');}
-    finally{pending.current=false;setChecking(false);}
-  };
+export function Choice<T extends string>({ options, value, onChange }: { options: readonly T[]; value: T; onChange: (v: T) => void }) {
+  return <div className="chips">{options.map(o => <button type="button" key={o} className={"chip" + (value === o ? " on" : "")} onClick={() => onChange(o)}>{o}</button>)}</div>;
+}
+type DictationResult = { results: { [index:number]: { [index:number]: { transcript:string } } }; resultIndex:number };
+type DictationRecognition = { lang:string; continuous:boolean; interimResults:boolean; onresult:((event:DictationResult)=>void)|null; onend:(()=>void)|null; onerror:(()=>void)|null; start:()=>void; stop:()=>void };
+type DictationConstructor = new () => DictationRecognition;
 
-  const feedback=<>{checking&&<p role="status" className="text-sm font-semibold text-primary">Vérification IA de la photo…</p>}<AlertDialog open={!!error} onOpenChange={open=>{if(!open)setError('');}}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Photo non ajoutée</AlertDialogTitle><AlertDialogDescription>{error}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogAction>Reprendre la photo</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog></>;
-
-  const photoCard = (p: Photo, i: number, view: string) => (
-    <div key={p.id} className="relative space-y-2 rounded-md border p-1">
-      {view
-        ? <span className="block text-[11px] font-bold leading-tight text-foreground">{photoViewLabel(i)}</span>
-        : <label className="block text-[11px] font-semibold">Titre libre<input aria-label={`Titre de la photo ${i + 1}`} className="input" value={p.title ?? ''} onChange={(e) => patch(p.id, { title: e.target.value })} /></label>}
-      {titles && <details className="text-[11px]"><summary className="cursor-pointer py-1">Vue attendue</summary><div className="grid justify-items-center"><PhotoViewGuide slot={i}/></div></details>}
-      <img src={p.data} alt={`Photo ${view || 'libre'}`} className="aspect-square w-full max-h-24 object-contain" />
-      <label className="block text-[11px]">Prise<input aria-label="Date et heure de prise" required={!p.storagePath} className="input" type="datetime-local" value={p.takenAt ?? ''} onChange={(e) => patch(p.id, { takenAt: e.target.value })} /></label>
-      {!p.takenAt && <p className="text-[11px]">Prise non renseignée</p>}
-      {p.recordedAt && <p className="text-[11px]">Ajout : {new Date(p.recordedAt).toLocaleString('fr-BE')}</p>}
-      <label className="no-print flex min-h-8 cursor-pointer items-center justify-center rounded-md border border-primary/40 px-1.5 text-[11px] font-semibold text-primary">
-        Remplacer
-        <input type="file" accept="image/*" capture="environment" disabled={checking} className="hidden" onChange={(e) => { void replace(p.id, e.target.files); e.target.value = ''; }} />
-      </label>
-      <Button variant="medicalOutline" type="button" disabled={checking} aria-label="Supprimer" onClick={() => remove(p.id)}
-        className="no-print absolute right-1 top-1 size-7 rounded-full bg-background/90 p-1 text-destructive"><X size={14} /></Button>
-    </div>
-  );
-
-  if (titles) {
-    const isFreeImport = (p: Photo) =>
-      p.source === "timetree" || (p.slot !== undefined && (p.slot < 0 || p.slot >= titles.length));
-    const slotted = photos.filter((p) => !isFreeImport(p));
-    const importedFree = photos.filter(isFreeImport);
-    const at = (i: number) => slotted.find((p, idx) => (p.slot ?? idx) === i);
-    const renderSlot = (t: string, i: number) => {
-      const p = at(i);
-      if (p) return photoCard(p, i, t);
-      return (
-        <label key={`vide-${i}`} className="photo-slot-tile no-print" aria-label={`${label} — ${t}`}>
-          <PhotoViewGuide slot={i}/>
-          <span className="photo-slot-cta"><Camera size={12}/>Photo</span>
-          <input type="file" accept="image/*" capture="environment" disabled={checking} className="hidden" onChange={(e) => { void add(e.target.files, i); e.target.value = ''; }} />
-        </label>
-      );
+export function Dictate({ onText }: { onText: (text: string) => void }) {
+  const [listening, setListening] = useState(false);
+  const [supported, setSupported] = useState(false);
+  const recognition = useRef<DictationRecognition | null>(null);
+  const textCallback = useRef(onText);
+  textCallback.current = onText;
+  useEffect(() => {
+    const browser = window as unknown as { SpeechRecognition?:DictationConstructor; webkitSpeechRecognition?:DictationConstructor };
+    const Ctor = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
+    if (!Ctor) return;
+    setSupported(true);
+    const instance = new Ctor();
+    instance.lang = 'fr-BE'; instance.continuous = true; instance.interimResults = false;
+    instance.onresult = event => {
+      let addition = '';
+      for (let index = event.resultIndex; index < Object.keys(event.results).length; index++) addition += event.results[index]?.[0]?.transcript ?? '';
+      const text = normalizeClinicalDictation(addition);
+      if (text) textCallback.current(text);
     };
-    if (titles.length === 16) {
-      return (
-        <div className="photo-stage-section space-y-2" aria-label={label}>
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-semibold">{label}</span>
-            <span className="text-xs text-muted-foreground">{photos.length}/{max}</span>
-          </div>
-          <div className="photo-feet-split">
-            <section className="photo-foot-column" aria-label={`${label} — Pied gauche`}>
-              <h4 className="photo-foot-heading">Pied GAUCHE</h4>
-              <div className="photo-foot-grid">
-                {titles.slice(0, 8).map((t, i) => renderSlot(t, i))}
-              </div>
-            </section>
-            <section className="photo-foot-column" aria-label={`${label} — Pied droit`}>
-              <h4 className="photo-foot-heading">Pied DROIT</h4>
-              <div className="photo-foot-grid">
-                {titles.slice(8, 16).map((t, i) => renderSlot(t, i + 8))}
-              </div>
-            </section>
-          </div>
-          {importedFree.length > 0 && (
-            <div className="space-y-2 border-t border-border pt-2">
-              <p className="text-xs font-semibold text-foreground">Photos importées (TimeTree / vue libre) — {importedFree.length}</p>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {importedFree.map((p, i) => photoCard(p, i, ""))}
-              </div>
-            </div>
-          )}
-          {feedback}
-        </div>
-      );
-    }
-    return (
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-semibold">{label}</span>
-          <span className="text-xs text-muted-foreground">{photos.length}/{max}</span>
-        </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {titles.map((t, i) => renderSlot(t, i))}
-        </div>
-        {feedback}
-      </div>
-    );
-  }
+    instance.onend = () => setListening(false);
+    instance.onerror = () => setListening(false);
+    recognition.current = instance;
+    return () => { instance.stop(); recognition.current = null; };
+  }, []);
+  if (!supported) return null;
+  return <button type="button" className={"chip photo-dictation-button" + (listening ? " on" : "")} aria-pressed={listening} onClick={() => {
+    if (listening) { recognition.current?.stop(); setListening(false); }
+    else { recognition.current?.start(); setListening(true); }
+  }}>{listening ? <Square aria-hidden="true" /> : <Mic aria-hidden="true" />}<span>{listening ? 'Arrêter la dictée' : 'Dicter le compte-rendu'}</span></button>;
+}
 
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <span className="text-sm font-semibold">{label}</span>
-        <span className="text-xs text-muted-foreground">{photos.length}/{max}</span>
+export function PhotoPicker({ label, photos, onChange, max = 4, titles }: { label: string; photos: Photo[]; onChange: (p: Photo[]) => void; max?: number; titles?: readonly string[] }) {
+  const validate = useServerFn(validatePodologyPhoto);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const slotNames = (slot: number) => {
+    const title = titles?.[slot] || (titles ? basePhotoViewTitle(slot) : '');
+    return titles ? photoViewLabel(slot) : title;
+  };
+  const add = async (slot: number, file?: File, replaceId?: string) => {
+    if (!file || !file.type.startsWith('image/')) return;
+    setBusy(true); setError('');
+    const previous = photos;
+    try {
+      const data = await compressImage(file);
+      // No imposed angle: the server still checks that the image is a usable human foot.
+      const result = await validate({ data: { image: data, title: '' } });
+      if (!result.accepted) throw new Error(result.message || 'Photo non acceptée.');
+      const capturedAt = new Date().toISOString();
+      const { data: _oldData, ...rest } = (replaceId ? previous.find(p => p.id === replaceId) : undefined) ?? { id: uid() };
+      const nextPhoto = { ...rest, data, takenAt: capturedAt, recordedAt: capturedAt, ...(titles ? { slot } : {}) };
+      onChange(replaceId ? previous.map(p => p.id === replaceId ? nextPhoto : p) : [...previous, nextPhoto]);
+    } catch (cause) {
+      onChange(previous);
+      setError(cause instanceof Error ? cause.message : 'Cette photo n’a pas pu être contrôlée.');
+    } finally { setBusy(false); }
+  };
+  const patch = (id: string, values: Partial<Photo>) => onChange(photos.map(p => p.id === id ? { ...p, ...values } : p));
+  const remove = (id: string) => onChange(photos.filter(p => p.id !== id));
+  const hiddenLegacySlots = new Set([6, 7, 14, 15]);
+  const isFreeImport = (p: Photo, index: number) => p.source === 'timetree' || p.slot === undefined || p.slot < 0 || (titles?.length === 16 ? hiddenLegacySlots.has(p.slot) : p.slot >= (titles?.length ?? 0));
+  const photoCard = (p: Photo, index: number) => {
+    const slot = p.slot ?? index;
+    const title = p.title?.trim() || titles?.[slot] || 'Photo du soin';
+    const compact = Boolean(titles);
+    return <div className={`photo-filled-card${compact ? ' is-care' : ''}`} key={p.id}>
+      {p.data && <img src={p.data} alt={title} className="photo-filled-image" />}
+      {!compact && isFreeImport(p, index) && <input className="input" aria-label="Titre libre de la photo" placeholder="Titre libre" value={p.title ?? ''} onChange={e => patch(p.id, { title: e.target.value })} />}
+      <div className="photo-filled-actions">
+        <label className="photo-icon-action" aria-label={`Remplacer ${title}`}><Camera aria-hidden="true" /><input type="file" accept="image/*" capture="environment" disabled={busy} onChange={e => { void add(slot, e.target.files?.[0], p.id); e.target.value = ''; }} /></label>
+        <button type="button" className="photo-icon-action is-remove" aria-label={`Supprimer ${title}`} disabled={busy} onClick={() => remove(p.id)}><Trash2 aria-hidden="true" /></button>
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {photos.map((p, i) => photoCard(p, i, ''))}
-        {photos.length < max && (
-          <label className="no-print flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-primary/30 bg-secondary/50 text-primary">
-            <Camera />
-            <span className="text-xs font-medium">Ajouter</span>
-            <input type="file" accept="image/*" capture="environment" disabled={checking} multiple className="hidden" onChange={(e) => { void add(e.target.files); e.target.value = ""; }} />
-          </label>
-        )}
-      </div>
-      {feedback}
+      {busy && <span className="sr-only" role="status">Contrôle de la photo en cours</span>}
+    </div>;
+  };
+  const slotTile = (slot: number) => <label key={slot} className="photo-slot-tile" aria-label={`Ajouter une photo · ${slotNames(slot)}`} title={slotNames(slot)}>
+    <Camera aria-hidden="true" />
+    <input type="file" accept="image/*" capture="environment" disabled={busy || photos.length >= max} onChange={e => { void add(slot, e.target.files?.[0]); e.target.value = ''; }} />
+  </label>;
+  const perFoot = CARE_PHOTO_SLOTS_PER_FOOT;
+  const legacyLayout = titles?.length === 16;
+  const leftSlots = Array.from({ length: perFoot }, (_, index) => index);
+  const rightSlots = Array.from({ length: perFoot }, (_, index) => index + (legacyLayout ? 8 : perFoot));
+  const foot = (side: 'gauche' | 'droit', slots: number[]) => <section className="photo-foot-column" aria-label={`${label} · Pied ${side}`}>
+    <h4 className="photo-foot-heading">Pied {side}</h4>
+    <div className="photo-foot-grid">
+      {slots.map(slot => photos.filter(p => p.slot === slot).map((photo) => photoCard(photo, slot)))}
+      {slots.filter(slot => !photos.some(p => p.slot === slot)).map(slotTile)}
     </div>
-  );
+  </section>;
+  return <div className="photo-picker">
+    <div className="photo-stage-section">
+      <div className="flex flex-wrap items-center justify-between gap-2"><strong>{label}</strong><span className="text-[11px] text-muted-foreground">{photos.length}/{max}</span></div>
+      {titles ? <div className="photo-feet-split">{foot('gauche', leftSlots)}{foot('droit', rightSlots)}</div> : <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{photos.map(photoCard)}{photos.length < max && slotTile(0)}</div>}
+    </div>
+    {!!titles && photos.some(isFreeImport) && <section className="grid gap-2"><h4 className="text-xs font-semibold">Autres photos conservées</h4><div className="grid grid-cols-3 gap-2 sm:grid-cols-6">{photos.filter(isFreeImport).map(photoCard)}</div></section>}
+    {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+  </div>;
 }

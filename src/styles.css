@@ -533,6 +533,64 @@
   .availability-month-day { padding:2px; min-height:90px; }
   .team-workspace .availability-month-event.planning-person { font-size:10px; padding:3px 2px; }
 }
+.availability-view-controls { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+.availability-view-controls > div, .availability-segmented { display:flex; gap:4px; min-width:0; overflow-x:auto; }
+.availability-view-controls [data-slot="button"], .availability-segmented [data-slot="button"] { flex-shrink:0; white-space:nowrap; }
+.availability-kind-legend { display:flex; flex-wrap:wrap; gap:6px; font-size:12px; font-weight:700; }
+.availability-kind-legend span { padding:5px 9px; border-radius:var(--radius); color:var(--planning-ink); }
+.availability-kind-legend [data-kind="cabinet"] { background:var(--planning-cabinet); }
+.availability-kind-legend [data-kind="domicile"] { background:var(--planning-domicile); }
+.availability-kind-legend [data-kind="indisponible"] { background:var(--planning-off); }
+.availability-period-picker { display:grid; grid-template-columns:minmax(0,1fr) minmax(130px,auto); align-items:center; gap:8px; }
+.availability-period-picker .input { min-height:44px; width:100%; }
+.availability-mode-row { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.availability-places { display:flex; gap:6px; min-width:0; }
+.availability-places label { display:flex; align-items:center; gap:6px; min-height:44px; padding:6px 10px; border:1px solid var(--border); border-radius:var(--radius); background:var(--muted); font-size:12px; font-weight:600; cursor:pointer; }
+.team-availability .availability-places input { width:18px; height:18px; flex-shrink:0; }
+.availability-time-row { display:flex; align-items:end; gap:6px; overflow-x:auto; padding-bottom:2px; }
+.availability-time-row > button { flex:0 0 auto; min-height:44px; white-space:nowrap; padding:6px 10px; }
+.availability-time-row > label { flex:0 0 112px; min-width:112px; }
+.availability-sector-fold { border-block:1px solid var(--border); }
+.availability-sector-fold > summary { min-height:44px; display:flex; align-items:center; justify-content:space-between; gap:8px; cursor:pointer; font-size:13px; font-weight:600; }
+.availability-sector-fold > summary span { color:var(--muted-foreground); font-size:11px; }
+.availability-sector-fold[open] > summary { border-bottom:1px solid var(--border); }
+.availability-sectors { grid-template-columns:repeat(4,minmax(0,1fr)); padding-block:6px; }
+.availability-sectors label { min-height:40px; padding:3px 6px; }
+.team-availability .availability-month-event.planning-person[data-kind="cabinet"] { background:var(--planning-cabinet); color:var(--planning-ink); }
+.team-availability .availability-month-event.planning-person[data-kind="domicile"] { background:var(--planning-domicile); color:var(--planning-ink); }
+.team-availability .availability-month-event.planning-person[data-kind="flexible"] { background:linear-gradient(90deg,var(--planning-cabinet) 0 50%,var(--planning-domicile) 50% 100%); color:var(--planning-ink); }
+.team-availability .availability-month-event.planning-person[data-kind="indisponible"] { background:var(--planning-off); color:var(--planning-ink); }
+.team-availability .planning-window[data-kind="flexible"] { background:linear-gradient(90deg,var(--planning-cabinet) 0 50%,var(--planning-domicile) 50% 100%); }
+.availability-month-grid[data-view="jour"] { grid-template-columns:minmax(0,1fr); }
+.availability-month-grid[data-view="semaine"] { grid-template-columns:repeat(7,minmax(120px,1fr)); overflow-x:auto; }
+.availability-month-day[data-view="jour"], .availability-month-day[data-view="semaine"] { min-height:150px; padding:8px; }
+.availability-month-day[data-view="jour"] > time, .availability-month-day[data-view="semaine"] > time { font-size:13px; }
+.photo-foot-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; }
+.photo-slot-tile { min-height:52px; aspect-ratio:1; padding:0; }
+.photo-slot-tile > svg { width:18px; height:18px; }
+.photo-slot-tile input, .photo-icon-action input { display:none; }
+.photo-filled-card { display:grid; gap:6px; min-width:0; position:relative; }
+.photo-filled-card.is-care { aspect-ratio:1; overflow:hidden; border-radius:var(--radius); border:1px solid var(--border); }
+.photo-filled-image { width:100%; aspect-ratio:1; object-fit:cover; border-radius:var(--radius); }
+.photo-filled-card.is-care .photo-filled-image { height:100%; border-radius:0; }
+.photo-filled-actions { display:flex; justify-content:flex-end; gap:4px; }
+.photo-filled-card.is-care .photo-filled-actions { position:absolute; right:3px; bottom:3px; padding:2px; border-radius:var(--radius); background:color-mix(in oklab,var(--background) 85%,transparent); }
+.photo-icon-action { width:40px; height:40px; display:grid; place-items:center; flex-shrink:0; border:1px solid var(--border); border-radius:var(--radius); background:var(--background); color:var(--primary); cursor:pointer; }
+.photo-icon-action > svg { width:16px; height:16px; }
+.photo-icon-action.is-remove { color:var(--destructive); }
+.photo-filled-card.is-care .photo-icon-action { width:32px; height:32px; border:0; }
+.photo-report-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+.photo-dictation-button { display:inline-flex; align-items:center; gap:6px; min-height:44px; }
+.photo-dictation-button svg { width:16px; height:16px; }
+.p3-tag-button { border:0; cursor:pointer; font:inherit; min-height:32px; }
+.p3-tag-button:focus-visible { outline:2px solid var(--ring); outline-offset:2px; }
+.p3-full-history { border-top:1px solid var(--border); padding-top:4px; }
+.p3-full-history > summary { min-height:44px; display:flex; align-items:center; cursor:pointer; color:var(--primary); font-size:13px; font-weight:700; }
+@media(max-width:600px) {
+  .availability-period-picker { grid-template-columns:minmax(0,1fr); }
+  .availability-sectors { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .availability-month-day[data-view="semaine"] { min-height:130px; padding:4px; }
+}
 .team-workspace { min-width: 0; }
 .team-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; border-bottom:1px solid var(--border); padding-bottom:20px; }
 .team-tabs [data-slot="button"] { justify-content:flex-start; text-align:left; }
@@ -659,6 +717,16 @@
   .photo-foot-column:first-child {padding-right:10px;border-right:2px solid color-mix(in oklab,var(--primary) 35%,var(--border));}
   .photo-foot-column:last-child {padding-left:10px;}
 }
+
+/* Version compacte finale des photos de soin : six par pied, sans texte ni date manuelle. */
+.photo-foot-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; }
+.photo-slot-tile { min-height:0; height:auto; aspect-ratio:1; padding:0; }
+.photo-slot-tile > svg { width:18px; height:18px; }
+.photo-slot-tile input, .photo-icon-action input { display:none; }
+.photo-filled-card.is-care { aspect-ratio:1; overflow:hidden; border-radius:var(--radius); border:1px solid var(--border); }
+.photo-filled-card.is-care .photo-filled-image { height:100%; border-radius:0; }
+.photo-filled-card.is-care .photo-filled-actions { position:absolute; right:3px; bottom:3px; padding:2px; border-radius:var(--radius); background:color-mix(in oklab,var(--background) 85%,transparent); }
+.photo-filled-card.is-care .photo-icon-action { width:32px; height:32px; border:0; }
 
 /* Facturation : liste des factures et reçus, lisible sur téléphone et ordinateur */
 .billing-search { position: relative; max-width: 36rem; }

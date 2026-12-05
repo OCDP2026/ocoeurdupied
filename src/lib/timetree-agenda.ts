@@ -48,6 +48,19 @@ export function practitionerTone(practitioner?: string | null, opts?: { off?: bo
   return 'central';
 }
 
+export function agendaExternalTitle(event: ExternalCalendarEvent): string {
+  if (event.unavailability) return event.title || 'Indisponibilité';
+  const name = splitExternalPatientName(event.title);
+  const zone = /\bZ[1-8]\b/i.exec(event.title)?.[0] ?? '';
+  return agendaTitle({
+    lastName: name.lastName,
+    firstName: name.firstName,
+    address: `${event.location} ${event.title}`,
+    sector: zone,
+    location: externalIsHome(event) ? 'domicile' : 'cabinet',
+  });
+}
+
 export function practitionerBadge(practitioner?: string | null): string {
   const p = (practitioner ?? '').trim().toLowerCase();
   if (p === 'sophie') return 'S';
@@ -142,7 +155,7 @@ export function buildAgendaItems(
     const tone = practitionerTone(e.practitioner, { off: Boolean(e.unavailability), archived: Boolean(e.cancelled) });
     const badge = practitionerBadge(e.practitioner);
     const linkedBooking = e.bookingId ? bookings.find(booking => booking.id === e.bookingId) : null;
-    const originLabel = linkedBooking ? careOriginLabel(linkedBooking) : isRawDoctoranytimeText(`${e.title} ${e.description}`) ? 'D' : 'I';
+    const originLabel = linkedBooking ? careOriginLabel(linkedBooking) : e.originLabel ?? (isRawDoctoranytimeText(`${e.title} ${e.description}`) || /doctoranytime/i.test(`${e.title} ${e.description}`) ? 'D' : 'I');
     const externalStatusLabel = e.reassignedTo
       ? `Réattribué à ${e.reassignedTo}`
       : e.cancelled
@@ -160,7 +173,7 @@ export function buildAgendaItems(
           startTime: '00:00',
           endTime: '23:59',
           allDay: true,
-          title: e.title || 'Indisponibilité',
+          title: agendaExternalTitle(e),
           subtitle: e.location || e.description.split('\n')[0] || (e.unavailability ? 'Journée entière' : 'Agenda Google'),
           practitioner: e.practitioner ?? 'Cabinet',
           tone,
@@ -184,7 +197,7 @@ export function buildAgendaItems(
         startTime: brusselsTime(e.start),
         endTime: brusselsTime(e.end),
         allDay: false,
-        title: e.title || 'Rendez-vous',
+        title: agendaExternalTitle(e),
         subtitle: e.reassignedTo ? `Réattribué à ${e.reassignedTo}` : e.location || e.description.split('\n')[0] || 'Agenda Google',
         practitioner: e.practitioner ?? 'Cabinet',
         tone,

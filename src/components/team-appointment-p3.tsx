@@ -97,6 +97,7 @@ export function TeamAppointmentP3({
   const [photoOpen, setPhotoOpen] = useState(false);
   const [commentOpen, setCommentOpen] = useState(false);
   const [historyRevision, setHistoryRevision] = useState(0);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const editBoxRef = useRef<HTMLDivElement | null>(null);
 
   const [comment, setComment] = useState(data.comment ?? '');
@@ -155,7 +156,11 @@ export function TeamAppointmentP3({
   const handlePatientAction = () => {
     if (isExternalOnly && !data.patientId) {
       setErrorMsg('');
-      setStatusMsg('Aucune fiche patient enregistrée pour ce rendez-vous. Utilisez « Créer patient » pour l’encoder.');
+      if (onCreatePatient) {
+        onCreatePatient();
+      } else {
+        setStatusMsg('Aucune fiche patient enregistrée pour ce rendez-vous. Utilisez « Créer patient » pour l’encoder.');
+      }
       return;
     }
     onOpenPatient();
@@ -336,7 +341,7 @@ export function TeamAppointmentP3({
           {birthAge && <span className="p3-birth"> – {birthAge}</span>}
         </button>
         {data.archived && <span className="p3-tag-grey">Annulé</span>}
-        {data.ficheACompleter && <span className="p3-tag-accent">Fiche à compléter</span>}
+        {data.ficheACompleter && <button type="button" className="p3-tag-accent p3-tag-button" onClick={handlePatientAction}>Fiche à compléter</button>}
       </div>
 
       <div className="p3-schedule">
@@ -428,7 +433,7 @@ export function TeamAppointmentP3({
               initialLocation={data.location === 'domicile' ? 'domicile' : 'cabinet'}
               initialAddress={data.location === 'domicile' ? (data.address ?? '') : ''}
               onOpenPatient={data.patientId ? () => { setEditOpen(false); onOpenPatient(); } : undefined}
-              onCreatePatient={onCreatePatient ? () => { setEditOpen(false); onClose?.(); onCreatePatient(); } : undefined}
+              onCreatePatient={onCreatePatient ? () => { setEditOpen(false); onCreatePatient(); } : undefined}
               onSaved={() => { setEditOpen(false); onSaved(); onClose?.(); }}
             />
           ) : null}
@@ -457,7 +462,7 @@ export function TeamAppointmentP3({
               <p className="text-xs text-muted-foreground">Créez ou reliez une fiche patient pour enregistrer vos propres commentaires sur ce dossier.</p>
               <div className="flex flex-wrap gap-2">
                 {onCreatePatient && (
-                  <Button type="button" variant="medical" size="sm" onClick={() => { onClose?.(); onCreatePatient(); }}>
+                  <Button type="button" variant="medical" size="sm" onClick={() => { onCreatePatient(); }}>
                     Créer la fiche patient
                   </Button>
                 )}
@@ -468,12 +473,14 @@ export function TeamAppointmentP3({
         </div>
       )}
 
+      {(data.bookingId || data.patientId) && <details className="p3-full-history" onToggle={event => setHistoryOpen(event.currentTarget.open)}><summary>Historique</summary>{historyOpen && <PatientActionHistory bookingId={data.bookingId} patientId={data.patientId} revision={historyRevision} />}</details>}
+
       {errorMsg && <p role="alert" className="text-xs text-destructive">{errorMsg}</p>}
       {statusMsg && (
         <div className="grid gap-2">
           <p role="status" className="text-xs font-semibold text-primary">{statusMsg}</p>
           {isExternalOnly && !data.patientId && onCreatePatient && (
-            <Button type="button" variant="medicalOutline" size="sm" className="w-fit" onClick={() => { onClose?.(); onCreatePatient(); }}>
+            <Button type="button" variant="medicalOutline" size="sm" className="w-fit" onClick={() => { onCreatePatient(); }}>
               Créer la fiche patient
             </Button>
           )}

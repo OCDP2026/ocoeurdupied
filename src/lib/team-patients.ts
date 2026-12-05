@@ -1,6 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import type { Patient } from '@/lib/anamnesis/model';
-import { patientAddressError } from './team-patient-validation';
+import { patientAddressError, patientAddressSaveError } from './team-patient-validation';
 import { clawLocalisationError } from './anamnesis/podology';
 import { photoConsentError } from './anamnesis/photo-policy';
 
@@ -18,13 +18,14 @@ export async function findExistingPatient(patient: Pick<Patient, 'nom' | 'prenom
 export async function saveTeamPatient(patient: Patient, practitioner: string | null | undefined, id?: string): Promise<string> {
   const matches = await findExistingPatient(patient);
   if (!id && matches.length) throw new PatientExistsError(matches);
-  const addressError = patientAddressError(patient);
+  const addressError = patientAddressSaveError(patient);
   if (addressError) throw new Error(addressError);
   const clawError = clawLocalisationError(patient.visits);
   if (clawError) throw new Error(clawError);
   const consentError = photoConsentError(patient.visits);
   if (consentError) throw new Error(consentError);
-  const row = { record: JSON.parse(JSON.stringify({ ...patient, ficheACompleter: false })), last_name: patient.nom.trim(), first_name: patient.prenom.trim(), practitioner: practitioner ?? null };
+  const stillIncomplete = patient.source?.kind === 'doctoranytime' && Boolean(patientAddressError(patient));
+  const row = { record: JSON.parse(JSON.stringify({ ...patient, ficheACompleter: stillIncomplete })), last_name: patient.nom.trim(), first_name: patient.prenom.trim(), practitioner: practitioner ?? null };
   let savedId = id ?? '';
   if (id) {
     const res = await supabase.from('team_patients').update(row, { count: 'exact' }).eq('id', id);

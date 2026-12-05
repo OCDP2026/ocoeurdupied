@@ -1,42 +1,71 @@
 import { useEffect, useState } from 'react';
-import { useServerFn } from '@tanstack/react-start';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { getTeamCalendarEvents } from '@/lib/team-calendar.functions';
-import { availabilityOccurrenceDates } from '@/lib/availability-calendar';
-import { monthGridDays, formatMonthHeading } from '@/lib/timetree-agenda';
-import { canEditCalendarUnavailability } from '@/lib/external-calendar-policy';
-import type { ExternalCalendarEvent } from '@/lib/patient-calendar';
 import type { Window } from '@/lib/availability';
-import { Button } from './ui/button';
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog';
+import { canEditCalendarUnavailability } from '@/lib/external-calendar-policy';
+import { availabilityCalendarPeriod, availabilityOccurrenceDates } from '@/lib/availability-calendar';
+import { getTeamCalendarEvents } from '@/lib/team-calendar.functions';
+import { useServerFn } from '@tanstack/react-start';
+import { Button } from '@/components/ui/button';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { GoogleUnavailabilityEditor } from './google-unavailability-editor';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import type { ExternalCalendarEvent } from '@/lib/patient-calendar';
+import { formatDayDetailHeading, formatMonthHeading, monthGridDays, weekDaysList } from '@/lib/timetree-agenda';
 
 type Member = { id:string; display_name:string; user_id:string|null };
-const kinds:Record<string,string>={cabinet:'Cabinet',domicile:'Domicile',flexible:'Flexible',indisponible:'Indisponible'};
-export function AvailabilityMonth({windows,members,selected,admin,userId,selectedMember,onEdit,revision,onSaved}:{windows:Window[];members:Member[];selected:string[];admin:boolean;userId:string;selectedMember?:string|undefined;onEdit:(w:Window)=>void;revision:number;onSaved:()=>void}) {
-  const load=useServerFn(getTeamCalendarEvents);
-  const [month,setMonth]=useState(()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Brussels'}).format(new Date()));
-  const [external,setExternal]=useState<ExternalCalendarEvent[]>([]);
-  const [error,setError]=useState('');
-  const [opened,setOpened]=useState<ExternalCalendarEvent|null>(null);
-  const [reload,setReload]=useState(0);
-  const days=monthGridDays(month);
-  const from=days[0]?.iso??month, until=days.at(-1)?.iso??month;
-  const own=members.find(m=>selectedMember?m.id===selectedMember:m.user_id===userId)?.display_name;
-  useEffect(()=>{let active=true;void load({data:{from,until,availabilityOnly:true}}).then(r=>{if(active){setExternal(r.events.filter(e=>!e.localWindowId));setError(r.error);}}).catch(()=>{if(active)setError('Les indisponibilités Google ne peuvent pas être lues pour le moment.');});return()=>{active=false;};},[from,until,load,revision,reload]);
-  const shift=(n:number)=>{const d=new Date(`${month.slice(0,7)}-01T12:00:00Z`);d.setUTCMonth(d.getUTCMonth()+n);setMonth(d.toISOString().slice(0,10));};
-  return <section className="availability-month" aria-label="Agenda mensuel des disponibilités">
-    <div className="availability-month-heading"><Button variant="medicalOutline" size="icon" aria-label="Mois précédent" onClick={()=>shift(-1)}><ChevronLeft/></Button><h3>{formatMonthHeading(month)}</h3><Button variant="medicalOutline" size="icon" aria-label="Mois suivant" onClick={()=>shift(1)}><ChevronRight/></Button></div>
-    {error&&<p role="status" className="text-sm text-muted-foreground">{error}</p>}
-    <div className="availability-month-weekdays">{['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'].map(d=><span key={d}>{d}</span>)}</div>
-    <div className="availability-month-grid">{days.map(d=>{
-      const local=windows.filter(w=>w.active&&selected.includes(w.member_id)&&availabilityOccurrenceDates(w,d.iso,d.iso).length);
-      const google=external.filter(e=>members.some(m=>selected.includes(m.id)&&m.display_name.toLowerCase()===e.practitioner?.toLowerCase())&&(e.allDay?e.start.slice(0,10)<=d.iso&&e.end.slice(0,10)>d.iso:new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Brussels'}).format(new Date(e.start))===d.iso));
-      return <div className={`availability-month-day${d.inMonth?'':' is-outside'}`} key={d.iso}><time dateTime={d.iso}>{d.dayNum}</time>{local.map(w=>{
-        const name=members.find(m=>m.id===w.member_id)?.display_name??'';const allowed=canEditCalendarUnavailability(admin,own,name);
-        return <Button key={w.id} variant="ghost" className="availability-month-event planning-person" data-person={name.toLowerCase()} aria-label={`${allowed?'Modifier':'Consulter'} ${name} ${d.iso} ${w.starts.slice(0,5)} ${kinds[w.kind]}`} onClick={()=>{if(allowed)onEdit(w);}}><span>{name} · {w.starts.slice(0,5)}–{w.ends.slice(0,5)}</span><span>{kinds[w.kind]}</span></Button>;
-      })}{google.map(e=><Button key={e.id} variant="ghost" className="availability-month-event planning-person" data-person={e.practitioner?.toLowerCase()} onClick={()=>setOpened(e)}><span>{e.practitioner} · {e.allDay?'Journée':new Date(e.start).toLocaleTimeString('fr-BE',{timeZone:'Europe/Brussels',hour:'2-digit',minute:'2-digit'})}</span><span>Indisponible</span></Button>)}</div>;
-    })}</div>
-    <Dialog open={Boolean(opened)} onOpenChange={o=>{if(!o)setOpened(null);}}><DialogContent><DialogTitle>Indisponibilité {opened?.practitioner}</DialogTitle><DialogDescription>{opened?.allDay?'Journée entière':opened?`${new Date(opened.start).toLocaleString('fr-BE',{timeZone:'Europe/Brussels'})} – ${new Date(opened.end).toLocaleString('fr-BE',{timeZone:'Europe/Brussels'})}`:''}</DialogDescription>{opened&&canEditCalendarUnavailability(admin,own,opened.practitioner??'')?<GoogleUnavailabilityEditor key={opened.id} event={opened} onSaved={()=>{setReload(n=>n+1);onSaved();}}/>:<p>Consultation uniquement : seule la praticienne concernée ou Admin peut modifier cette indisponibilité.</p>}</DialogContent></Dialog>
+type AvailabilityView = 'jour' | 'semaine' | 'mois';
+const kinds:Record<string,string> = { cabinet:'Cabinet', domicile:'Tournée', flexible:'Cabinet + tournée', indisponible:'OFF' };
+const time = (value:string) => new Date(value).toLocaleTimeString('fr-BE', { timeZone:'Europe/Brussels', hour:'2-digit', minute:'2-digit' });
+const shift = (iso:string, view:AvailabilityView, direction:number) => {
+  const day = new Date(`${iso}T12:00:00Z`);
+  if (view === 'mois') { day.setUTCDate(1); day.setUTCMonth(day.getUTCMonth() + direction); }
+  else day.setUTCDate(day.getUTCDate() + direction * (view === 'semaine' ? 7 : 1));
+  return day.toISOString().slice(0,10);
+};
+
+export function AvailabilityMonth({ admin, userId, members, windows, view, onlyOff, canEdit, onEdit }: {
+  admin:boolean; userId:string; members:Member[]; windows:Window[]; view:AvailabilityView; onlyOff:boolean;
+  canEdit:typeof canEditCalendarUnavailability; onEdit:(window:Window)=>void;
+}) {
+  const [anchor, setAnchor] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone:'Europe/Brussels' }).format(new Date()));
+  const [external, setExternal] = useState<ExternalCalendarEvent[]>([]);
+  const [opened, setOpened] = useState<ExternalCalendarEvent | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const load = useServerFn(getTeamCalendarEvents);
+  const monthCells = monthGridDays(anchor);
+  const weekCells = weekDaysList(anchor).map(day => ({ iso:day.iso, dayNum:Number(day.iso.slice(8,10)), inMonth:true, isSunday:day.isSunday }));
+  const cells = view === 'mois' ? monthCells : view === 'semaine' ? weekCells : [{ iso:anchor, dayNum:Number(anchor.slice(8,10)), inMonth:true, isSunday:new Date(`${anchor}T12:00:00Z`).getUTCDay() === 0 }];
+  const from = cells[0]?.iso ?? anchor;
+  const until = cells.at(-1)?.iso ?? anchor;
+  useEffect(() => {
+    let active = true;
+    void load({ data:{ from, until, availabilityOnly:true } }).then(result => { if (active) setExternal(result.events); }).catch(() => { if (active) setExternal([]); });
+    return () => { active = false; };
+  }, [from, until, load, windows.length, reloadKey]);
+  const own = members.find(member => member.user_id === userId)?.display_name;
+  const heading = view === 'mois' ? formatMonthHeading(anchor) : view === 'semaine' ? `Semaine du ${weekCells[0]?.iso.split('-').reverse().join('/') ?? anchor}` : formatDayDetailHeading(anchor);
+
+  return <section className="availability-month" aria-label={`Disponibilités · ${heading}`}>
+    <div className="availability-month-heading"><Button variant="medicalOutline" size="icon" aria-label="Période précédente" onClick={() => setAnchor(value => shift(value, view, -1))}><ChevronLeft /></Button><h3>{heading}</h3><Button variant="medicalOutline" size="icon" aria-label="Période suivante" onClick={() => setAnchor(value => shift(value, view, 1))}><ChevronRight /></Button></div>
+    {view === 'mois' && <div className="availability-month-weekdays">{['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'].map(day => <span key={day}>{day}</span>)}</div>}
+    <div className="availability-month-grid" data-view={view}>
+      {cells.map(day => <div key={day.iso} className={`availability-month-day${day.inMonth ? '' : ' is-outside'}`} data-view={view}>
+        <time dateTime={day.iso}>{view === 'mois' ? day.dayNum : formatDayDetailHeading(day.iso)}</time>
+        {!onlyOff && windows.filter(window => window.kind !== 'indisponible').flatMap(window => availabilityOccurrenceDates(window, day.iso, day.iso).map(() => {
+          const person = members.find(member => member.id === window.member_id);
+          const canModify = canEdit(admin, own, person?.display_name);
+          return <button type="button" key={`${window.id}-${day.iso}`} className="availability-month-event planning-person" data-kind={window.kind} disabled={!canModify} onClick={() => onEdit(window)}><span>{window.starts.slice(0,5)}–{window.ends.slice(0,5)}</span><strong>{person?.display_name}</strong><span>{kinds[window.kind] ?? window.kind}</span></button>;
+        }))}
+        {windows.filter(window => window.kind === 'indisponible').flatMap(window => availabilityOccurrenceDates(window, day.iso, day.iso).map(() => {
+          const person = members.find(member => member.id === window.member_id);
+          const canModify = canEdit(admin, own, person?.display_name);
+          return <button type="button" key={`${window.id}-${day.iso}`} className="availability-month-event planning-person" data-kind="indisponible" disabled={!canModify} onClick={() => onEdit(window)}><span>{window.starts.slice(0,5)}–{window.ends.slice(0,5)}</span><strong>{person?.display_name}</strong><span>OFF{window.sectors.length ? ` · ${window.sectors.map(s => s.toUpperCase()).join(' ')}` : ''}</span></button>;
+        }))}
+        {external.filter(event => !event.localWindowId && event.unavailability && event.start.slice(0,10) <= day.iso && event.end.slice(0,10) > day.iso).map(event => {
+          const canModify = canEdit(admin, own, event.practitioner ?? undefined);
+          return <button type="button" key={`${event.id}-${day.iso}`} className="availability-month-event planning-person" data-kind="indisponible" disabled={!canModify || !event.googleEventId} onClick={() => setOpened(event)}><span>{event.allDay ? 'Journée' : `${time(event.start)}–${time(event.end)}`}</span><strong>{event.practitioner}</strong><span>OFF · Google</span></button>;
+        })}
+      </div>)}
+    </div>
+    <Dialog open={Boolean(opened)} onOpenChange={open => { if (!open) setOpened(null); }}><DialogContent className="patient-calendar-dialog"><DialogTitle>{opened?.title}</DialogTitle><DialogDescription>Indisponibilité enregistrée dans Google Agenda</DialogDescription>{opened?.googleEventId && <GoogleUnavailabilityEditor event={opened} onSaved={() => { setOpened(null); setReloadKey(value => value + 1); }} />}<Button variant="medicalOutline" onClick={() => setOpened(null)}>Fermer</Button></DialogContent></Dialog>
   </section>;
 }

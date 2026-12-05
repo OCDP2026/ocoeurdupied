@@ -16,7 +16,7 @@ export const validatePodologyPhoto = createServerFn({method:'POST'}).middleware(
   });
 
 export const analyzePodologyPhotos = createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
-  .inputValidator(d => z.object({ bookingId:z.string().uuid().optional(), before:z.array(z.string().max(2500000)).min(1).max(16), after:z.array(z.string().max(2500000)).max(16), beforeViews:z.array(z.string().max(120)).max(16).optional(), afterViews:z.array(z.string().max(120)).max(16).optional() }).parse(d))
+  .inputValidator(d => z.object({ bookingId:z.string().uuid().optional(), before:z.array(z.string().max(2500000)).min(1).max(12), after:z.array(z.string().max(2500000)).max(12), beforeViews:z.array(z.string().max(120)).max(12).optional(), afterViews:z.array(z.string().max(120)).max(12).optional() }).parse(d))
   .handler(async ({data,context}) => {
     if (data.bookingId) {
       const r = await context.supabase.rpc('read_clinical_dossier',{_booking_id:data.bookingId});

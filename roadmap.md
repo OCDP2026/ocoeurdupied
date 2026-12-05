@@ -1,3 +1,11 @@
+## Demande du 5 décembre — disponibilités, agenda, photos et fiches patients
+- [x] Disponibilités : sélecteur jour/date compact et cliquable, secteurs repliables, couleurs Cabinet/Tournée/OFF uniquement dans cet onglet, vues Jour/Semaine/Mois et OFF seuls.
+- [x] Modification de plage : Cabinet et/ou Tournée à domicile, retrait de Flexible et du second choix de type, créneau/indisponibilité compact, grille planning équipe appliquée aux plages existantes sans remplacer leurs horaires réels.
+- [x] Agenda : code postal/zone devant chaque patient quelle que soit la source, provenance fidèle notamment Doctoranytime.
+- [x] Photos : suppression temporaire des angles obligatoires, petites commandes sans textes superflus, date/heure automatiques, deux pieds côte à côte, six photos par pied avant/après, IA et dictée conservées.
+- [x] Patients : liaison Doctoranytime sans adresse bloquante, badge « Fiche à compléter » cliquable, historique horodaté complet sur chaque fiche sans inventer les heures externes inconnues.
+- [x] Vérifier tests ciblés, parcours connectés et affichages téléphone/ordinateur ; couleurs de l’agenda général inchangées, aucune donnée réelle enregistrée pendant les contrôles.
+
 ## Demande du 4 décembre (12 h 30) — exclusion Off, filtre Test et latence
 - [x] Exclusion stricte des jours Off, Indisponibilité/Indisponible, Réunion, congés, repères internes et jours fériés de la liste, des totaux, des récapitulatifs, des relevés mensuels, de l'import et des exports de « Ma compta ».
 - [x] Vérification et renforcement du filtre `nonPatientReason()` et `isAccountingExcludedMarker()` : les vrais patients dont le nom, prénom ou commentaire commence par « test » (Testa, Testelmans, Testaert, commentaires cliniques) ne sont jamais exclus.

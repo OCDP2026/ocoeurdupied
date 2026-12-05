@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { newVisit } from './model';
-import { CARE_PHOTO_LIMIT, clawLocalisationError, emptyFinding, needsClawLocalisation, needsFindingLocalisation } from './podology';
+import { CARE_PHOTO_LIMIT, CARE_PHOTO_SLOTS_PER_FOOT, clawLocalisationError, emptyFinding, needsClawLocalisation, needsFindingLocalisation } from './podology';
 it.each(['Griffe totale', 'Griffe proximale', 'Griffe distale'])('exige un orteil pour %s', item => {
   expect(needsClawLocalisation([item])).toBe(true);
   const visit = newVisit();
@@ -15,8 +15,9 @@ it.each(['Griffe totale', 'Griffe proximale', 'Griffe distale'])('exige un ortei
 it('ne rend pas la localisation obligatoire pour un bilan vide', () => {
   expect(clawLocalisationError([newVisit()])).toBeNull();
 });
-it('autorise seize photos avant et seize après (8 pied gauche et 8 pied droit)', () => {
-  expect(CARE_PHOTO_LIMIT).toBe(16);
+it('autorise six photos par pied avant et six par pied après', () => {
+  expect(CARE_PHOTO_SLOTS_PER_FOOT).toBe(6);
+  expect(CARE_PHOTO_LIMIT).toBe(12);
 });
 it('invite à localiser chaque plaie ou traumatisme sélectionné', () => {
   expect(needsFindingLocalisation('lesions', ['Plaie'])).toBe(true);

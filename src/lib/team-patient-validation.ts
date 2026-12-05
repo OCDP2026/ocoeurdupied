@@ -10,6 +10,12 @@ export function patientAddressError(patient: Pick<Patient, 'adresse' | 'cp' | 'c
   return null;
 }
 
+export function patientAddressSaveError(patient: Pick<Patient, 'adresse' | 'cp' | 'commune' | 'ficheACompleter' | 'source'>): string | null {
+  // Doctoranytime ne transmet pas toujours l’adresse : la fiche reste à compléter, sans bloquer sa création.
+  if (patient.ficheACompleter && patient.source?.kind === 'doctoranytime') return null;
+  return patientAddressError(patient);
+}
+
 export function canDeletePatient(adminView: boolean) { return adminView; }
 
 /** An incomplete address never changes a booked home visit into a cabinet appointment. */

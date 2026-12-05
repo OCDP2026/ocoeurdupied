@@ -42,6 +42,10 @@ it('une plage hebdomadaire est transmise avec une récurrence Google',()=>{
   expect(body?.recurrence).toEqual(['RRULE:FREQ=WEEKLY']);
   expect(body?.start).toEqual({date:'2026-11-26',dateTime:null,timeZone:null});
 });
+it('conserve les plages hebdomadaires et les dates exceptionnelles dans leurs occurrences réelles',()=>{
+  expect(availabilityOccurrenceDates({...w,exception_date:null,weekday:1},'2026-12-07','2026-12-07')).toEqual(['2026-12-07']);
+  expect(availabilityOccurrenceDates(w,'2026-12-07','2026-12-07')).toEqual([]);
+});
 it('reconnaît les copies hebdomadaires sans exposer le calendrier personnel de Sophie',()=>{
   expect(isAvailabilityMirror('offec388e17bca4406290dc6d7fe3d2df2d_20261126')).toBe(true);
   expect(isAvailabilityMirror('personal-event')).toBe(false);

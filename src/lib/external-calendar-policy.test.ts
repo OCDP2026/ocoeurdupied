@@ -17,6 +17,7 @@ it('autorise Peggy et Admin, mais pas Lucie, à modifier une indisponibilité Pe
   expect(canEditCalendarUnavailability(true,'Lucie','peggy')).toBe(true);
   expect(canEditCalendarUnavailability(false,'Lucie','peggy')).toBe(false);
   expect(canEditCalendarUnavailability(false,undefined,'peggy')).toBe(false);
+  expect(canEditCalendarUnavailability(false,'Peggy',undefined)).toBe(false);
 });
 it('toute praticienne consulte les indisponibilités des collègues sans accéder à leurs patients', () => {
   expect(canReadTeamCalendarOccurrence(false,'Peggy','Lucie',true,true)).toBe(true);

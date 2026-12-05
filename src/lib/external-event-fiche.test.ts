@@ -7,6 +7,10 @@ const fiches = [
 ];
 
 describe('savedFicheForEvent', () => {
+  it('utilise la source Doctoranytime de la fiche même si le titre Google est incomplet', () => {
+    const card = buildExternalP3Card({ id:'da', title:'Lucas Noël', start:'2026-12-22T08:00:00Z', end:'2026-12-22T09:00:00Z', allDay:false, practitioner:'Lucie', description:'', location:'' }, { id:'p', last_name:'Noël', first_name:'Lucas', practitioner:'Lucie', record:{ ficheACompleter:true, referral:'Doctoranytime', source:{ kind:'doctoranytime', rdv:'2026-12-22T09:00' } } });
+    expect(card.originLabel).toBe('D');
+  });
   it('finds the Doctoranytime fiche of the same appointment time and practitioner', () => {
     expect(savedFicheForEvent({ start: '2026-11-24T08:00:00Z', title: 'Rendez-vous', practitioner: 'Peggy' }, fiches)?.id).toBe('a');
   });

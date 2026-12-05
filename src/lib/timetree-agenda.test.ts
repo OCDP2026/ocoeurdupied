@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { buildAgendaItems, monthGridDays, practitionerTone, slotOccupant } from './timetree-agenda';
+import { agendaExternalTitle, buildAgendaItems, monthGridDays, practitionerTone, slotOccupant } from './timetree-agenda';
 
 describe('timetree agenda rules', () => {
+  it('affiche la zone et le code postal devant le patient externe et conserve Doctoranytime', () => {
+    const event = { id:'da-1', title:'Z1 - 1070 - DUPONT Marie', start:'2026-12-22T08:00:00Z', end:'2026-12-22T09:00:00Z', allDay:false, practitioner:'Lucie', description:'Doctoranytime / Phone:+32000000000 / Email:marie@example.be', location:'1070 Anderlecht', originLabel:'D' as const };
+    expect(agendaExternalTitle(event)).toBe('Z1 - 1070 - DUPONT Marie');
+    expect(buildAgendaItems([], [], [event])[0]?.originLabel).toBe('D');
+  });
   it('assigns Sophie blue, Peggy yellow, Lucie mauve and grey for moved or cancelled items', () => {
     expect(practitionerTone('Sophie')).toBe('sophie');
     expect(practitionerTone('Peggy')).toBe('peggy');

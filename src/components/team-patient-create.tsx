@@ -10,7 +10,7 @@ import { visitToday } from '@/lib/anamnesis/visit-details';
 import { Button } from './ui/button';
 import { TeamAppointmentEditor } from './team-appointment-editor';
 import { saveTeamPatient, PatientExistsError, findExistingPatient } from '@/lib/team-patients';
-import { patientAddressError, canDeletePatient } from '@/lib/team-patient-validation';
+import { patientAddressSaveError, canDeletePatient } from '@/lib/team-patient-validation';
 import { TeamPurgePatientDossier } from './team-purge-booking';
 import { storeClinicalPhotos, loadClinicalPhotos } from '@/lib/clinical-photos';
 import { useServerFn } from '@tanstack/react-start';
@@ -21,15 +21,18 @@ import { visitMarkers } from '@/lib/anamnesis/photo-analysis';
 import { photoConsentError } from '@/lib/anamnesis/photo-policy';
 import { PhotoGallery } from './anamnesis/photo-gallery';
 import { missingPhotoDate } from '@/lib/anamnesis/photo-gallery';
+import { PatientActionHistory } from './patient-action-history';
 
-export function TeamPatientCreate({ practitioner, adminView, onSaved, initial, onClose }: {
+export function TeamPatientCreate({ practitioner, adminView, onSaved, initial, prefill, onClose }: {
   practitioner?: 'Peggy' | 'Lucie' | 'Sophie' | undefined;
   adminView: boolean;
   onSaved: () => void;
   initial?: { id: string; record: Patient } | undefined;
+  prefill?: { record: Patient } | undefined;
   onClose?: (() => void) | undefined;
 }) {
-  const [patient, setPatient] = useState<Patient>(() => initial ? { ...newPatient(), ...initial.record, visits: initial.record.visits?.length ? initial.record.visits.map(v => ({ ...newVisit(), ...v })) : [{ ...newVisit(), date: visitToday() }] } : { ...newPatient(), visits: [{ ...newVisit(), date: visitToday() }] });
+  const sourceRecord = initial?.record ?? prefill?.record;
+  const [patient, setPatient] = useState<Patient>(() => sourceRecord ? { ...newPatient(), ...sourceRecord, visits: sourceRecord.visits?.length ? sourceRecord.visits.map(v => ({ ...newVisit(), ...v })) : [{ ...newVisit(), date: visitToday() }] } : { ...newPatient(), visits: [{ ...newVisit(), date: visitToday() }] });
   const [step, setStep] = useState(0);
   const [assigned, setAssigned] = useState(practitioner);
   const [visitIndex, setVisitIndex] = useState(0);
@@ -44,11 +47,12 @@ export function TeamPatientCreate({ practitioner, adminView, onSaved, initial, o
   const [matches, setMatches] = useState<ExistingPatient[]>([]);
   const exportPdf=useServerFn(exportStandaloneClinicalPdf);
   const [history,setHistory]=useState<{record:Patient;recorded_at:string}[]>([]);
+  const [fullHistoryOpen,setFullHistoryOpen]=useState(false);
   const save = async () => {
     setError(''); setReassignedNotice(''); setBusy(true);
     try {
       if (!recordId) { const existing = await findExistingPatient(patient); if (existing.length) throw new PatientExistsError(existing); }
-      const addressError = patientAddressError(patient);
+      const addressError = patientAddressSaveError(patient);
       if (addressError) { setError(addressError); setAddressAlert(addressError); setStep(0); return; }
       const consentError = photoConsentError(patient.visits);
       if (consentError) { setError(consentError); setStep(2); return; }
@@ -93,6 +97,7 @@ export function TeamPatientCreate({ practitioner, adminView, onSaved, initial, o
     </div>
     {recordId && canDeletePatient(adminView) && <TeamPurgePatientDossier patientId={recordId} patientName={`${patient.prenom} ${patient.nom}`} adminView={adminView} onDone={() => { void qc.invalidateQueries({ queryKey: ['team-patients'] }); void qc.invalidateQueries({ queryKey: ['all-booked-patients'] }); onSaved(); onClose?.(); }} />}
     {recordId&&<div className="grid gap-3"><div className="flex flex-wrap gap-2"><Button variant="medicalOutline" disabled={busy||!saved} onClick={async()=>{setBusy(true);try{const r=await exportPdf({data:{patientId:recordId}});window.open(r.url,'_blank','noopener,noreferrer');}catch(e){setError(e instanceof Error?e.message:'Export impossible.');}finally{setBusy(false);}}}>Télécharger l’anamnèse PDF</Button><Button variant="medicalOutline" onClick={async()=>{const r=await supabase.from('team_patient_revisions').select('record,recorded_at').eq('patient_id',recordId).order('recorded_at',{ascending:false});if(r.error)setError('Historique inaccessible.');else setHistory(await Promise.all((r.data??[]).map(async h=>({record:await loadClinicalPhotos(h.record as unknown as Patient),recorded_at:h.recorded_at}))));}}>Historique des bilans</Button></div>{history.map((h,i)=><details className="anamnesis-fold" key={`${h.recorded_at}-${i}`}><summary>{new Date(h.recorded_at).toLocaleString('fr-BE')}</summary><div className="grid gap-4">{h.record.visits.map(v=><div key={v.id} className="grid gap-3"><p className="font-semibold">Bilan du {v.date}</p><PodologyPrint v={v}/><p>{v.compteRendu}</p><PhotoGallery visits={[v]}/>{visitMarkers(v).map((m,n)=><p key={m.id}>{n+1}. {m.side} · {m.view} : {m.label}</p>)}</div>)}</div></details>)}</div>}
+    {recordId && <details className="anamnesis-fold" onToggle={event=>setFullHistoryOpen(event.currentTarget.open)}><summary>Historique complet</summary>{fullHistoryOpen && <PatientActionHistory patientId={recordId} />}</details>}
     {booking && <TeamAppointmentEditor identity={patient} patient={{ firstName: patient.prenom, lastName: patient.nom, birthDate: patient.naissance, phone: patient.tel, email: patient.email, address, street: patient.adresse, postalCode: patient.cp ?? '', city: patient.commune ?? '', accessNotes: patient.adresseInfo ?? '', location:visit?.lieu==='Domicile'?'domicile':'cabinet' }} initialPractitioner={assigned} {...(!adminView && assigned ? { onlyPractitioner: assigned.toLowerCase() as 'peggy' | 'lucie' | 'sophie' } : {})} adminView={adminView} onSaved={onSaved} />}
   </section>;
 }

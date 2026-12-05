@@ -1,4 +1,5 @@
 import { agendaTitle } from './appointment-title';
+import type { CareOriginLabel } from './care-duplicates';
 export type CalendarBooking = {
   id: string; starts_at: string; ends_at: string; practitioner: string;
   first_name: string; last_name: string; location: string; status: string;
@@ -40,6 +41,8 @@ export type ExternalCalendarEvent = {
   cancelled?: boolean;
   /** Reassigned to another practitioner: shown greyed on the original practitioner's calendar. */
   reassignedTo?: string;
+  /** Verified source stored with the linked booking or detected in the external event. */
+  originLabel?: CareOriginLabel;
 };
 export function externalCalendarEvents(events: ExternalCalendarEvent[]) {
   return events.map(e => ({

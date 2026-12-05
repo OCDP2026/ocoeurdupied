@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { Sparkles, Check } from 'lucide-react';
 import { Button } from '../ui/button';
-import { PhotoPicker } from './form';
+import { Dictate, PhotoPicker } from './form';
+import { appendClinicalDictation } from '@/lib/anamnesis/dictation';
 import { analyzePodologyPhotos } from '@/lib/podology-photo.functions';
 import { applyPhotoAnalysis } from '@/lib/anamnesis/photo-analysis';
 import { CARE_PHOTO_LIMIT } from '@/lib/anamnesis/podology';
@@ -51,7 +52,8 @@ export function PhotoAssistance({v,setV,bookingId}:{v:Visit;setV:<K extends keyo
     {busy&&<p role="status">Analyse des photos en cours…</p>}
     {!!v.photosApres.length&&!busy&&<Button type="button" variant="medicalOutline" onClick={()=>void run(true)}>Comparer les photos avant / après</Button>}
     {v.aiWarnings?.map((w,i)=><p key={i} className="podology-location-prompt">{w}</p>)}
-    <label className="grid gap-2 font-semibold">Compte-rendu du soin réalisé<textarea className="input min-h-28 font-normal" value={v.compteRendu??''} onChange={e=>setV('compteRendu',e.target.value)}/></label>
+    <div className="photo-report-heading"><strong>Compte-rendu du soin réalisé</strong><Dictate onText={text=>setV('compteRendu',appendClinicalDictation(current.current.compteRendu??'',text))}/></div>
+    <label className="grid gap-2"><span className="sr-only">Compte-rendu du soin réalisé</span><textarea className="input min-h-28 font-normal" value={v.compteRendu??''} onChange={e=>setV('compteRendu',e.target.value)}/></label>
     {v.aiReport&&<div className="grid gap-2"><span className="ai-review-badge">{v.aiReport.validatedAt?'Proposition IA validée':'Pré-rempli par IA - à valider'}</span>{v.aiReport.text!==v.compteRendu&&<><p className="text-sm whitespace-pre-wrap">{v.aiReport.text}</p><Button variant="medicalOutline" type="button" onClick={()=>setV('compteRendu',v.aiReport?.text??'')}>Reprendre cette proposition</Button></>}<Button variant="medicalOutline" type="button" onClick={()=>{if(v.aiReport)setV('aiReport',{...v.aiReport,validatedAt:new Date().toISOString()});setV('compteRenduValideLe',new Date().toISOString());}}><Check/>Valider le compte-rendu</Button></div>}
   </div>;
 }

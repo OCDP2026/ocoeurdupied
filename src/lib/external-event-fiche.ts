@@ -11,7 +11,8 @@ export type SavedFicheRecord = {
   commune?: string;
   adresseInfo?: string;
   ficheACompleter?: boolean;
-  source?: { rdv?: string };
+  referral?: string;
+  source?: { kind?: 'doctoranytime'; messageId?: string; rdv?: string; motif?: string };
 };
 
 export type SavedFicheRef = {
@@ -71,7 +72,7 @@ export function parseExternalEventDetails(event: Pick<ExternalCalendarEvent, 'ti
 }
 
 export function splitExternalPatientName(raw: string): { lastName: string; firstName: string } {
-  const cleaned = cleanExternalEventTitle(raw).replace(/^Z[1-8]\s*[-–·]\s*\d{4}\s*[-–·]\s*/i, '').trim();
+  const cleaned = cleanExternalEventTitle(raw).replace(/^(?:(?:Z[1-8]|Cabinet)\s*[-–·]\s*)?\d{4}\s*[-–·]\s*/i, '').trim();
   const parts = cleaned.split(/\s+/).filter(Boolean);
   if (parts.length <= 1) return { lastName: cleaned || 'Patient', firstName: 'À compléter' };
   return { lastName: parts[0] ?? 'Patient', firstName: parts.slice(1).join(' ') };
@@ -125,7 +126,7 @@ export function buildExternalP3Card(
     comment: rec?.adresseInfo?.trim() || event.description.trim() || null,
     ficheACompleter: Boolean(rec?.ficheACompleter),
     archived: Boolean(event.cancelled),
-    originLabel: isRawDoctoranytimeText(`${event.title} ${event.description}`) ? 'D' as const : 'I' as const,
+    originLabel: event.originLabel ?? (rec?.source?.kind === 'doctoranytime' || rec?.referral?.trim().toLowerCase() === 'doctoranytime' || isRawDoctoranytimeText(`${event.title} ${event.description}`) || /doctoranytime/i.test(`${event.title} ${event.description}`) ? 'D' as const : 'I' as const),
     externalEvent: event,
   };
 }
