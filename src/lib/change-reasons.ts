@@ -1,5 +1,5 @@
 /** Browser-safe preset reasons for agenda changes; "Autre" requires typed details. */
-export const TEAM_CHANGE_REASONS = ['Demande du patient', 'Patient malade', 'Praticienne indisponible', 'Erreur d’encodage', 'Changement de lieu', 'Urgence'] as const;
+export const TEAM_CHANGE_REASONS = ['Demande du patient', 'Patient malade', 'Praticienne indisponible', 'Doublon', 'Erreur d’encodage', 'Changement de lieu', 'Urgence'] as const;
 export const PATIENT_CHANGE_REASONS = ['Empêchement personnel', 'Maladie', 'Raison professionnelle', 'Problème de transport', 'Je préfère une autre date'] as const;
 export const OTHER_REASON = 'Autre';
 export function composeReason(choice: string, details: string): string {

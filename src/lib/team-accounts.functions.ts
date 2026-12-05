@@ -319,7 +319,20 @@ export const getAccountingCalendarAppointments = createServerFn({ method: "POST"
     events.sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
     const billableExisting = existingRows.filter(b => !isAccountingExcludedMarker(`${b.last_name} ${b.first_name}`, `${b.access_notes ?? ""}`));
     const reviews = classifyAccountingRows([...billableExisting.map(b => ({ ...b, comments: `${b.access_notes ?? ""}` })), ...events.map(e => ({ ...e, id: `google:${e.calendarEventId}` }))]);
-    return { events: events.map(e => ({ ...e, validation_status: reviews[`google:${e.calendarEventId}`]?.validation ?? "À vérifier", review_reason: reviews[`google:${e.calendarEventId}`]?.reason ?? "" })), error: calendarError };
+    const existingIds = new Set(billableExisting.map(b => b.id));
+    return {
+      events: events.map(e => {
+        const r = reviews[`google:${e.calendarEventId}`];
+        const dupBookingId = r?.duplicateOf && existingIds.has(r.duplicateOf) ? r.duplicateOf : undefined;
+        return {
+          ...e,
+          validation_status: r?.validation ?? "À vérifier",
+          review_reason: r?.reason ?? "",
+          ...(dupBookingId ? { duplicateOfBookingId: dupBookingId } : {}),
+        };
+      }),
+      error: calendarError,
+    };
   });
 
 const importCalendarCareSchema = z.object({

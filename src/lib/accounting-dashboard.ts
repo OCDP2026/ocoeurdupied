@@ -31,6 +31,7 @@ export type AccountingCalendarAppointment = {
   amount_cents: number;
   validation_status?: "OK" | "À vérifier" | "Doublon" | "Exclu";
   review_reason?: string;
+  duplicateOfBookingId?: string;
   comments?: string;
 };
 export type AccountingPractitionerSummary = {
@@ -242,15 +243,17 @@ export function combinePeriodImportEntries<T extends { id: string; starts_at: st
   return [...bookingEntries, ...calendarEntries].sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
 }
 
-export function summarizeByPractitioner<T extends { id: string; practitioner: string; location: string; status: string; last_name?: string; first_name?: string; access_notes?: string | null }>(
+export function summarizeByPractitioner<T extends { id: string; practitioner: string; location: string; starts_at?: string; status: string; last_name?: string; first_name?: string; access_notes?: string | null }>(
   bookings: T[],
   accounts: Record<string, AccountValues>,
-  defaultAccountForLocation: (location: string) => AccountValues,
+  defaultAccountForLocation: (location: string, startsAt?: string) => AccountValues,
 ): AccountingPractitionerSummary[] {
   const order = ["Sophie", "Peggy", "Lucie"];
   const buckets = new Map<string, AccountingPractitionerSummary>();
   for (const b of bookings) {
     if (b.status === "cancelled" || isExcludedAccountingBooking(b)) continue;
+    const acc = accounts[b.id] ?? defaultAccountForLocation(b.location, b.starts_at);
+    if (acc.validation_status === "Doublon" || acc.validation_status === "Exclu") continue;
     const name = b.practitioner || "Autre";
     const current = buckets.get(name) ?? {
       practitioner: name,
@@ -261,7 +264,6 @@ export function summarizeByPractitioner<T extends { id: string; practitioner: st
       netCents: 0,
     };
     current.totalCount += 1;
-    const acc = accounts[b.id] ?? defaultAccountForLocation(b.location);
     if (isRetainedCare(acc)) {
       const fee = chargeCents(acc);
       current.performedCount += 1;

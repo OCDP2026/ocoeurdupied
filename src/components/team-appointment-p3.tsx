@@ -26,6 +26,7 @@ import { PatientActionHistory } from './patient-action-history';
 import { TeamPurgeBooking, TeamPurgePatientDossier } from './team-purge-booking';
 import { ChangeReasonPicker } from './change-reason-picker';
 import { TEAM_CHANGE_REASONS } from '@/lib/change-reasons';
+import { BookingTransferPanel } from './booking-transfer-panel';
 import { navigationLinks } from '@/lib/navigation-links';
 import {
   appointmentMapsAddress,
@@ -515,6 +516,16 @@ export function TeamAppointmentP3({
           {canModifyBooking && (
             <div className="grid gap-3">
               <ChangeReasonPicker label="Motif de la suppression" reasons={TEAM_CHANGE_REASONS} onChange={setCancelReason} />
+              {data.bookingId && (
+                <BookingTransferPanel
+                  bookingId={data.bookingId}
+                  onDone={({ cancelledSource, summary }) => {
+                    setStatusMsg(summary);
+                    onSaved();
+                    if (cancelledSource) { setCancelOpen(false); onClose?.(); }
+                  }}
+                />
+              )}
               <Button type="button" variant="destructive" disabled={busy || !cancelReason.trim()} onClick={() => void handleCancelBooking()}>
                 {busy ? 'Annulation…' : 'Confirmer la suppression (laisser en gris)'}
               </Button>

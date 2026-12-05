@@ -1,22 +1,24 @@
 import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { CalendarPlus, ChevronDown, ChevronUp, Download, Save, Upload, MoreVertical, CalendarClock, MapPin, XCircle } from "lucide-react";
+import { CalendarPlus, ChevronDown, ChevronUp, Download, Link2, Save, Upload, MoreVertical, CalendarClock, MapPin, XCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getAccountingBookings, getAccountingCalendarAppointments, importCalendarCareAccount, saveBookingAccount } from "@/lib/team-accounts.functions";
-import { chargeCents, csvCell, defaultAccount, netPractitionerCents, type AccountValues } from "@/lib/accounting";
+import { linkGoogleDuplicateToBooking } from "@/lib/team-booking-link.functions";
+import { cabinetShareCents, chargeCents, csvCell, defaultAccount, netPractitionerCents, type AccountValues } from "@/lib/accounting";
 import { downloadTeamBlob, exportTeamPdf, exportTeamExcel } from "@/lib/team-exports";
 import { chronologicalBookings, canMarkCarePerformed, brusselsDateKey, buildAccountingHighlights, combinePeriodImportEntries, monthBounds, paymentMethodLabel, summarizeByPractitioner, UNKNOWN_BIRTH_DATE, type AccountingCalendarAppointment } from "@/lib/accounting-dashboard";
 import { PatientCheckout } from "./patient-checkout";
 import { TeamForgottenCare } from "./team-forgotten-care";
 import { TeamAppointmentEditor } from './team-appointment-editor';
 import { PatientActionHistory } from './patient-action-history';
+import { BookingTransferPanel } from './booking-transfer-panel';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
-import { classifyAccountingRows, isAccountingExcludedMarker, isRetainedCare, validationOptions, type AccountingValidation } from '@/lib/accounting-review';
+import { classifyAccountingRows, isAccountingExcludedMarker, isRetainedCare, sameAccountingPatient, validationOptions, type AccountingValidation } from '@/lib/accounting-review';
 import { monthlyStatements } from '@/lib/accounting-statements';
 import { AccountingMonthlyStatements } from './accounting-monthly-statements';
 import { AccountingMobileList } from './accounting-mobile-list';
@@ -89,6 +91,7 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
   const loadCalendar = useServerFn(getAccountingCalendarAppointments);
   const saveImport = useServerFn(saveBookingAccount);
   const importGoogle = useServerFn(importCalendarCareAccount);
+  const linkGoogleDup = useServerFn(linkGoogleDuplicateToBooking);
   const queryClient = useQueryClient();
   const [today] = useState(() => brusselsDateKey(new Date()));
   const initialMonth = today.slice(0, 7);
@@ -108,6 +111,13 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
   const [importRows, setImportRows] = useState<{ booking_id: string; amount_cents: number; commission_percent: number; rent_cents: number; charge_mode: "fixed" | "percentage"; performed: boolean; collected_by_sophie?: boolean; payment_method?: PaymentMethod; validation_status?: AccountingValidation; care_location?: "cabinet" | "domicile" }[]>([]);
   const [editDialog, setEditDialog] = useState<{ booking: Booking; mode: "datetime" | "address" | "cancel" } | null>(null);
   const [editRevision, setEditRevision] = useState(0);
+  const [mergeDialog, setMergeDialog] = useState<{
+    booking: Booking;
+    google: AccountingCalendarAppointment;
+    careLocation: "cabinet" | "domicile";
+    amountCents: number;
+    markPerformed: boolean;
+  } | null>(null);
   const isDesktop = useIsDesktopAccounting();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -217,6 +227,8 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
   const completed = useMemo(() => listRows.filter(b => { const a = accounts[b.id]; return a && isRetainedCare(a); }), [listRows, accounts]);
   const total = useMemo(() => completed.reduce((sum, b) => sum + (accounts[b.id]?.amount_cents ?? 0), 0), [completed, accounts]);
   const charges = useMemo(() => completed.reduce((sum, b) => sum + chargeCents(accounts[b.id] ?? defaultAccount(b.location, b.starts_at)), 0), [completed, accounts]);
+  const pureCommission = useMemo(() => completed.reduce((sum, b) => sum + cabinetShareCents(accounts[b.id] ?? defaultAccount(b.location, b.starts_at)), 0), [completed, accounts]);
+  const collectedByOcdpTotal = useMemo(() => completed.reduce((sum, b) => { const a = accounts[b.id]; return sum + (a?.collected_by_sophie ? a.amount_cents : 0); }, 0), [completed, accounts]);
   const netTotal = useMemo(() => completed.reduce((sum, b) => sum + netPractitionerCents(accounts[b.id] ?? defaultAccount(b.location, b.starts_at)), 0), [completed, accounts]);
   const highlights = useMemo(() => buildAccountingHighlights(allBookings, accounts, today), [allBookings, accounts, today]);
   const importEntries = useMemo(
@@ -343,7 +355,69 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
       setError(`${done} soin(s) importé(s). Vérifiez la liste avant de reprendre.`);
     } finally { setExporting(false); }
   }
+  function findGoogleMatchForBooking(booking: Booking): AccountingCalendarAppointment | undefined {
+    const day = brusselsDateKey(booking.starts_at);
+    return calendarEvents.find(ev =>
+      ev.duplicateOfBookingId === booking.id
+      || (brusselsDateKey(ev.starts_at) === day && sameAccountingPatient(booking, { ...ev, id: `google:${ev.calendarEventId}` })),
+    );
+  }
+  function findBookingMatchForGoogle(ev: AccountingCalendarAppointment): Booking | undefined {
+    if (ev.duplicateOfBookingId) {
+      const exact = listRows.find(b => b.id === ev.duplicateOfBookingId);
+      if (exact) return exact;
+    }
+    const day = brusselsDateKey(ev.starts_at);
+    return listRows.find(b => brusselsDateKey(b.starts_at) === day && sameAccountingPatient(b, { ...ev, id: `google:${ev.calendarEventId}` }));
+  }
+  function openGoogleMerge(booking: Booking, google: AccountingCalendarAppointment) {
+    const acc = accounts[booking.id] ?? accountDraft(booking.location, undefined, booking.starts_at);
+    const loc: "cabinet" | "domicile" = acc.care_location === "cabinet" || acc.care_location === "domicile" ? acc.care_location : booking.location === "domicile" ? "domicile" : "cabinet";
+    setMergeDialog({
+      booking,
+      google,
+      careLocation: loc,
+      amountCents: defaultAccount(loc, booking.starts_at).amount_cents,
+      markPerformed: canMarkCarePerformed(booking.starts_at, now),
+    });
+  }
+  async function confirmGoogleMerge() {
+    if (!mergeDialog) return;
+    setExporting(true); setError(""); setImportMessage("");
+    try {
+      const res = await linkGoogleDup({
+        data: {
+          targetBookingId: mergeDialog.booking.id,
+          calendarEventId: mergeDialog.google.calendarEventId,
+          title: mergeDialog.google.title,
+          comments: mergeDialog.google.comments ?? "",
+          address: mergeDialog.google.address,
+          phone: mergeDialog.google.phone,
+          email: mergeDialog.google.email,
+          birthDate: mergeDialog.google.birth_date,
+          careLocation: mergeDialog.careLocation,
+          amountCents: mergeDialog.amountCents,
+          markPerformed: mergeDialog.markPerformed,
+        },
+      });
+      const extra = res.transferredFields.length ? ` (${res.transferredFields.join(", ")})` : "";
+      setImportMessage(`Doublon fusionné en 1 seul soin (${mergeDialog.careLocation === "domicile" ? "Domicile" : "Cabinet"} · ${euros(mergeDialog.amountCents)})${extra}.`);
+      setMergeDialog(null);
+      await refresh();
+      onAppointmentsChanged?.();
+      focusBookingCard(res.bookingId);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "La fusion du doublon a échoué.");
+    } finally {
+      setExporting(false);
+    }
+  }
   async function manageGoogleCalendarEntry(ev: AccountingCalendarAppointment) {
+    const matchedBooking = findBookingMatchForGoogle(ev);
+    if (matchedBooking) {
+      openGoogleMerge(matchedBooking, ev);
+      return;
+    }
     setExporting(true); setError("");
     try {
       const imported = await importGoogle({ data: {
@@ -418,7 +492,7 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
         <h3>{item.label}</h3><strong>{euros(item.amountCents)}</strong>
         {item.id !== "week" && <p>N-1 : {euros(item.previousCents)}<span className={item.differenceCents >= 0 ? "is-up" : "is-down"}>{item.differenceCents >= 0 ? "+" : ""}{euros(item.differenceCents)}{item.variationPercent !== null ? ` · ${item.variationPercent > 0 ? "+" : ""}${item.variationPercent} %` : ""}</span></p>}
       </article>)}
-      <article className="accounting-period-total"><span>Total des soins réalisés sur la période choisie</span><strong>{euros(total)}</strong><small>Part ÔCDP : {euros(charges)} · Net praticienne : {euros(netTotal)}</small></article>
+      <article className="accounting-period-total"><span>Total des soins réalisés sur la période choisie</span><strong>{euros(total)}</strong><small>Part ÔCDP : {euros(charges)}{collectedByOcdpTotal > 0 ? ` (comm. ${euros(pureCommission)}, OCDP encaissé ${euros(collectedByOcdpTotal)})` : ""} · Net praticienne : {euros(netTotal)}</small></article>
     </div>
 
     <section className="accounting-period" aria-label="Choisir la période, importer et exporter">
@@ -457,11 +531,15 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
           const labelName = isBooking
             ? `${entry.booking.last_name.toUpperCase()} ${entry.booking.first_name}`
             : entry.calendar.title;
-          const locationLabel = (isBooking ? entry.booking.location : entry.calendar.location) === "domicile" ? "Domicile" : "Cabinet";
+          const effectiveLocation = isBooking ? (accounts[entry.booking.id]?.care_location ?? entry.booking.location) : entry.calendar.location;
+          const locationLabel = effectiveLocation === "domicile" ? "Domicile" : "Cabinet";
           const amountCents = isBooking
             ? (accounts[entry.booking.id] ?? accountDraft(entry.booking.location)).amount_cents
             : entry.calendar.amount_cents;
           const personKey = entry.practitioner.toLowerCase();
+          const googlePair = isBooking ? findGoogleMatchForBooking(entry.booking) : undefined;
+          const bookingPair = !isBooking ? findBookingMatchForGoogle(entry.calendar) : undefined;
+          const hasMergePair = Boolean(googlePair || bookingPair);
           return <div key={entry.key} className={`accounting-import-row${entry.selectable ? "" : " is-future"}`} data-person={!selectedName ? personKey : undefined}>
             <label>
               <input type="checkbox" disabled={!entry.selectable} checked={entry.selectable && importSelection.includes(entry.key)} onChange={event => setImportSelection(current => event.target.checked ? [...new Set([...current, entry.key])] : current.filter(id => id !== entry.key))} />
@@ -473,7 +551,15 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
                 <small>{locationLabel} · {euros(amountCents)}{!isBooking ? " · Google Agenda" : ""} · {isBooking ? accounts[entry.booking.id]?.validation_status : entry.calendar.validation_status ?? "OK"}{entry.selectable ? (already ? " · Déjà compté ✓" : "") : canMarkCarePerformed(entry.starts_at, now) ? " · Hors totaux — à contrôler" : " · Prévu (validable le jour du RDV)"}</small>
               </span>
             </label>
-            <Button type="button" size="sm" variant="medicalOutline" disabled={exporting} onClick={() => { if (isBooking) focusBookingCard(entry.booking.id); else void manageGoogleCalendarEntry(entry.calendar); }}>Gérer</Button>
+            <div className="flex flex-wrap gap-1.5">
+              {hasMergePair && (
+                <Button type="button" size="sm" variant="medical" disabled={exporting} onClick={() => {
+                  if (isBooking && googlePair) openGoogleMerge(entry.booking, googlePair);
+                  else if (!isBooking && bookingPair) openGoogleMerge(bookingPair, entry.calendar);
+                }}><Link2 className="size-3.5" />Fusionner</Button>
+              )}
+              <Button type="button" size="sm" variant="medicalOutline" disabled={exporting} onClick={() => { if (isBooking) focusBookingCard(entry.booking.id); else void manageGoogleCalendarEntry(entry.calendar); }}>Gérer</Button>
+            </div>
           </div>;
         })}</div>}
         <div className="accounting-import-actions"><Button type="button" variant="medical" disabled={exporting || !selectableImportEntries.length} onClick={() => void importAgendaCare()}>{exporting ? "Enregistrement…" : `Confirmer ${importSelection.length} soin${importSelection.length > 1 ? "s" : ""}`}</Button><Button type="button" variant="medicalOutline" onClick={() => setImportOpen(false)}>Fermer</Button></div>
@@ -531,7 +617,53 @@ export function TeamBookings({ selectedName, onAppointmentsChanged }: { selected
           </>}
         </DialogContent>
       </Dialog>
-      <div className="accounting-period-total accounting-bottom-total"><span>Total des soins réalisés</span><strong>{euros(total)}</strong><small>Part ÔCDP : {euros(charges)} · Net praticienne : {euros(netTotal)}</small></div>
+      <Dialog open={mergeDialog !== null} onOpenChange={open => { if (!open) setMergeDialog(null); }}>
+        <DialogContent className="patient-calendar-dialog">
+          {mergeDialog && <>
+            <DialogTitle>Fusionner et relier ce doublon</DialogTitle>
+            <DialogDescription>
+              {date.format(new Date(mergeDialog.booking.starts_at))} · {mergeDialog.booking.last_name.toUpperCase()} {mergeDialog.booking.first_name} ({mergeDialog.booking.practitioner})
+            </DialogDescription>
+            <div className="grid gap-3 text-sm">
+              <div className="grid gap-2 rounded-lg border border-border bg-secondary/40 p-3">
+                <p><strong>Fiche enregistrée :</strong> {mergeDialog.booking.last_name.toUpperCase()} {mergeDialog.booking.first_name} · {(accounts[mergeDialog.booking.id]?.care_location ?? mergeDialog.booking.location) === "domicile" ? "Domicile" : "Cabinet"} · {euros((accounts[mergeDialog.booking.id] ?? accountDraft(mergeDialog.booking.location, undefined, mergeDialog.booking.starts_at)).amount_cents)}{mergeDialog.booking.address ? ` · ${mergeDialog.booking.address}` : ""}</p>
+                <p><strong>Copie Google Agenda :</strong> {mergeDialog.google.title} · {mergeDialog.google.location === "domicile" ? "Domicile" : "Cabinet"} · {euros(mergeDialog.google.amount_cents)}{mergeDialog.google.address ? ` · ${mergeDialog.google.address}` : ""}</p>
+                <p className="text-xs text-muted-foreground">Toutes les informations manquantes (coordonnées, notes et lien Google Agenda) seront copiées sur la fiche retenue, sans créer de second soin.</p>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Label>Lieu réel du soin
+                  <select className="input" value={mergeDialog.careLocation} disabled={exporting} onChange={e => {
+                    const loc: "cabinet" | "domicile" = e.target.value === "domicile" ? "domicile" : "cabinet";
+                    setMergeDialog({ ...mergeDialog, careLocation: loc, amountCents: defaultAccount(loc, mergeDialog.booking.starts_at).amount_cents });
+                  }}>
+                    <option value="cabinet">Cabinet ({euros(defaultAccount("cabinet", mergeDialog.booking.starts_at).amount_cents)})</option>
+                    <option value="domicile">Domicile ({euros(defaultAccount("domicile", mergeDialog.booking.starts_at).amount_cents)})</option>
+                  </select>
+                </Label>
+                <Label>Montant retenu (€)
+                  <Input type="number" min="0" step="0.01" disabled={exporting} value={mergeDialog.amountCents / 100} onChange={e => {
+                    const n = Number(e.target.value);
+                    setMergeDialog({ ...mergeDialog, amountCents: Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : 0 });
+                  }} />
+                </Label>
+              </div>
+              {canMarkCarePerformed(mergeDialog.booking.starts_at, now) && (
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={mergeDialog.markPerformed} disabled={exporting} onChange={e => setMergeDialog({ ...mergeDialog, markPerformed: e.target.checked })} />
+                  <span>Marquer ce soin comme réalisé et le compter dans les totaux</span>
+                </label>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="medical" disabled={exporting} onClick={() => void confirmGoogleMerge()}>
+                  {exporting ? "Fusion en cours…" : "Relier en 1 seul soin (OK)"}
+                </Button>
+                <Button type="button" variant="medicalOutline" disabled={exporting} onClick={() => setMergeDialog(null)}>Annuler</Button>
+              </div>
+            </div>
+          </>}
+        </DialogContent>
+      </Dialog>
+      <div className="accounting-period-total accounting-bottom-total"><span>Total des soins réalisés</span><strong>{euros(total)}</strong><small>Part ÔCDP : {euros(charges)}{collectedByOcdpTotal > 0 ? ` (comm. ${euros(pureCommission)}, OCDP encaissé ${euros(collectedByOcdpTotal)})` : ""} · Net praticienne : {euros(netTotal)}</small></div>
     </>}
   </section>;
 }
@@ -604,7 +736,7 @@ const AccountCard = memo(function AccountCard({ booking: b, value, future, highl
       </div>
       <div className="accounting-card-head-right"><span data-person={b.practitioner.toLowerCase()}>{b.practitioner}</span>{menuOpen ? <Popover open onOpenChange={setMenuOpen}><PopoverTrigger asChild><Button type="button" variant="medicalOutline" size="icon" aria-label={`Actions pour ${b.last_name.toUpperCase()} ${b.first_name}`}><MoreVertical /></Button></PopoverTrigger><PopoverContent align="end" className="grid gap-1"><Button variant="ghost" className="justify-start" onClick={()=>{setMenuOpen(false);onOpenEdit(b,'datetime');}}><CalendarClock />Modifier date &amp; heure</Button><Button variant="ghost" className="justify-start" onClick={()=>{setMenuOpen(false);onOpenEdit(b,'cancel');}}><XCircle />Annuler cette PEC</Button><Button variant="ghost" className="h-auto whitespace-normal justify-start text-left" onClick={()=>{setMenuOpen(false);onOpenEdit(b,'address');}}><MapPin />Modifier adresse PEC : cabinet ou domicile</Button></PopoverContent></Popover> : <Button type="button" variant="medicalOutline" size="icon" aria-label={`Actions pour ${b.last_name.toUpperCase()} ${b.first_name}`} onClick={()=>setMenuOpen(true)}><MoreVertical /></Button>}</div>
     </header>
-    <p className="accounting-place"><strong>{b.location === "domicile" ? "À domicile" : "Au cabinet"}</strong>{b.location === "domicile" && b.address ? ` · ${b.address}` : " · Meise"}</p>
+    <p className="accounting-place"><strong>{(draft.care_location ?? b.location) === "domicile" ? "À domicile" : "Au cabinet"}</strong>{(draft.care_location ?? b.location) === "domicile" && b.address ? ` · ${b.address}` : " · Meise"}</p>
     <div className="accounting-fields">
       <Label>Type de soin<select className="input" aria-label={`Type de soin pour ${b.last_name}`} value={draft.care_location ?? b.location} disabled={busy} onChange={event => { const location: "cabinet" | "domicile" = event.target.value === "domicile" ? "domicile" : "cabinet"; const next = { ...draft, care_location: location, amount_cents: defaultAccount(location, b.starts_at).amount_cents }; setDraft(next); onSaved(b.id, next); setMessage("Type et tarif modifiés — enregistrez les montants."); }}><option value="cabinet">Cabinet</option><option value="domicile">Domicile</option></select></Label>
       <Label>Validation<select className="input" aria-label={`Validation pour ${b.last_name}`} value={draft.validation_status} disabled={busy} onChange={event => { const validation = event.target.value as AccountingValidation; const next = { ...draft, validation_status: validation, review_override: true, performed: validation === "OK" && draft.performed }; setDraft(next); void persist(next, "Validation enregistrée."); }}>{validationOptions.map(v => <option key={v}>{v}</option>)}</select></Label>
@@ -619,12 +751,25 @@ const AccountCard = memo(function AccountCard({ booking: b, value, future, highl
     <label className={`accounting-performed${future || draft.validation_status !== "OK" ? " is-locked" : draft.performed ? " is-active is-checked" : " is-active"}`}><input aria-label={`Soin réalisé pour ${b.last_name}`} type="checkbox" disabled={future || busy || draft.validation_status !== "OK"} checked={isRetainedCare(draft)} onChange={event => togglePerformed(event.target.checked)} /><span><strong>Soin réalisé</strong>{draft.validation_status !== "OK" ? " · hors totaux, validation OK requise" : future ? " (disponible le jour du RDV)" : busy ? " · enregistrement…" : draft.performed ? " · compté dans les totaux ✓" : " · cliquer pour valider ce soin"}</span></label>
     <Button className="accounting-save" variant="medical" disabled={busy} onClick={() => void saveAmounts()}><Save />{busy ? "Enregistrement…" : "Enregistrer les montants"}</Button>
     {message && <p role={failed ? "alert" : "status"} className={failed ? "text-sm font-medium text-destructive" : "text-sm font-medium text-primary"}>{message}</p>}
+    {draft.validation_status !== "OK" && (
+      <div className="grid gap-2 rounded-lg border border-border bg-secondary/40 p-2.5 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span><strong>Statut : {draft.validation_status}</strong> — exclu des totaux et commissions.</span>
+          <Button type="button" size="sm" variant="medical" disabled={busy} onClick={() => {
+            const next = { ...draft, validation_status: "OK" as const, review_override: true };
+            setDraft(next);
+            void persist(next, "Soin retenu (OK) : vous pouvez maintenant cocher « Soin réalisé ».");
+          }}>Retenir ce soin (OK)</Button>
+        </div>
+        <BookingTransferPanel bookingId={b.id} onDone={({ summary }) => { setMessage(summary); onRefresh(); }} />
+      </div>
+    )}
     <div className="accounting-checkout-section" ref={checkoutRef}>
       <Button type="button" variant="medicalOutline" className="accounting-checkout-toggle" onClick={toggleCheckout} aria-expanded={checkout}>
         <span className="flex items-center gap-2"><CalendarPlus className="size-4 shrink-0" />Encaissement &amp; documents</span>
         {checkout ? <ChevronUp className="size-4 shrink-0" /> : <ChevronDown className="size-4 shrink-0" />}
       </Button>
-      {checkout && <PatientCheckout bookingId={b.id} location={b.location} practitioner={b.practitioner} onSaved={onRefresh} />}
+      {checkout && <PatientCheckout bookingId={b.id} location={draft.care_location ?? b.location} practitioner={b.practitioner} onSaved={onRefresh} />}
     </div>
   </article>;
 });

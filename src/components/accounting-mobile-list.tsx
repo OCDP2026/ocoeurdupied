@@ -8,6 +8,7 @@ import { Label } from "./ui/label";
 import { PatientCheckout } from "./patient-checkout";
 import { TeamAppointmentEditor } from "./team-appointment-editor";
 import { PatientActionHistory } from "./patient-action-history";
+import { BookingTransferPanel } from "./booking-transfer-panel";
 import { defaultAccount, type AccountValues } from "@/lib/accounting";
 import { canMarkCarePerformed } from "@/lib/accounting-dashboard";
 import { isRetainedCare, validationOptions, type AccountingValidation } from "@/lib/accounting-review";
@@ -203,7 +204,7 @@ function MobileCheckoutPanel({
       <header className="accounting-sheet-head">
         <DialogTitle className="text-xl font-bold">{b.last_name.toUpperCase()} {b.first_name}</DialogTitle>
         <DialogDescription className="text-sm">
-          {dateFmt.format(new Date(b.starts_at))} à {timeFmt.format(new Date(b.starts_at))} · {b.location === "domicile" ? "À domicile" : "Au cabinet"} · {b.practitioner}
+          {dateFmt.format(new Date(b.starts_at))} à {timeFmt.format(new Date(b.starts_at))} · {(draft.care_location ?? b.location) === "domicile" ? "À domicile" : "Au cabinet"} · {b.practitioner}
         </DialogDescription>
         <div className="flex flex-wrap items-center gap-2 pt-1">
           {paid ? (
@@ -221,7 +222,7 @@ function MobileCheckoutPanel({
 
       <PatientCheckout
         bookingId={b.id}
-        location={b.location}
+        location={draft.care_location ?? b.location}
         practitioner={b.practitioner}
         compact
         onSaved={() => { onRefresh(); }}
@@ -287,6 +288,7 @@ function MobileCheckoutPanel({
             <Button type="button" variant="medicalOutline" className="justify-start" onClick={() => setEdit("address")}><MapPin className="size-4" />Modifier adresse PEC</Button>
             <Button type="button" variant="medicalOutline" className="justify-start" onClick={() => setEdit("cancel")}><XCircle className="size-4" />Annuler cette PEC</Button>
           </div>
+          <BookingTransferPanel bookingId={b.id} onDone={({ cancelledSource, summary }) => { setOptMessage(summary); onRefresh(); if (cancelledSource) onClose(); }} />
           {edit && (
             <div className="border-t border-border pt-3">
               <TeamAppointmentEditor key={`${b.id}-${edit}`} bookingId={b.id} adminView={adminView} {...(edit === "cancel" ? { initialAction: "cancel" as const } : { focusSection: edit })} onSaved={() => { setRevision(v => v + 1); setEdit(null); onRefresh(); }} />

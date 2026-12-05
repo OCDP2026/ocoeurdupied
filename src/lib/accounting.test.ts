@@ -24,6 +24,20 @@ it("balances mixed practitioner-collected (+20%) and Sophie-collected (-80%) car
     c1: { ...defaultAccount("domicile", "2026-06-05"), performed: true, collected_by_sophie: false },
     c2: { ...defaultAccount("domicile", "2026-06-12"), performed: true, collected_by_sophie: true },
   };
-  expect(monthlyStatements(bookings, accounts)[0]).toMatchObject({ month: "2026-06", practitioner: "Peggy", count: 2, gross: 10000, commission: -3000, net: 8000 });
+  expect(monthlyStatements(bookings, accounts)[0]).toMatchObject({ month: "2026-06", practitioner: "Peggy", count: 2, gross: 10000, cabinetFee: 2000, collectedByOcdp: 5000, commission: -3000, net: 8000 });
   expect(summarizeByPractitioner(bookings, accounts, defaultAccount)[0]).toMatchObject({ practitioner: "Peggy", performedCount: 2, totalCents: 10000, chargeCents: -3000, netCents: 8000 });
+});
+it("excludes Doublon rows from practitioner recap counts and keeps December 2026 commission coherent", () => {
+  const bookings = [
+    { id: "dup", starts_at: "2026-12-02T10:15:00Z", practitioner: "Peggy", location: "domicile", status: "confirmed" },
+    { id: "eric", starts_at: "2026-12-03T12:00:00Z", practitioner: "Peggy", location: "domicile", status: "confirmed" },
+    { id: "dhib", starts_at: "2026-12-04T12:00:00Z", practitioner: "Peggy", location: "domicile", status: "confirmed" },
+  ];
+  const accounts = {
+    dup: { ...defaultAccount("domicile", "2026-12-02"), performed: false, validation_status: "Doublon" as const },
+    eric: { ...defaultAccount("domicile", "2026-12-03"), amount_cents: 10000, performed: true, collected_by_sophie: true, validation_status: "OK" as const },
+    dhib: { ...defaultAccount("domicile", "2026-12-04"), amount_cents: 6000, performed: true, collected_by_sophie: false, validation_status: "OK" as const },
+  };
+  expect(summarizeByPractitioner(bookings, accounts, defaultAccount)[0]).toMatchObject({ practitioner: "Peggy", performedCount: 2, totalCount: 2, totalCents: 16000, chargeCents: -6800, netCents: 12800 });
+  expect(monthlyStatements(bookings, accounts)[0]).toMatchObject({ count: 2, gross: 16000, cabinetFee: 3200, collectedByOcdp: 10000, commission: -6800, net: 12800 });
 });
