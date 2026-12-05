@@ -1,6 +1,7 @@
 /** Browser-safe matching between a read-only agenda event and a saved patient fiche. */
 import type { CalendarBooking, ExternalCalendarEvent } from './patient-calendar';
 import { careOriginLabel, isRawDoctoranytimeText } from './care-duplicates';
+import { decodeHtmlEntities } from './doctoranytime-email';
 
 export type SavedFicheRecord = {
   naissance?: string;
@@ -51,8 +52,8 @@ export function cleanExternalEventTitle(title: string): string {
 }
 
 export function parseExternalEventDetails(event: Pick<ExternalCalendarEvent, 'title' | 'description' | 'location'>) {
-  const combined = `${event.title}\n${event.description}`;
-  const phoneMatch = combined.match(/(?:Phone|Tél(?:éphone)?|Tel|GSM)\s*[:\-]\s*([+\d][\d\s./()-]{6,22})/i);
+  const combined = decodeHtmlEntities(`${event.title}\n${event.description}`);
+  const phoneMatch = combined.match(/(?:Phone|Numéro de\s+téléphone|Téléphone(?:\s+mobile)?|Tél\.?|Tel|GSM|Mobile)\s*[:\-]\s*([+\d][\d\s./()-]{6,24})/i);
   const emailMatch =
     combined.match(/(?:Email|E-mail|Mail)\s*[:\-]\s*([^\s/;,<>]+@[^\s/;,<>]+)/i) ??
     combined.match(/([a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})/i);

@@ -39,6 +39,15 @@ describe('savedFicheForEvent', () => {
     expect(parsed.email).toBe('agenda.ocdp@gmail.com');
     expect(parsed.location).toBe('cabinet');
   });
+  it('décode les entités HTML dans le téléphone d’un rendez-vous externe (ex. &#x2B;32)', () => {
+    const parsed = parseExternalEventDetails({
+      title: 'Brigitte Plumerel / Phone:&#x2B;32495757693 / Email: brigitte.plumerel@gmail.com',
+      description: '',
+      location: '',
+    });
+    expect(parsed.phone).toBe('+32495757693');
+    expect(parsed.email).toBe('brigitte.plumerel@gmail.com');
+  });
   it('construit une carte H3 unifiée enrichie par la fiche patient pour un rendez-vous Google', () => {
     const card = buildExternalP3Card(
       {

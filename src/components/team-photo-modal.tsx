@@ -10,6 +10,7 @@ import { migratePatient, newPatient, newVisit, type Patient, type Visit } from '
 import { visitToday } from '@/lib/anamnesis/visit-details';
 import { photoConsentError } from '@/lib/anamnesis/photo-policy';
 import { missingPhotoDate } from '@/lib/anamnesis/photo-gallery';
+import { missingContactPatch } from '@/lib/doctoranytime-email';
 import { createPendingPhotoFiche, findPhotoFicheMatch, saveTeamPatient, updatePendingPhotoFiche } from '@/lib/team-patients';
 import { extractUrlsFromText } from '@/lib/timetree-import';
 import { supabase } from '@/integrations/supabase/client';
@@ -110,7 +111,8 @@ export function TeamPhotoModal({
       if (!active) return;
       if (err || !data) throw new Error('Fiche patient inaccessible.');
       const base = migratePatient({ ...newPatient(), ...(data.record as unknown as Patient) });
-      const hydrated = await loadClinicalPhotos(base);
+      const patch = identity ? missingContactPatch(base, { phone: identity.phone, email: identity.email }) : null;
+      const hydrated = await loadClinicalPhotos(patch ? { ...base, ...patch } : base);
       const { p, idx } = pickVisit(hydrated, data.practitioner ?? practitioner ?? '', 'Cabinet');
       if (active) { setPatient(p); setVisitIndex(idx); }
     };

@@ -5,6 +5,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { brusselsLocalMinute, buildExternalP3Card, savedFicheForEvent, type SavedFicheRef } from '@/lib/external-event-fiche';
 import { newPatient, type Patient } from '@/lib/anamnesis/model';
 import type { CalendarBooking, ExternalCalendarEvent } from '@/lib/patient-calendar';
+import { backfillMissingFicheContact } from '@/lib/team-patients';
 
 /** Renders a non-unavailability Google Agenda event using the unified H3 appointment card. */
 export function ExternalAgendaCard({
@@ -84,8 +85,14 @@ export function ExternalAgendaCard({
           onOpenPatient(event.bookingId);
           onClose();
         } else if (fiche) {
-          onOpenSavedPatient(fiche.id);
-          onClose();
+          const ficheId = fiche.id;
+          void backfillMissingFicheContact(ficheId, fiche.record, { phone: cardData.phone, email: cardData.email })
+            .then((updated) => { if (updated) onSaved(); })
+            .catch(() => {})
+            .finally(() => {
+              onOpenSavedPatient(ficheId);
+              onClose();
+            });
         }
       }}
       onCreatePatient={cardData.kind === 'external' ? () => setCreateOpen(true) : onCreatePatient}

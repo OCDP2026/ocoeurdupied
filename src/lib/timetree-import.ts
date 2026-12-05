@@ -4,6 +4,7 @@ import { defaultAccount } from "./accounting";
 import { sectorFromAddress } from "./home-sectors";
 import { classifyAccountingRows, type AccountingValidation } from "./accounting-review";
 import { isRawDoctoranytimeText, sameBookedCare } from "./care-duplicates";
+import { decodeHtmlEntities } from "./doctoranytime-email";
 
 export type TimeTreePractitioner = "Peggy" | "Lucie" | "Sophie" | "À vérifier";
 export type TimeTreeStatus = "confirmed" | "cancelled";
@@ -218,9 +219,9 @@ export function resolveTimeTreeRow(raw: TimeTreeRawRow): TimeTreeParsedRow {
   const cancelled = isCancelledTimeTreeRow(raw.color, `${raw.status} ${raw.title} ${raw.comments}`);
   const reviewReasons: string[] = [];
 
-  const searchBlob = [raw.comments, raw.title, raw.status, raw.color].filter(Boolean).join(" ");
+  const searchBlob = decodeHtmlEntities([raw.comments, raw.title, raw.status, raw.color].filter(Boolean).join(" "));
   const isDoctoranytime = /doctoranytime/i.test(searchBlob) || isRawDoctoranytimeText(searchBlob);
-  const phone = searchBlob.match(/(?:Phone|Tél(?:éphone)?|Tel|GSM)\s*[:\-]\s*([+\d][\d\s./()-]{6,22})/i)?.[1]?.replace(/[\s/;,.-]+$/, "").trim() ?? "";
+  const phone = searchBlob.match(/(?:Phone|Numéro de\s+téléphone|Téléphone(?:\s+mobile)?|Tél\.?|Tel|GSM|Mobile)\s*[:\-]\s*([+\d][\d\s./()-]{6,24})/i)?.[1]?.replace(/[\s/;,.-]+$/, "").trim() ?? "";
   const email = searchBlob.match(/(?:Email|E-mail|Mail)\s*[:\-]\s*([^\s/;,<>]+@[^\s/;,<>]+)/i)?.[1]?.replace(/[.,;]+$/, "").trim() ?? "";
 
   let practitioner: TimeTreePractitioner | null = matchKnownPractitioner(raw.practitioner);

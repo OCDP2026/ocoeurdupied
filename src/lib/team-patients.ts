@@ -3,6 +3,7 @@ import type { Patient } from '@/lib/anamnesis/model';
 import { patientAddressError, patientAddressSaveError } from './team-patient-validation';
 import { clawLocalisationError } from './anamnesis/podology';
 import { photoConsentError } from './anamnesis/photo-policy';
+import { missingContactPatch } from './doctoranytime-email';
 
 export type ExistingPatientMatch = { kind: 'patient' | 'booking'; id: string | null };
 export class PatientExistsError extends Error {
@@ -85,4 +86,20 @@ export async function updatePendingPhotoFiche(id: string, patient: Patient): Pro
     .update({ record: JSON.parse(JSON.stringify({ ...patient, ficheACompleter: true })) }, { count: 'exact' })
     .eq('id', id);
   if (res.error || !res.count) throw new Error('Les photos n’ont pas pu être enregistrées dans la fiche. Réessayez.');
+}
+
+/** Completes missing phone or e-mail on an existing patient fiche from its agenda event without overwriting filled fields. */
+export async function backfillMissingFicheContact(
+  id: string,
+  current: { tel?: string | null | undefined; email?: string | null | undefined } | null | undefined,
+  contact: { phone?: string | null | undefined; email?: string | null | undefined },
+): Promise<boolean> {
+  if (!missingContactPatch(current, contact)) return false;
+  const { data, error } = await supabase.from('team_patients').select('record').eq('id', id).maybeSingle();
+  if (error || !data?.record || typeof data.record !== 'object') return false;
+  const latest = data.record as Record<string, unknown>;
+  const patch = missingContactPatch(latest as { tel?: string | null; email?: string | null }, contact);
+  if (!patch) return false;
+  const res = await supabase.from('team_patients').update({ record: JSON.parse(JSON.stringify({ ...latest, ...patch })) }, { count: 'exact' }).eq('id', id);
+  return !res.error && Boolean(res.count);
 }
