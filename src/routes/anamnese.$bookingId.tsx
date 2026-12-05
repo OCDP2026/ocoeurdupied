@@ -89,9 +89,11 @@ function Dossier({ bookingId }: { bookingId: string }) {
   const [assigned, setAssigned] = useState('');
   const [bookingMeta, setBookingMeta] = useState<{ address: string; location: 'cabinet' | 'domicile'; startsAt: string } | null>(null);
   const [pendingStep, setPendingStep] = useState<number | null>(null);
+  const [legacyFolders, setLegacyFolders] = useState<{ id: string; name: string }[]>([]);
+  const [linkingFolderId, setLinkingFolderId] = useState('');
   useEffect(() => {
     let active = true;
-    load({ data: { bookingId } }).then(async ({ booking: b, record }) => {
+    load({ data: { bookingId } }).then(async ({ booking: b, record, legacyFolders: folders }) => {
       if (!active) return;
       const p = record ? migratePatient(record.dossier as unknown as Patient) : { ...newPatient(), id: b.id, nom: b.last_name, prenom: b.first_name, naissance: b.birth_date, adresse: b.address, tel: b.phone, email: b.email ?? "", visits: [{ ...newVisit(), date: visitToday(), praticienne: b.practitioner === "Peggy" || b.practitioner === "Lucie" || b.practitioner === "Sophie" ? b.practitioner : "", lieu: b.location === "domicile" ? "Domicile" : "Cabinet", motif: b.care } as Visit] };
       if (!p.referral) { const ref = await supabase.from("bookings").select("referral,referral_other").eq("id", bookingId).maybeSingle(); const choice = referralChoice(ref.data?.referral); if (choice) { p.referral = choice; p.referralOther = ref.data?.referral_other ?? ""; } }
@@ -101,10 +103,28 @@ function Dossier({ bookingId }: { bookingId: string }) {
         setVersion(record?.version ?? 0);
         setAssigned(b.practitioner);
         setBookingMeta({ address: b.address ?? '', location: b.location === 'domicile' ? 'domicile' : 'cabinet', startsAt: b.starts_at });
+        setLegacyFolders(folders ?? []);
       }
     }).catch(e => { if (active) setError(formatUserErrorMessage(e, "Chargement impossible.")); });
     return () => { active = false; };
   }, [bookingId, load, reload]);
+  const linkLegacyFolder = async (folderId: string) => {
+    setLinkingFolderId(folderId); setError(""); setNotice("");
+    try {
+      const { record } = await load({ data: { bookingId, chosenFolderId: folderId } });
+      if (record) {
+        const hydrated = await loadClinicalPhotos(migratePatient(record.dossier as unknown as Patient));
+        setPatient(hydrated);
+        setVersion(record.version);
+      }
+      setLegacyFolders([]);
+      setNotice("Ancien dossier Drive rattaché à cette fiche.");
+    } catch (e) {
+      setError(formatUserErrorMessage(e, "Rattachement impossible."));
+    } finally {
+      setLinkingFolderId("");
+    }
+  };
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => { if (dirty) e.preventDefault(); };
     window.addEventListener("beforeunload", warn); return () => window.removeEventListener("beforeunload", warn);
@@ -128,6 +148,26 @@ function Dossier({ bookingId }: { bookingId: string }) {
   const setV = <K extends keyof Visit>(key: K, value: Visit[K]) => { setPatient(current => current ? { ...current, visits:current.visits.map((v,i)=>i===visitIndex?{...v,[key]:value}:v) } : current); setDirty(true); setNotice(''); };
   return <div className="anamnesis-shell grid gap-5 mt-6">
     <div className="anamnesis-patient-name flex flex-wrap items-center gap-3"><h2 className="mr-auto">{patient.nom.toUpperCase()} {patient.prenom}{formatBirthAndAge(patient.naissance) ? <small>Né(e) le {formatBirthAndAge(patient.naissance)}</small> : null}</h2>{step === 2 && <Button variant={sharing ? "medical" : "medicalOutline"} aria-expanded={sharing} onClick={() => setSharing(v => !v)}>Partage du dossier</Button>}<Button asChild variant="medicalOutline"><Link to="/outils">Retour aux rendez-vous</Link></Button></div>
+    {legacyFolders.length > 0 && (
+      <aside className="grid gap-2 rounded-lg border border-border bg-secondary/40 p-3 text-sm" aria-label="Anciens dossiers Drive disponibles">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <strong>{legacyFolders.length > 1 ? `Anciens dossiers Drive trouvés (${legacyFolders.length})` : "Ancien dossier Drive trouvé"}</strong>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setLegacyFolders([])}>Ignorer</Button>
+        </div>
+        <p className="text-muted-foreground">La fiche active est prête : vous pouvez continuer le soin et les photos normalement, ou choisir un ancien dossier Drive à rattacher :</p>
+        <div className="flex flex-wrap gap-2">
+          {legacyFolders.map((folder, idx) => {
+            const hasSameName = legacyFolders.filter(f => f.name === folder.name).length > 1;
+            const label = hasSameName ? `${folder.name} (${idx + 1})` : folder.name;
+            return (
+              <Button key={folder.id} type="button" variant="medicalOutline" size="sm" disabled={Boolean(linkingFolderId)} onClick={() => void linkLegacyFolder(folder.id)}>
+                {linkingFolderId === folder.id ? "Rattachement…" : `Rattacher : ${label}`}
+              </Button>
+            );
+          })}
+        </div>
+      </aside>
+    )}
     {patient.allergie && <p className="text-destructive font-semibold">ALLERGIE : {patient.allergieDetail || "à préciser"}</p>}
     {patient.visits.some(v=>v.id.startsWith('drive-visit-'))&&<details className="anamnesis-fold" open><summary>Visites antérieures ({patient.visits.filter(v=>v.id.startsWith('drive-visit-')).length})</summary><div className="grid gap-4 py-3">{patient.visits.filter(v=>v.id.startsWith('drive-visit-')).map(v=><div key={v.id} className="grid gap-2 border-b border-border pb-3"><strong>{new Date(`${v.date}T12:00:00`).toLocaleDateString('fr-BE')}</strong>{v.notes&&<p className="whitespace-pre-wrap text-sm">{v.notes}</p>}{v.photosAvant.length>0?<div className="grid grid-cols-3 sm:grid-cols-4 gap-2">{v.photosAvant.map(ph=>ph.data?<a key={ph.id} href={ph.data} target="_blank" rel="noopener noreferrer"><img src={ph.data} alt={`Photo du ${new Date(`${v.date}T12:00:00`).toLocaleDateString('fr-BE')}`} className="aspect-square w-full rounded-md object-cover" loading="lazy"/></a>:null)}</div>:<p className="text-sm text-muted-foreground">Aucune photo pour cette visite.</p>}</div>)}</div></details>}
     {patient.visits.some(v=>v.id.startsWith('drive-')&&!v.id.startsWith('drive-visit-'))&&<details className="anamnesis-fold"><summary>Anamnèse antérieure · informations conservées</summary>{patient.visits.filter(v=>v.id.startsWith('drive-')&&!v.id.startsWith('drive-visit-')).map(v=><div key={v.id} className="whitespace-pre-wrap text-sm py-3">{v.anamnese}</div>)}{patient.docs?.map(d=><p key={d.id}><a className="text-primary underline" href={d.link} target="_blank" rel="noopener noreferrer">{d.name} · document original et photos</a></p>)}</details>}

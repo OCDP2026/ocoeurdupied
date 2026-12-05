@@ -1,35 +1,47 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Patient } from './anamnesis/model';
 import type { Json } from '@/integrations/supabase/types';
-import { documentText, importLegacyDocument, legacyVisit, legacyVisitDate, legacyBirthDate, legacyFolderMatches } from './legacy-clinical';
+import { documentText, importLegacyDocument, legacyVisit, legacyVisitDate, legacyBirthDate, legacyFolderMatches, pickUniqueLegacyFolder, type LegacyFolderOption } from './legacy-clinical';
 import { CLINICAL_DRIVE_FOLDER, privateClinicalFolder } from './clinical-drive-policy';
 import { patientFolder, archiveClinicalDossier } from './clinical-drive.server';
 type Tab = {documentTab?:{body?:{content?:Parameters<typeof documentText>[0]} };childTabs?:Tab[]};
-export async function resumeLegacyClinical(bookingId:string, client:SupabaseClient, result:{record:{dossier:Patient;version:number}|null}, chosenFolderId?:string) {
+export type LegacyResumeResult = { record: { dossier: Patient; version: number } | null; legacyFolders?: LegacyFolderOption[] };
+export async function resumeLegacyClinical(bookingId:string, client:SupabaseClient, result:{record:{dossier:Patient;version:number}|null}, chosenFolderId?:string): Promise<LegacyResumeResult> {
  const access=await client.rpc('can_access_clinical',{_booking_id:bookingId});
  if(access.error||!access.data||!result.record)return result;
  const driveKey=process.env['GOOGLE_DRIVE_API_KEY'],docsKey=process.env['GOOGLE_DOCS_API_KEY'],key=process.env['LOVABLE_API_KEY'];
- if(!driveKey||!docsKey||!key)throw new Error('La reprise des anciennes anamnèses nécessite la connexion Google Docs.');
+ if(!driveKey||!docsKey||!key){
+  if(chosenFolderId)throw new Error('La reprise des anciennes anamnèses nécessite la connexion Google Docs.');
+  return result;
+ }
  const request=async(path:string,init?:RequestInit)=>{
   const r=await fetch(`https://connector-gateway.lovable.dev/google_drive${path}`,{...init,headers:{Authorization:`Bearer ${key}`,'X-Connection-Api-Key':driveKey,...init?.headers}});
   if(!r.ok){await r.text();throw new Error(`Google Drive [${r.status}] : reprise indisponible.`);}return r;
  };
  const root=await (await request(`/drive/v3/files/${CLINICAL_DRIVE_FOLDER}?fields=permissions(type,role,permissionDetails),inheritedPermissionsDisabled`)).json();
- if(!privateClinicalFolder(root))throw new Error('Le dossier patient doit rester privé.');
+ if(!privateClinicalFolder(root)){
+  if(chosenFolderId)throw new Error('Le dossier patient doit rester privé.');
+  return result;
+ }
  let patient=result.record.dossier;
- const candidates:{id:string;name:string}[]=[];let token='';
- if(chosenFolderId){
+ const candidates:LegacyFolderOption[]=[];let token='';
+ const explicitOrLinkedId=chosenFolderId||(patient.driveFileId?.startsWith('folder:')?patient.driveFileId.slice('folder:'.length):undefined);
+ if(explicitOrLinkedId){
   // Team-confirmed folder: must sit directly in the private patient root.
-  const meta=await (await request(`/drive/v3/files/${encodeURIComponent(chosenFolderId)}?fields=id,name,parents,mimeType,trashed`)).json();
-  if(meta.trashed||meta.mimeType!=='application/vnd.google-apps.folder'||!(meta.parents??[]).includes(CLINICAL_DRIVE_FOLDER))throw new Error('Ce dossier ne fait pas partie du Drive « Dossier Patient ».');
+  const meta=await (await request(`/drive/v3/files/${encodeURIComponent(explicitOrLinkedId)}?fields=id,name,parents,mimeType,trashed`)).json();
+  if(meta.trashed||meta.mimeType!=='application/vnd.google-apps.folder'||!(meta.parents??[]).includes(CLINICAL_DRIVE_FOLDER)){
+   if(chosenFolderId)throw new Error('Ce dossier ne fait pas partie du Drive « Dossier Patient ».');
+   return result;
+  }
   candidates.push({id:meta.id,name:meta.name});
  } else do {
   const q=`'${CLINICAL_DRIVE_FOLDER}' in parents and trashed=false and mimeType='application/vnd.google-apps.folder'`;
   const page=await (await request(`/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name),nextPageToken&pageSize=1000${token?`&pageToken=${encodeURIComponent(token)}`:''}`)).json();
   candidates.push(...(page.files ?? []).filter((f:{name:string})=>legacyFolderMatches(f.name,patient)));token=page.nextPageToken ?? '';
  }while(token);
- if(candidates.length>1)throw new Error('Plusieurs dossiers portent cette identité : vérification nécessaire avant de les rapprocher.');
- const candidate=candidates[0];if(!candidate)return result;
+ const picked=pickUniqueLegacyFolder(candidates,patient);
+ if(!chosenFolderId&&picked.ambiguous.length>1)return {...result,legacyFolders:picked.ambiguous};
+ const candidate=picked.chosen;if(!candidate)return result;
  if(patient.driveFileId===`folder:${candidate.id}`){
   await patientFolder(request,patient,candidate.id);
   const merged=await importVisitFolders(request,candidate.id,patient,bookingId,client);
@@ -40,11 +52,18 @@ export async function resumeLegacyClinical(bookingId:string, client:SupabaseClie
   return {...result,record:{dossier:merged,version:saved.data}};
  }
  const permissions=await (await request(`/drive/v3/files/${candidate.id}?fields=permissions(type,role,permissionDetails)`)).json();
- if(!privateClinicalFolder(permissions))throw new Error('L’ancienne anamnèse doit être privée avant sa reprise.');
+ if(!privateClinicalFolder(permissions)){
+  if(chosenFolderId)throw new Error('L’ancienne anamnèse doit être privée avant sa reprise.');
+  return result;
+ }
  const q=`'${candidate.id}' in parents and trashed=false and mimeType='application/vnd.google-apps.document'`;
  const files=await (await request(`/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name),nextPageToken&pageSize=1000`)).json();
- if(files.nextPageToken)throw new Error('Dossier volumineux : reprise à vérifier.');
- let verified=!!chosenFolderId||legacyBirthDate(candidate.name)===patient.naissance;
+ if(files.nextPageToken){
+  if(chosenFolderId)throw new Error('Dossier volumineux : reprise à vérifier.');
+  return {...result,legacyFolders:[candidate]};
+ }
+ const realPatientBirth=/^\d{4}-\d{2}-\d{2}$/.test(patient.naissance??'')&&patient.naissance!=='1900-01-01'?patient.naissance:'';
+ let verified=!!chosenFolderId||Boolean(realPatientBirth&&legacyBirthDate(candidate.name)===realPatientBirth);
  const originals:{id:string;name:string;text:string}[]=[];
  for(const file of files.files ?? []){
   const r=await fetch(`https://connector-gateway.lovable.dev/google_docs/v1/documents/${file.id}?includeTabsContent=true`,{headers:{Authorization:`Bearer ${key}`,'X-Connection-Api-Key':docsKey}});
@@ -53,11 +72,17 @@ export async function resumeLegacyClinical(bookingId:string, client:SupabaseClie
   const tabText=(tabs:Tab[]):string=>tabs.map(t=>documentText(t.documentTab?.body?.content ?? [])+tabText(t.childTabs ?? [])).join('\n');
   const text=tabText(doc.tabs ?? []) || documentText(doc.body?.content ?? []);
   const birth=text.match(/(?:\bDN\b|Date de naissance)\s*[|:\s]+(\d{1,2}[./-]\d{1,2}[./-](?:\d{4}|\d{2}))/i)?.[1];
-  if(birth && legacyBirthDate(birth)!==patient.naissance)throw new Error('La date de naissance de l’ancienne anamnèse ne correspond pas : reprise arrêtée.');
-  if(birth)verified=true;
+  if(birth && realPatientBirth && legacyBirthDate(birth)!==realPatientBirth){
+   if(chosenFolderId)throw new Error('La date de naissance de l’ancienne anamnèse ne correspond pas : reprise arrêtée.');
+   return {...result,legacyFolders:[candidate]};
+  }
+  if(birth&&realPatientBirth)verified=true;
   originals.push({...file,text});
  }
- if(!verified)throw new Error('Date de naissance manquante dans l’ancien dossier : vérification nécessaire, aucun doublon créé.');
+ if(!verified){
+  if(chosenFolderId)throw new Error('Date de naissance manquante dans l’ancien dossier : vérification nécessaire, aucun doublon créé.');
+  return {...result,legacyFolders:[candidate]};
+ }
  for(const original of originals)patient=importLegacyDocument(original.text,patient,original.id);
  patient=await importVisitFolders(request,candidate.id,patient,bookingId,client);
  patient={...patient,driveFileId:`folder:${candidate.id}`,updatedAt:new Date().toISOString()};

@@ -45,10 +45,12 @@ export async function patientFolder(request: DriveRequest, patient: {nom?:string
       candidates.push(...(page.files ?? []).filter((f:{name:string})=>legacyFolderMatches(f.name,patient)));
       token=page.nextPageToken ?? '';
     } while(token);
-    const verified=candidates.filter(f=>legacyBirthDate(f.name)===patient.naissance || f.id===verifiedLegacyId);
+    const verified=verifiedLegacyId
+      ? candidates.filter(f=>f.id===verifiedLegacyId)
+      : candidates.filter(f=>legacyBirthDate(f.name)===patient.naissance);
     // Never create a second folder or guess a birth date when a legacy identity is ambiguous.
-    if(candidates.length && verified.length!==1)throw new Error('Dossier antérieur à vérifier : date de naissance manquante ou homonymes.');
-    parent=verified[0]?.id;
+    if(!verifiedLegacyId && candidates.length && verified.length!==1)throw new Error('Dossier antérieur à vérifier : date de naissance manquante ou homonymes.');
+    parent=verified[0]?.id ?? verifiedLegacyId;
     if(parent){
       const permissions=await (await request(`/drive/v3/files/${parent}?fields=permissions(type,role,permissionDetails)`)).json();
       if(!privateClinicalFolder(permissions))return null;

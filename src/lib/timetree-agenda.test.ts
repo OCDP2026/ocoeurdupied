@@ -147,4 +147,41 @@ describe('timetree agenda rules', () => {
     expect(peggyGrey?.archived).toBe(true);
     expect(peggyGrey?.statusLabel).toBe('Réattribué à Lucie');
   });
+
+  it('préfixe aussi les rendez-vous dont le code postal vient des notes, d’une fiche ou de l’historique', () => {
+    const items = buildAgendaItems(
+      [
+        {
+          id: 'hibchi-1',
+          starts_at: '2026-12-14T13:00:00Z',
+          ends_at: '2026-12-14T14:15:00Z',
+          last_name: 'Hibchi',
+          first_name: 'Khadija',
+          birth_date: '1986-10-29',
+          practitioner: 'Peggy',
+          location: 'domicile',
+          address: 'Rue des Coteaux 192',
+          notes: '1030 - Hibchi Khadija - 29/10/1986 | ref doc',
+          status: 'confirmed',
+        },
+      ],
+      [
+        {
+          id: 'h-hibchi',
+          booking_id: 'hibchi-1',
+          old_start: '2026-12-14T09:00:00Z',
+          last_name: 'Hibchi',
+          first_name: 'Khadija',
+          birth_date: '1986-10-29',
+          practitioner: 'Lucie',
+          location: 'domicile',
+          address: 'Rue des Coteaux 192',
+          postal_code: '1030',
+        },
+      ],
+      [],
+    );
+    expect(items.find(i => i.bookingId === 'hibchi-1' && i.kind === 'booking')?.title).toBe('Z3 - 1030 - HIBCHI Khadija - 29.10.86');
+    expect(items.find(i => i.historyId === 'h-hibchi')?.title).toBe('Z3 - 1030 - HIBCHI Khadija - 29.10.86');
+  });
 });

@@ -3,19 +3,31 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Json } from "@/integrations/supabase/types";
 import type { Patient } from './anamnesis/model';
+import type { LegacyFolderOption } from './legacy-clinical';
 
 export const getAnamnesis = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
-  .inputValidator(d => z.object({ bookingId: z.string().uuid() }).parse(d))
+  .inputValidator(d => z.object({ bookingId: z.string().uuid(), chosenFolderId: z.string().regex(/^[A-Za-z0-9_-]{10,200}$/).optional() }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: result, error } = await context.supabase.rpc('read_clinical_dossier', { _booking_id: data.bookingId });
     if (error || !result) throw new Error('Vous n’avez pas accès à cette fiche.');
+    const rawResult = result as unknown as { record: { dossier: Patient; version: number } | null };
     const {resumeLegacyClinical}=await import('./legacy-clinical.server');
-    const clinical = await resumeLegacyClinical(data.bookingId,context.supabase,result as unknown as { record: { dossier: Patient; version: number } | null });
+    let clinical: { record: { dossier: Patient; version: number } | null; legacyFolders?: LegacyFolderOption[] } = rawResult;
+    if (data.chosenFolderId) {
+      clinical = await resumeLegacyClinical(data.bookingId, context.supabase, rawResult, data.chosenFolderId);
+    } else {
+      try {
+        clinical = await resumeLegacyClinical(data.bookingId, context.supabase, rawResult);
+      } catch (e) {
+        console.warn('Reprise automatique du dossier Drive ignorée à l’ouverture', e instanceof Error ? e.message : e);
+        clinical = rawResult;
+      }
+    }
     if (clinical.record) {
       const { archiveClinicalDossier } = await import('./clinical-drive.server');
       await archiveClinicalDossier(data.bookingId, clinical.record.version, clinical.record.dossier, context.supabase);
     }
-    return {...(result as object),record:clinical.record} as unknown as { booking: { id: string; first_name: string; last_name: string; birth_date: string; address: string; phone: string; email: string | null; starts_at: string; practitioner: string; location: string; care: string }; record: { dossier: Patient; version: number } | null };
+    return {...(result as object),record:clinical.record,legacyFolders:clinical.legacyFolders ?? []} as unknown as { booking: { id: string; first_name: string; last_name: string; birth_date: string; address: string; phone: string; email: string | null; starts_at: string; practitioner: string; location: string; care: string }; record: { dossier: Patient; version: number } | null; legacyFolders: LegacyFolderOption[] };
   });
 export const saveAnamnesis = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator(d => z.object({ bookingId: z.string().uuid(), version: z.number().int().min(0), dossier: z.object({ id: z.string(), nom: z.string(), prenom: z.string(), visits: z.array(z.object({ id: z.string(), date: z.string() }).passthrough()) }).passthrough() }).parse(d))

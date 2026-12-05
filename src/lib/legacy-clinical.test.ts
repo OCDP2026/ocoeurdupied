@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { documentText, importLegacyDocument, legacyBirthDate, legacyFolderMatches } from './legacy-clinical';
+import { documentText, importLegacyDocument, legacyBirthDate, legacyFolderMatches, pickUniqueLegacyFolder } from './legacy-clinical';
 import { newPatient, newVisit } from './anamnesis/model';
 it('reconnaît les noms inversés, accents et dates anciennes',()=>{
  const p={nom:'DUPONT',prenom:'Émilie',naissance:'1976-10-10'};
@@ -22,4 +22,17 @@ import { it as visitIt, expect as visitExpect } from 'vitest';
 visitIt('reads the visit date of old Drive visit folders', () => {
   visitExpect(legacyVisitDate('5 - 15.10.26 - VEREECKEN Robby')).toBe('2026-10-15');
   visitExpect(legacyVisitDate('VEREECKEN Robby - 04.01.1985')).toBe('');
+});
+it('ne bloque pas quand plusieurs dossiers Drive portent la même identité et retient le bon choix s’il est unique', () => {
+  const two = [
+    { id: 'folder-a', name: 'HUBER Sébastien' },
+    { id: 'folder-b', name: 'HUBER Sébastien (ancien)' },
+  ];
+  expect(pickUniqueLegacyFolder(two, { naissance: '1981-04-08' })).toEqual({ chosen: null, ambiguous: two });
+  expect(pickUniqueLegacyFolder(two, { naissance: '1981-04-08', driveFileId: 'folder:folder-a' })).toEqual({ chosen: two[0], ambiguous: [] });
+  const dated = [
+    { id: 'folder-1', name: 'HUBER Sébastien - 08.04.1981' },
+    { id: 'folder-2', name: 'HUBER Sébastien' },
+  ];
+  expect(pickUniqueLegacyFolder(dated, { naissance: '1981-04-08' })).toEqual({ chosen: dated[0], ambiguous: [] });
 });

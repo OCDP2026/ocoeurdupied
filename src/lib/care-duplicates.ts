@@ -13,6 +13,8 @@ export type MergeableBooking = {
   last_name: string;
   birth_date?: string | null;
   address?: string | null;
+  sector?: string | null;
+  postal_code?: string | null;
   phone?: string | null;
   email?: string | null;
   referral?: string | null;
@@ -69,6 +71,8 @@ function mergeInto<T extends MergeableBooking>(primary: T, duplicate: T): T & { 
     ...preferred,
     birth_date: realBirthDate(preferred.birth_date) || realBirthDate(secondary.birth_date) || preferred.birth_date,
     address: preferred.address?.trim() || secondary.address,
+    sector: preferred.sector?.trim() || secondary.sector,
+    postal_code: preferred.postal_code?.trim() || secondary.postal_code,
     phone: preferred.phone?.trim() || secondary.phone,
     email: preferred.email?.trim() || secondary.email,
     access_notes: uniqueText(preferred.access_notes, secondary.access_notes),

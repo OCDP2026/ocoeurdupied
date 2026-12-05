@@ -1,5 +1,5 @@
 import { CABINET_BLOCK_MINUTES, DOMICILE_BLOCK_MINUTES, timeToMinutes } from './booking-rules';
-import { agendaTitle } from './appointment-title';
+import { agendaTitle, extractBelgianPostalCode, isCabinetAddress } from './appointment-title';
 import { withoutLiveCalendarDuplicates, type CalendarBooking, type CalendarHistory, type ExternalCalendarEvent } from './patient-calendar';
 import { careOriginLabel, careOriginTitle, consolidateBookedCare, isRawDoctoranytimeText, sameBookedCare, type CareOriginLabel } from './care-duplicates';
 import { splitExternalPatientName } from './external-event-fiche';
@@ -48,16 +48,23 @@ export function practitionerTone(practitioner?: string | null, opts?: { off?: bo
   return 'central';
 }
 
-export function agendaExternalTitle(event: ExternalCalendarEvent): string {
+export function agendaExternalTitle(event: ExternalCalendarEvent, linkedBooking?: CalendarBooking | null): string {
   if (event.unavailability) return event.title || 'Indisponibilité';
   const name = splitExternalPatientName(event.title);
-  const zone = /\bZ[1-8]\b/i.exec(event.title)?.[0] ?? '';
+  const zone = /\bZ[1-8]\b/i.exec(`${event.title} ${event.description}`)?.[0] ?? linkedBooking?.sector ?? '';
+  const location = linkedBooking
+    ? (linkedBooking.location === 'domicile' ? 'domicile' : 'cabinet')
+    : (externalIsHome(event) ? 'domicile' : 'cabinet');
   return agendaTitle({
-    lastName: name.lastName,
-    firstName: name.firstName,
-    address: `${event.location} ${event.title}`,
+    lastName: linkedBooking?.last_name ?? name.lastName,
+    firstName: linkedBooking?.first_name ?? name.firstName,
+    birthDate: linkedBooking?.birth_date,
+    address: `${event.location} ${linkedBooking?.address ?? ''} ${event.title}`.trim(),
+    postalCode: event.postalCode || linkedBooking?.postal_code,
+    notes: `${event.description} ${linkedBooking?.notes ?? ''}`.trim(),
+    accessNotes: linkedBooking?.access_notes,
     sector: zone,
-    location: externalIsHome(event) ? 'domicile' : 'cabinet',
+    location,
   });
 }
 
@@ -94,8 +101,11 @@ export function buildAgendaItems(
       firstName: b.first_name,
       birthDate: b.birth_date,
       address: b.address,
+      postalCode: b.postal_code,
       sector: b.sector,
       location: b.location,
+      notes: b.notes,
+      accessNotes: b.access_notes,
     });
     const subtitleParts = [
       b.location === 'domicile' ? (b.address || 'Domicile') : 'Cabinet · Meise',
@@ -138,7 +148,17 @@ export function buildAgendaItems(
       startTime: brusselsTime(h.old_start),
       endTime: brusselsTime(endIso),
       allDay: false,
-      title: `${h.last_name.toUpperCase()} ${h.first_name}`,
+      title: agendaTitle({
+        lastName: h.last_name,
+        firstName: h.first_name,
+        birthDate: h.birth_date,
+        address: h.address,
+        postalCode: h.postal_code,
+        sector: h.sector,
+        location: h.location,
+        notes: h.notes,
+        accessNotes: h.access_notes,
+      }),
       subtitle: reassigned ? `${h.practitioner} · Réattribué à ${h.new_practitioner}` : `${h.practitioner} · Modifié / déplacé`,
       practitioner: h.practitioner,
       tone: 'grey',
@@ -173,7 +193,7 @@ export function buildAgendaItems(
           startTime: '00:00',
           endTime: '23:59',
           allDay: true,
-          title: agendaExternalTitle(e),
+          title: agendaExternalTitle(e, linkedBooking),
           subtitle: e.location || e.description.split('\n')[0] || (e.unavailability ? 'Journée entière' : 'Agenda Google'),
           practitioner: e.practitioner ?? 'Cabinet',
           tone,
@@ -197,7 +217,7 @@ export function buildAgendaItems(
         startTime: brusselsTime(e.start),
         endTime: brusselsTime(e.end),
         allDay: false,
-        title: agendaExternalTitle(e),
+        title: agendaExternalTitle(e, linkedBooking),
         subtitle: e.reassignedTo ? `Réattribué à ${e.reassignedTo}` : e.location || e.description.split('\n')[0] || 'Agenda Google',
         practitioner: e.practitioner ?? 'Cabinet',
         tone,
@@ -264,10 +284,14 @@ export function formatDayDetailHeading(isoDate: string): string {
 }
 
 function externalIsHome(e: ExternalCalendarEvent): boolean {
+  const loc = e.location.trim();
+  if (isCabinetAddress(loc) || /\bcabinet\b/i.test(loc)) return false;
   const text = `${e.title} ${e.description} ${e.location}`.toLowerCase();
   if (text.includes('domicile') || /\bz[1-8]\b/i.test(e.title)) return true;
-  const loc = e.location.toLowerCase();
-  return Boolean(loc && !loc.includes('eeuwfeestlaan') && !loc.includes('cabinet') && /\b[1-9]\d{3}\b/.test(loc));
+  if (/\bcabinet\b/i.test(`${e.title} ${e.description}`)) return false;
+  const cp = e.postalCode || extractBelgianPostalCode(loc) || extractBelgianPostalCode(e.title);
+  if (cp && cp !== '1860') return true;
+  return Boolean(loc && !loc.toLowerCase().includes('eeuwfeestlaan'));
 }
 
 /** Finds an active (non-cancelled, non-moved) item covering this HH:MM slot in the Day view. */

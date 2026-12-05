@@ -7,6 +7,7 @@ import { canEditCalendarUnavailability, canReadTeamCalendarOccurrence, isCalenda
 import { isCalendarHolidayLabel } from './accounting-review';
 import { availabilityCalendarPeriod, availabilityEventId, availabilityOccurrenceDates } from './availability-calendar';
 import { careOriginLabel, isRawDoctoranytimeText } from './care-duplicates';
+import { extractBelgianPostalCode } from './appointment-title';
 
 const names: Record<string, string> = { peggy: 'Peggy', lucie: 'Lucie', sophie: 'Sophie' };
 
@@ -27,7 +28,7 @@ export const getTeamCalendarEvents = createServerFn({ method: 'POST' }).middlewa
     let calendar;
     try { calendar = await listTeamEvents(timeMin, timeMax); } catch { calendar={events:[],error:'Les agendas Google ne peuvent pas être lus pour le moment.'}; }
     const events = calendar.events;
-    const { data: linked } = await context.supabase.from('bookings').select('id,calendar_event_id,starts_at,ends_at,status,practitioner,origin,referral').gte('starts_at', new Date(Date.parse(timeMin) - 30 * 86400000).toISOString()).lt('starts_at', new Date(Date.parse(timeMax) + 30 * 86400000).toISOString());
+    const { data: linked } = await context.supabase.from('bookings').select('id,calendar_event_id,starts_at,ends_at,status,practitioner,origin,referral,location,address,sector,notes,access_notes').gte('starts_at', new Date(Date.parse(timeMin) - 30 * 86400000).toISOString()).lt('starts_at', new Date(Date.parse(timeMax) + 30 * 86400000).toISOString());
     const own = me?.display_name?.toLowerCase();
     const seen = new Set<string>();
     const result: ExternalCalendarEvent[] = [];
@@ -54,8 +55,14 @@ export const getTeamCalendarEvents = createServerFn({ method: 'POST' }).middlewa
       const sharedOff = Boolean(data.availabilityOnly);
       const eventText = `${e.summary ?? ''} ${sharedOff ? '' : e.description ?? ''}`;
       const originLabel = source ? careOriginLabel(source) : isRawDoctoranytimeText(eventText) || /doctoranytime/i.test(eventText) ? 'D' : 'I';
+      const resolvedCp = sharedOff ? '' : (
+        extractBelgianPostalCode(e.location)
+        || extractBelgianPostalCode(e.summary)
+        || extractBelgianPostalCode(e.description)
+        || (source ? (extractBelgianPostalCode(source.address) || extractBelgianPostalCode(source.notes) || extractBelgianPostalCode(source.access_notes) || extractBelgianPostalCode(source.address, { allowCityMatch: true })) : '')
+      );
       result.push({ id: `ext-${key}`, title: sharedOff ? `Indisponibilité ${names[e.practitioner??'']??''}` : (e.summary ?? '').slice(0, 200), start, end, allDay: !e.start.dateTime,
-        practitioner: e.practitioner ? names[e.practitioner] ?? null : null, description: sharedOff ? '' : (e.description ?? '').slice(0, 2000), location: sharedOff ? '' : (e.location ?? '').slice(0, 400), unavailability:isCalendarUnavailability(e.summary??''), originLabel, ...(e.calendarId&&e.practitioner?{googleEventId:e.id}:{}), ...(!sharedOff&&source?{bookingId:source.id}:{}), ...(isReassignedGrey&&source?{cancelled:true,reassignedTo:source.practitioner}:'colorId' in e&&e.colorId==='8'&&!isCalendarUnavailability(e.summary??'')?{cancelled:true}:{}) });
+        practitioner: e.practitioner ? names[e.practitioner] ?? null : null, description: sharedOff ? '' : (e.description ?? '').slice(0, 2000), location: sharedOff ? '' : (e.location ?? '').slice(0, 400), unavailability:isCalendarUnavailability(e.summary??''), originLabel, ...(resolvedCp ? { postalCode: resolvedCp } : {}), ...(e.calendarId&&e.practitioner?{googleEventId:e.id}:{}), ...(!sharedOff&&source?{bookingId:source.id}:{}), ...(isReassignedGrey&&source?{cancelled:true,reassignedTo:source.practitioner}:'colorId' in e&&e.colorId==='8'&&!isCalendarUnavailability(e.summary??'')?{cancelled:true}:{}) });
     }
     for(const w of windows??[]){
       const practitioner=members?.find(m=>m.id===w.member_id)?.display_name;

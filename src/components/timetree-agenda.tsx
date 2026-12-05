@@ -7,7 +7,6 @@ import { TeamAppointmentEditor } from './team-appointment-editor';
 import { TeamPurgeBooking } from './team-purge-booking';
 import { TeamAppointmentP3 } from './team-appointment-p3';
 import { ExternalAgendaCard } from './external-agenda-card';
-import { cleanExternalEventTitle } from '@/lib/external-event-fiche';
 import { careOriginLabel } from '@/lib/care-duplicates';
 import type { CalendarBooking, CalendarHistory, ExternalCalendarEvent } from '@/lib/patient-calendar';
 import type { CalendarView } from '@/lib/booking-flow';
@@ -310,9 +309,7 @@ export function TimeTreeAgenda({
       <Dialog open={selected !== null} onOpenChange={(open) => { if (!open) setSelected(null); }}>
         <DialogContent className="patient-calendar-dialog">
           <DialogTitle className="pr-8">
-            {selected?.kind === 'external' && selected.external && !selected.external.unavailability
-              ? cleanExternalEventTitle(selected.external.title)
-              : (selected?.title ?? 'Rendez-vous')}
+            {selected?.title ?? 'Rendez-vous'}
           </DialogTitle>
           <DialogDescription>
             {selected?.practitioner}

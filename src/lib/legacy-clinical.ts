@@ -40,3 +40,25 @@ export function legacyVisitDate(name: string) {
 export function legacyVisit(folderId: string, date: string, notes: string, photos: { id: string; storagePath: string }[]) {
   return {...newVisit(),id:`drive-visit-${folderId}`,date,notes:notes || 'Visite reprise de l’ancien dossier Drive.',photosAvant:photos.map(p=>({id:p.id,data:'',storagePath:p.storagePath,takenAt:date}))};
 }
+
+export type LegacyFolderOption = { id: string; name: string };
+
+/** Picks a unique legacy Drive folder without blocking when multiple folders match the same identity. */
+export function pickUniqueLegacyFolder(
+  candidates: LegacyFolderOption[],
+  patient: { naissance?: string; driveFileId?: string },
+): { chosen: LegacyFolderOption | null; ambiguous: LegacyFolderOption[] } {
+  if (patient.driveFileId?.startsWith('folder:')) {
+    const linkedId = patient.driveFileId.slice('folder:'.length);
+    const linked = candidates.find(c => c.id === linkedId);
+    if (linked) return { chosen: linked, ambiguous: [] };
+  }
+  if (candidates.length === 0) return { chosen: null, ambiguous: [] };
+  if (candidates.length === 1) return { chosen: candidates[0] ?? null, ambiguous: [] };
+  const birth = patient.naissance?.trim() ?? '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(birth) && birth !== '1900-01-01') {
+    const exact = candidates.filter(c => legacyBirthDate(c.name) === birth);
+    if (exact.length === 1) return { chosen: exact[0] ?? null, ambiguous: [] };
+  }
+  return { chosen: null, ambiguous: candidates };
+}
