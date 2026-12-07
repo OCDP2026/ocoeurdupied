@@ -24,7 +24,7 @@ export function cancellationTerms(start: number, now: number, depositPaid = 0) {
 export type PolicyPart = string | { href: string; label: string };
 export const policyArticles: { title: string; parts: PolicyPart[] }[] = [
   {
-    title: "Article 1 — Réservation et modification",
+    title: "Réservation et modification",
     parts: [
       "Le cabinet Ô Cœur du Pied vous reçoit à Meise et propose également des soins à domicile. Toute modification ou annulation doit se faire le plus tôt possible. Une modification de date ou d’heure en ligne est possible au moins 24 heures avant le rendez-vous, sous réserve de disponibilités. À moins de 24 heures, contactez le cabinet au 0476 79 43 09.",
     ],

@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { getSlots } from "@/lib/booking.functions";
 import { formatTime, practitioners, upcomingDates, type PractitionerId } from "@/lib/booking-rules";
 import { homeZones } from "@/lib/seo-local";
-import { homeSectors, shortSectorLabel } from "@/lib/home-sectors";
+import { homeSectors, publicSectorLabel } from "@/lib/home-sectors";
 import { citiesForPostalCode, localitiesForSearch } from "@/lib/postal-codes";
 import { isPhoneOnlyPostalCode } from "@/lib/postal-zones";
 import { pageMeta, SHARE_IMAGE } from "@/lib/site-content";
@@ -28,7 +28,7 @@ function Page() {
   const [error, setError] = useState("");
   const [days, setDays] = useState<{ date: string; choices: { start: number; practitioner: PractitionerId }[] }[]>([]);
   const code = locality?.code ?? (/^[1-9]\d{3}$/.test(query.trim()) ? query.trim() : "");
-  const zone = code ? shortSectorLabel(code) : null;
+
 
   async function searchLocality(chosen: { code: string; city: string } | null) {
     const effective = chosen ?? (/^[1-9]\d{3}$/.test(query.trim()) ? { code: query.trim(), city: citiesForPostalCode(query.trim())[0] ?? "" } : null);
@@ -78,7 +78,7 @@ function Page() {
             value={query}
             onChange={(e) => { setQuery(e.target.value); setLocality(null); setDays([]); setError(""); }}
           />
-          {zone && <span className="locality-zone-badge">{code} - {zone}</span>}
+
         </div>
         {!locality && query.trim().length >= 2 && (
           <div className="flex flex-wrap gap-2">
@@ -141,7 +141,7 @@ function Page() {
         )}
       </section>
       <h2>Nos secteurs</h2>
-      <ul>{homeSectors.map((s) => <li key={s.slug}><Link to="/pedicure-a-domicile/$commune" params={{ commune: s.slug }}>{s.name}</Link> — {s.codes.join(", ")}</li>)}</ul>
+      <ul>{homeSectors.map((s) => <li key={s.slug}><Link to="/pedicure-a-domicile/$commune" params={{ commune: s.slug }}>{publicSectorLabel(s)}</Link> — {s.codes.join(", ")}</li>)}</ul>
       {groups.map((g) => <div key={g}><h2>Liste complète des communes — {g}</h2><ul className="grid gap-2 sm:grid-cols-2">{homeZones.filter((z) => z.region === g).map((z) => <li key={z.code}>{z.name} ({z.code})</li>)}</ul></div>)}
       <p>Votre code postal n’est pas dans la liste (par exemple 1000 ou 1210) ? Appelez-nous au <a href="tel:+32476794309">0476 79 43 09</a>.</p>
     </section>

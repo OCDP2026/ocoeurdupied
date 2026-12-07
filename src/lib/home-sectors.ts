@@ -152,3 +152,8 @@ export function shortSectorLabel(code: string): string | null {
   const beforeParens = sector.name.split("(")[0]?.trim() ?? sector.name;
   return beforeParens.replace(/^Z(\d+)\s*:\s*/i, "Zone Z$1 · ");
 }
+/** Public-site label: only the communes, without internal zone codes or sector names. */
+export function publicSectorLabel(s: HomeSector): string {
+  const m = s.name.match(/\(([^)]*)\)\s*$/);
+  return (m?.[1] ?? s.name.replace(/^Z\d+\s*:\s*/i, "")).trim();
+}

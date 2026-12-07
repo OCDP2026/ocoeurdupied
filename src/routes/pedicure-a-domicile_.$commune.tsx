@@ -3,7 +3,7 @@ import { CalendarDays, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { carePages } from "@/lib/care-pages";
 import { zoneBySlug } from "@/lib/seo-local";
-import { homeSectors, sectorBySlug, sectorForCode, sectorZones } from "@/lib/home-sectors";
+import { homeSectors, sectorBySlug, sectorForCode, sectorZones , publicSectorLabel } from "@/lib/home-sectors";
 import { pageMeta, SHARE_IMAGE, SITE_URL } from "@/lib/site-content";
 
 // Le paramètre accepte un secteur ; les anciennes adresses de communes sont redirigées (301).
@@ -21,7 +21,7 @@ export const Route = createFileRoute("/pedicure-a-domicile_/$commune")({
     const s = loaderData ? sectorBySlug(loaderData.slug) : undefined;
     if (!s) return { meta: [{ title: "Secteur introuvable — Ô Cœur du Pied" }, { name: "robots", content: "noindex" }] };
     const path = `/pedicure-a-domicile/${s.slug}`;
-    return { ...pageMeta(s.title, s.description, SHARE_IMAGE, path), scripts: [{ type: "application/ld+json", children: JSON.stringify({ "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "Accueil", item: `${SITE_URL}/` }, { "@type": "ListItem", position: 2, name: "Soins à domicile", item: `${SITE_URL}/pedicure-a-domicile` }, { "@type": "ListItem", position: 3, name: s.name, item: `${SITE_URL}${path}` }] }) }] };
+    return { ...pageMeta(s.title, s.description, SHARE_IMAGE, path), scripts: [{ type: "application/ld+json", children: JSON.stringify({ "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "Accueil", item: `${SITE_URL}/` }, { "@type": "ListItem", position: 2, name: "Soins à domicile", item: `${SITE_URL}/pedicure-a-domicile` }, { "@type": "ListItem", position: 3, name: publicSectorLabel(s), item: `${SITE_URL}${path}` }] }) }] };
   },
   component: Page,
 });
@@ -31,7 +31,7 @@ function Page() {
   if (!s) return null;
   const zones = sectorZones(s);
   return <main>
-    <section className="page-intro"><div className="site-width"><p className="eyebrow"><Link to="/pedicure-a-domicile">Soins à domicile</Link></p><h1>Pédicure médicale à domicile — {s.name}</h1><p className="section-description">Codes postaux : {s.codes.join(", ")}</p></div></section>
+    <section className="page-intro"><div className="site-width"><p className="eyebrow"><Link to="/pedicure-a-domicile">Soins à domicile</Link></p><h1>Pédicure médicale à domicile — {publicSectorLabel(s)}</h1><p className="section-description">Codes postaux : {s.codes.join(", ")}</p></div></section>
     <article className="site-width section-space help-width care-article">
       <p>{s.intro}</p>
       <h2>Communes desservies</h2>
