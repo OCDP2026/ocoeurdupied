@@ -130,13 +130,6 @@ export function SiteFooter() {
           <Link to="/reglement">Règlement du cabinet & CGV</Link>
           <Link to="/mentions-legales">Mentions légales</Link>
           <Link to="/confidentialite">Confidentialité</Link>
-          <a
-            href="https://share.google/wqZiQa7VoYQXDxTXB"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Voir nos avis sur Google ↗
-          </a>
         </nav>
       </div>
       <address className="not-italic text-sm leading-7 text-muted-foreground">

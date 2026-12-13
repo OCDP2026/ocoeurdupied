@@ -18,6 +18,13 @@ const localBusinessJsonLd = {
   sameAs: [CABINET.googleUrl],
 };
 
+// Extraits d’avis Google réels (choisis le 13/12/2026, sans lien : les avis se laissent uniquement via le QR code au cabinet).
+const testimonials = [
+  { text: "Je vous le recommande, vous pouvez faire vos soins au cabinet ou elles se déplacent à domicile à votre convenance. Elles sont hyper professionnelles.", author: "Rachida" },
+  { text: "Excellents soins. Grande professionnalité. Et… avec le sourire.", author: "Monik D." },
+  { text: "Très content de la pédicure. À conseiller…", author: "Rocco A." },
+];
+
 export const Route = createFileRoute("/")({
   staticData: { sitemap: true }, head: () => ({ ...pageMeta("Pédicure médicale à Meise et environs | Ô Cœur du Pied", "Pédicure médicale à Meise, au cabinet ou à domicile à Bruxelles et dans le Brabant flamand : ongles incarnés, cors, pieds diabétiques et seniors.", SHARE_IMAGE, "/"), scripts: [{ type: "application/ld+json", children: JSON.stringify(localBusinessJsonLd) }] }),
   component: Index,
@@ -34,7 +41,11 @@ function Index() {
       <p>Nous prenons soin de la peau et des ongles de vos pieds avec douceur et des instruments stérilisés. Nos soins les plus demandés :</p>
       <ul>{carePages.map((c) => <li key={c.slug}><Link to="/soins/$slug" params={{ slug: c.slug }}>{c.h1}</Link></li>)}</ul>
       <p>Nos soins s’adressent aux adultes, aux enfants, aux sportifs et tout particulièrement aux personnes dont les pieds demandent plus d’attention : seniors, personnes diabétiques ou suivant un traitement qui fragilise la peau. Si vous avez du mal à vous déplacer, nous venons chez vous avec tout le matériel nécessaire. Consultez nos <Link to="/tarifs">tarifs</Link> et nos <Link to="/faq">questions fréquentes</Link>.</p>
-      <div className="help-actions"><Button variant="medical" size="medical" asChild><Link to="/rendez-vous"><CalendarDays />Prendre rendez-vous</Link></Button><Button variant="medicalOutline" size="medical" asChild><a href={CABINET.googleUrl} target="_blank" rel="noopener noreferrer">Voir nos avis sur Google<ArrowUpRight /></a></Button></div>
+      <div className="help-actions"><Button variant="medical" size="medical" asChild><Link to="/rendez-vous"><CalendarDays />Prendre rendez-vous</Link></Button></div>
+    </section>
+    <section className="site-width section-space help-width care-article" aria-labelledby="avis-title">
+      <h2 id="avis-title">Ce que disent nos patients</h2>
+      {testimonials.map((t) => <blockquote key={t.author} className="border-l-4 border-primary pl-4 my-4"><p>« {t.text} »</p><footer className="text-sm text-muted-foreground">— {t.author}</footer></blockquote>)}
     </section>
     <section className="site-width section-space"><div className="section-heading"><div><p className="eyebrow">Les soins</p><h2 className="section-title">À chaque pied, une attention particulière.</h2><p className="section-description">Du soin médical à la prévention, une prise en charge attentive<br className="hidden md:block" /> pour la santé et le confort de vos pieds.</p></div><Button asChild variant="link" className="px-0 text-xs"><Link to="/soins">Tous les soins<ArrowRight /></Link></Button></div><div className="care-grid">{careItems.map((care, index) => { const Icon = icons[index] ?? Footprints; return <Link to="/soins" key={care.title} className="care-card"><span className="care-icon"><Icon /></span><h3>{care.title}</h3><p>{care.summary}</p><span className="care-link">En savoir plus<ArrowRight size={14} /></span></Link>; })}</div><div className="spec-wrap"><p className="eyebrow">Spécialisations</p><div className="spec-list">{specializations.map((name) => <span className="spec-item" key={name}><Check size={13} />{name}</span>)}</div></div></section>
     <section className="approach-band section-space"><div className="site-width approach-layout"><img className="approach-photo" src={carePhoto} alt="Soin du pied dans un cadre médical clair" loading="lazy" width={1920} height={1152} /><div className="approach-copy"><p className="eyebrow">Notre approche</p><h2 className="section-title">Prendre soin de vos pieds.<br />Prendre le temps de vous écouter.</h2><p>{practiceIntro[0]}</p><p className="flex items-center gap-2"><Check size={16} className="text-primary" />Une attention à la personne, pas seulement à ses pieds.</p><Button variant="link" className="mt-5 px-0 text-xs" asChild><Link to="/approche">Découvrir notre approche<ArrowRight /></Link></Button></div></div></section>
