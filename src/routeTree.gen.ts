@@ -34,8 +34,11 @@ import { Route as AnamneseBookingIdRouteImport } from './routes/anamnese.$bookin
 import { Route as ConseilsSlugRouteImport } from './routes/conseils_.$slug'
 import { Route as DocumentsTelechargerRouteImport } from './routes/documents/telecharger'
 import { Route as PedicureADomicileCommuneRouteImport } from './routes/pedicure-a-domicile_.$commune'
+import { Route as PedicureADomicileWemmelRouteImport } from './routes/pedicure-a-domicile_.wemmel'
 import { Route as SoinsSlugRouteImport } from './routes/soins_.$slug'
 import { Route as ApiPublicAssistantRouteImport } from './routes/api.public.assistant'
+import { Route as NlAdviesPedicureAanHuisWemmelRouteImport } from './routes/nl.advies.pedicure-aan-huis-wemmel'
+import { Route as NlPedicureAanHuisWemmelRouteImport } from './routes/nl.pedicure-aan-huis.wemmel'
 import { Route as ApiPublicJobsBookingRemindersRouteImport } from './routes/api/public/jobs/booking-reminders'
 import { Route as ApiPublicJobsDoctoranytimeSyncRouteImport } from './routes/api/public/jobs/doctoranytime-sync'
 import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
@@ -167,6 +170,11 @@ const PedicureADomicileCommuneRoute =
     path: '/pedicure-a-domicile/$commune',
     getParentRoute: () => rootRouteImport,
   } as any)
+const PedicureADomicileWemmelRoute = PedicureADomicileWemmelRouteImport.update({
+  id: '/pedicure-a-domicile_/wemmel',
+  path: '/pedicure-a-domicile/wemmel',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SoinsSlugRoute = SoinsSlugRouteImport.update({
   id: '/soins_/$slug',
   path: '/soins/$slug',
@@ -175,6 +183,17 @@ const SoinsSlugRoute = SoinsSlugRouteImport.update({
 const ApiPublicAssistantRoute = ApiPublicAssistantRouteImport.update({
   id: '/api/public/assistant',
   path: '/api/public/assistant',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NlAdviesPedicureAanHuisWemmelRoute =
+  NlAdviesPedicureAanHuisWemmelRouteImport.update({
+    id: '/nl/advies/pedicure-aan-huis-wemmel',
+    path: '/nl/advies/pedicure-aan-huis-wemmel',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const NlPedicureAanHuisWemmelRoute = NlPedicureAanHuisWemmelRouteImport.update({
+  id: '/nl/pedicure-aan-huis/wemmel',
+  path: '/nl/pedicure-aan-huis/wemmel',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicJobsBookingRemindersRoute =
@@ -228,8 +247,11 @@ export interface FileRoutesByFullPath {
   '/conseils/$slug': typeof ConseilsSlugRoute
   '/documents/telecharger': typeof DocumentsTelechargerRoute
   '/pedicure-a-domicile/$commune': typeof PedicureADomicileCommuneRoute
+  '/pedicure-a-domicile/wemmel': typeof PedicureADomicileWemmelRoute
   '/soins/$slug': typeof SoinsSlugRoute
   '/api/public/assistant': typeof ApiPublicAssistantRoute
+  '/nl/advies/pedicure-aan-huis-wemmel': typeof NlAdviesPedicureAanHuisWemmelRoute
+  '/nl/pedicure-aan-huis/wemmel': typeof NlPedicureAanHuisWemmelRoute
   '/api/public/jobs/booking-reminders': typeof ApiPublicJobsBookingRemindersRoute
   '/api/public/jobs/doctoranytime-sync': typeof ApiPublicJobsDoctoranytimeSyncRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
@@ -261,8 +283,11 @@ export interface FileRoutesByTo {
   '/conseils/$slug': typeof ConseilsSlugRoute
   '/documents/telecharger': typeof DocumentsTelechargerRoute
   '/pedicure-a-domicile/$commune': typeof PedicureADomicileCommuneRoute
+  '/pedicure-a-domicile/wemmel': typeof PedicureADomicileWemmelRoute
   '/soins/$slug': typeof SoinsSlugRoute
   '/api/public/assistant': typeof ApiPublicAssistantRoute
+  '/nl/advies/pedicure-aan-huis-wemmel': typeof NlAdviesPedicureAanHuisWemmelRoute
+  '/nl/pedicure-aan-huis/wemmel': typeof NlPedicureAanHuisWemmelRoute
   '/api/public/jobs/booking-reminders': typeof ApiPublicJobsBookingRemindersRoute
   '/api/public/jobs/doctoranytime-sync': typeof ApiPublicJobsDoctoranytimeSyncRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
@@ -295,8 +320,11 @@ export interface FileRoutesById {
   '/conseils_/$slug': typeof ConseilsSlugRoute
   '/documents/telecharger': typeof DocumentsTelechargerRoute
   '/pedicure-a-domicile_/$commune': typeof PedicureADomicileCommuneRoute
+  '/pedicure-a-domicile_/wemmel': typeof PedicureADomicileWemmelRoute
   '/soins_/$slug': typeof SoinsSlugRoute
   '/api/public/assistant': typeof ApiPublicAssistantRoute
+  '/nl/advies/pedicure-aan-huis-wemmel': typeof NlAdviesPedicureAanHuisWemmelRoute
+  '/nl/pedicure-aan-huis/wemmel': typeof NlPedicureAanHuisWemmelRoute
   '/api/public/jobs/booking-reminders': typeof ApiPublicJobsBookingRemindersRoute
   '/api/public/jobs/doctoranytime-sync': typeof ApiPublicJobsDoctoranytimeSyncRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
@@ -330,8 +358,11 @@ export interface FileRouteTypes {
     | '/conseils/$slug'
     | '/documents/telecharger'
     | '/pedicure-a-domicile/$commune'
+    | '/pedicure-a-domicile/wemmel'
     | '/soins/$slug'
     | '/api/public/assistant'
+    | '/nl/advies/pedicure-aan-huis-wemmel'
+    | '/nl/pedicure-aan-huis/wemmel'
     | '/api/public/jobs/booking-reminders'
     | '/api/public/jobs/doctoranytime-sync'
     | '/api/public/payments/webhook'
@@ -363,8 +394,11 @@ export interface FileRouteTypes {
     | '/conseils/$slug'
     | '/documents/telecharger'
     | '/pedicure-a-domicile/$commune'
+    | '/pedicure-a-domicile/wemmel'
     | '/soins/$slug'
     | '/api/public/assistant'
+    | '/nl/advies/pedicure-aan-huis-wemmel'
+    | '/nl/pedicure-aan-huis/wemmel'
     | '/api/public/jobs/booking-reminders'
     | '/api/public/jobs/doctoranytime-sync'
     | '/api/public/payments/webhook'
@@ -396,8 +430,11 @@ export interface FileRouteTypes {
     | '/conseils_/$slug'
     | '/documents/telecharger'
     | '/pedicure-a-domicile_/$commune'
+    | '/pedicure-a-domicile_/wemmel'
     | '/soins_/$slug'
     | '/api/public/assistant'
+    | '/nl/advies/pedicure-aan-huis-wemmel'
+    | '/nl/pedicure-aan-huis/wemmel'
     | '/api/public/jobs/booking-reminders'
     | '/api/public/jobs/doctoranytime-sync'
     | '/api/public/payments/webhook'
@@ -430,8 +467,11 @@ export interface RootRouteChildren {
   ConseilsSlugRoute: typeof ConseilsSlugRoute
   DocumentsTelechargerRoute: typeof DocumentsTelechargerRoute
   PedicureADomicileCommuneRoute: typeof PedicureADomicileCommuneRoute
+  PedicureADomicileWemmelRoute: typeof PedicureADomicileWemmelRoute
   SoinsSlugRoute: typeof SoinsSlugRoute
   ApiPublicAssistantRoute: typeof ApiPublicAssistantRoute
+  NlAdviesPedicureAanHuisWemmelRoute: typeof NlAdviesPedicureAanHuisWemmelRoute
+  NlPedicureAanHuisWemmelRoute: typeof NlPedicureAanHuisWemmelRoute
   ApiPublicJobsBookingRemindersRoute: typeof ApiPublicJobsBookingRemindersRoute
   ApiPublicJobsDoctoranytimeSyncRoute: typeof ApiPublicJobsDoctoranytimeSyncRoute
   ApiPublicPaymentsWebhookRoute: typeof ApiPublicPaymentsWebhookRoute
@@ -615,6 +655,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PedicureADomicileCommuneRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pedicure-a-domicile_/wemmel': {
+      id: '/pedicure-a-domicile_/wemmel'
+      path: '/pedicure-a-domicile/wemmel'
+      fullPath: '/pedicure-a-domicile/wemmel'
+      preLoaderRoute: typeof PedicureADomicileWemmelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/soins_/$slug': {
       id: '/soins_/$slug'
       path: '/soins/$slug'
@@ -627,6 +674,20 @@ declare module '@tanstack/react-router' {
       path: '/api/public/assistant'
       fullPath: '/api/public/assistant'
       preLoaderRoute: typeof ApiPublicAssistantRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/nl/advies/pedicure-aan-huis-wemmel': {
+      id: '/nl/advies/pedicure-aan-huis-wemmel'
+      path: '/nl/advies/pedicure-aan-huis-wemmel'
+      fullPath: '/nl/advies/pedicure-aan-huis-wemmel'
+      preLoaderRoute: typeof NlAdviesPedicureAanHuisWemmelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/nl/pedicure-aan-huis/wemmel': {
+      id: '/nl/pedicure-aan-huis/wemmel'
+      path: '/nl/pedicure-aan-huis/wemmel'
+      fullPath: '/nl/pedicure-aan-huis/wemmel'
+      preLoaderRoute: typeof NlPedicureAanHuisWemmelRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/jobs/booking-reminders': {
@@ -686,8 +747,11 @@ const rootRouteChildren: RootRouteChildren = {
   ConseilsSlugRoute: ConseilsSlugRoute,
   DocumentsTelechargerRoute: DocumentsTelechargerRoute,
   PedicureADomicileCommuneRoute: PedicureADomicileCommuneRoute,
+  PedicureADomicileWemmelRoute: PedicureADomicileWemmelRoute,
   SoinsSlugRoute: SoinsSlugRoute,
   ApiPublicAssistantRoute: ApiPublicAssistantRoute,
+  NlAdviesPedicureAanHuisWemmelRoute: NlAdviesPedicureAanHuisWemmelRoute,
+  NlPedicureAanHuisWemmelRoute: NlPedicureAanHuisWemmelRoute,
   ApiPublicJobsBookingRemindersRoute: ApiPublicJobsBookingRemindersRoute,
   ApiPublicJobsDoctoranytimeSyncRoute: ApiPublicJobsDoctoranytimeSyncRoute,
   ApiPublicPaymentsWebhookRoute: ApiPublicPaymentsWebhookRoute,

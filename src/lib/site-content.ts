@@ -11,13 +11,13 @@ import imgEnfant from "@/assets/soin-enfant.webp";
 import feetGuide from "@/assets/guide-pieds-a-risques.pdf.asset.json";
 
 export const careItems = [
-  { title: "Pédicure médicale", summary: "Une attention particulière portée à la peau et aux ongles, pour prendre soin de la santé de vos pieds.", detail: "Un soin de pédicurie médicale commence par l’écoute de vos besoins et l’observation de vos pieds. La prise en charge est adaptée à leur état, avec une attention portée aux ongles, à la peau et aux zones d’inconfort. Les possibilités de soins sont discutées lors du rendez-vous." },
+  { title: "Pédicure médicale spécialisée", summary: "Une attention particulière portée à la peau et aux ongles, pour prendre soin de la santé de vos pieds.", detail: "Un soin de pédicurie médicale commence par l’écoute de vos besoins et l’observation de vos pieds. La prise en charge est adaptée à leur état, avec une attention portée aux ongles, à la peau et aux zones d’inconfort. Les possibilités de soins sont discutées lors du rendez-vous." },
   { title: "Soins spécialisés", summary: "Une prise en charge adaptée aux besoins spécifiques de vos pieds et à votre situation personnelle.", detail: "Chaque pied et chaque situation sont différents. Un échange préalable permet de préciser votre demande, vos antécédents utiles au soin et les précautions nécessaires. Si votre situation nécessite un avis médical, une orientation vers un professionnel de santé peut être indiquée." },
   { title: "Prévention & conseils", summary: "Des conseils personnalisés pour préserver le confort de vos pieds et en prendre soin au quotidien.", detail: "L’attention portée à vos pieds se poursuit entre les rendez-vous. L’hygiène quotidienne, le choix de chaussures adaptées et l’observation régulière de la peau et des ongles participent à leur confort. Les conseils donnés sont adaptés à vos habitudes et aux besoins observés lors du soin." },
 ];
 
 export const practiceIntro = [
-  "Nous sommes des pédicures médicales diplômées. Au cabinet de Meise ou à votre domicile, nous commençons par vous écouter : ce qui vous gêne, vos traitements et vos habitudes de chaussage. Nous examinons ensuite vos pieds et adaptons le soin. Nous suivons des formations continues et appliquons des protocoles d’hygiène et de stérilisation stricts. Si un autre avis est nécessaire, nous vous orientons vers un médecin ou un professionnel de santé adapté à votre situation.",
+  "Nous sommes des pédicures médicales spécialisées diplômées. Au cabinet de Meise ou à votre domicile, nous commençons par vous écouter : ce qui vous gêne, vos traitements et vos habitudes de chaussage. Nous examinons ensuite vos pieds et adaptons le soin. Nous suivons des formations continues et appliquons des protocoles d’hygiène et de stérilisation stricts. Si un autre avis est nécessaire, nous vous orientons vers un médecin ou un professionnel de santé adapté à votre situation.",
 ];
 
 export const commitment = "Un ongle douloureux, des peaux dures ou un soin d’entretien : nous prenons le temps d’examiner vos pieds et de vous expliquer ce que nous pouvons faire.";

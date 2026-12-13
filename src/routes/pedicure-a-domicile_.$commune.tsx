@@ -31,7 +31,7 @@ function Page() {
   if (!s) return null;
   const zones = sectorZones(s);
   return <main>
-    <section className="page-intro"><div className="site-width"><p className="eyebrow"><Link to="/pedicure-a-domicile">Soins à domicile</Link></p><h1>Pédicure médicale à domicile — {publicSectorLabel(s)}</h1><p className="section-description">Codes postaux : {s.codes.join(", ")}</p></div></section>
+    <section className="page-intro"><div className="site-width"><p className="eyebrow"><Link to="/pedicure-a-domicile">Soins à domicile</Link></p><h1>Pédicure médicale spécialisée à domicile — {publicSectorLabel(s)}</h1><p className="section-description">Codes postaux : {s.codes.join(", ")}</p></div></section>
     <article className="site-width section-space help-width care-article">
       <p>{s.intro}</p>
       <h2>Communes desservies</h2>
