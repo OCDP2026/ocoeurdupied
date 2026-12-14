@@ -141,6 +141,7 @@ function Page() {
         )}
       </section>
       <h2>Nos secteurs</h2>
+      <p>Page dédiée : <Link to="/pedicure-a-domicile/wemmel">pédicure médicale spécialisée à domicile à Wemmel</Link> · <a href="/nl/pedicure-aan-huis/wemmel" hrefLang="nl" lang="nl">Medische pedicure aan huis in Wemmel (Nederlands)</a></p>
       <ul>{homeSectors.map((s) => <li key={s.slug}><Link to="/pedicure-a-domicile/$commune" params={{ commune: s.slug }}>{publicSectorLabel(s)}</Link> — {s.codes.join(", ")}</li>)}</ul>
       {groups.map((g) => <div key={g}><h2 className="communes-list-heading">Liste complète des communes — {g}</h2><ul className="grid gap-2 sm:grid-cols-2">{homeZones.filter((z) => z.region === g).map((z) => <li key={z.code}>{z.name} ({z.code})</li>)}</ul></div>)}
       <p>Votre code postal n’est pas dans la liste (par exemple 1000 ou 1210) ? Appelez-nous au <a href="tel:+32476794309">0476 79 43 09</a>.</p>

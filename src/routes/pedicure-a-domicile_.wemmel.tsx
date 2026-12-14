@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { CABINET, pageMeta, SHARE_IMAGE, SITE_URL } from "@/lib/site-content";
 
 // Page commune Wemmel (validée par Sophie le 13/12/2026). Prioritaire sur la redirection générique des communes.
-const TITLE = "Pédicure à domicile à Wemmel (1780) | Ô Cœur du Pied";
+const TITLE = "Pédicure à domicile à Wemmel | Ô Cœur du Pied";
 const DESC = "Pédicure médicale spécialisée à domicile à Wemmel : ongles épais, ongle incarné, cors, pieds diabétiques et seniors. 60 € à domicile. Cabinet tout proche à Meise.";
 
 export const Route = createFileRoute("/pedicure-a-domicile_/wemmel")({
@@ -18,7 +18,7 @@ export const Route = createFileRoute("/pedicure-a-domicile_/wemmel")({
 
 function Page() {
   return <main>
-    <section className="page-intro"><div className="site-width"><p className="eyebrow"><Link to="/pedicure-a-domicile">Soins à domicile</Link></p><h1>Pédicure médicale spécialisée à domicile à Wemmel (1780)</h1><p className="section-description">Cabinet tout proche à Meise · <a href="/nl/pedicure-aan-huis/wemmel" hrefLang="nl" lang="nl">Nederlands</a></p></div></section>
+    <section className="page-intro"><div className="site-width"><p className="eyebrow"><Link to="/pedicure-a-domicile">Soins à domicile</Link></p><h1>Pédicure médicale spécialisée à domicile à Wemmel</h1><p className="section-description">Cabinet tout proche à Meise · <a href="/nl/pedicure-aan-huis/wemmel" hrefLang="nl" lang="nl">Nederlands</a></p></div></section>
     <article className="site-width section-space help-width care-article">
       <p>Ô Cœur du Pied se déplace chez vous à Wemmel pour vos soins de pédicure médicale spécialisée. Notre cabinet de Meise est tout proche : nous venons régulièrement dans la commune, ce qui facilite les rendez-vous à domicile.</p>
       <p><strong>Nos soins à domicile :</strong> ongles épais ou incarnés, cors et durillons, talons secs et crevasses, pieds des seniors, pieds diabétiques et sensibles.</p>
