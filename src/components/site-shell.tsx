@@ -117,6 +117,8 @@ export function SiteFooter() {
           <Link to="/equipe">L’équipe</Link>
           <Link to="/contact">Contact</Link>
           <Link to="/pedicure-a-domicile">Soins à domicile</Link>
+          <Link to="/pedicure-a-domicile/wemmel">Pédicure à domicile à Wemmel</Link>
+          <a href="/nl/pedicure-aan-huis/wemmel" hrefLang="nl" lang="nl">Nederlands</a>
           <Link to="/conseils">Conseils</Link>
           <Link to="/tarifs">Tarifs</Link>
           <Link to="/faq">FAQ</Link>
