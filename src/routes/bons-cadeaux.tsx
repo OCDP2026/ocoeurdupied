@@ -84,14 +84,23 @@ function BonsCadeaux() {
       <p className="text-sm opacity-80">Le bouton ouvre votre messagerie avec la commande déjà rédigée : il suffit de l'envoyer. Vous préférez ? Appelez ou envoyez un SMS au 0476 79 43 09.</p>
 
       <h2>Offre exceptionnelle : le Baume Daroua</h2>
-      <p>Lors du soin, sur présentation du numéro de votre bon ou de votre carte de soins, le Baume Daroua est à <strong>40 € au lieu de 50 €</strong>. Offre valable jusqu'au 31 janvier 2027, dans la limite des stocks. Le baume n'est pas vendu en ligne : demandez-le à votre praticienne pendant le soin.</p>
+      <p>Lors du soin, sur présentation du numéro de votre bon ou de votre carte de soins, le Baume Daroua est à <strong>40 € au lieu de 50 €</strong>. Offre valable jusqu'au 31 janvier 2027, dans la limite des stocks. Le baume n'est pas vendu en ligne : demandez-le à votre praticienne pendant le soin. <strong>Soin à domicile ?</strong> Signalez-le en prenant rendez-vous, avec la quantité souhaitée, pour que la praticienne puisse vous l'apporter.</p>
 
       <h2>Ce que comprend un bon</h2>
       <p>Un bon correspond à <strong>une séance de soin de 45 minutes maximum</strong>, au cabinet comme à domicile. Si des pieds n'ont pas été soignés depuis longtemps, tout ne peut pas être réglé en une seule séance : c'est la praticienne qui évalue l'état des pieds et qui juge si un ou plusieurs autres rendez-vous sont nécessaires. Ces séances supplémentaires sont payées au tarif habituel (ou avec un autre bon).</p>
       <p>Nos praticiennes sont des pédicures médicales spécialisées, pas des médecins. Elles ne posent pas de diagnostic et ne prescrivent pas de traitement : si votre situation le demande, elles vous orientent vers votre médecin.</p>
 
+      <h2>Reports et annulations : la règle est simple</h2>
+      <div className="rounded-lg border border-border p-4">
+        <p><strong>1. Un seul report ou une seule annulation par bon ou par carte de soins</strong>, à condition de prévenir au moins 24 heures avant le rendez-vous (au 0476 79 43 09 ou en ligne).</p>
+        <p><strong>2. Au-delà de ce report unique, la séance est considérée comme effectuée</strong> et elle est décomptée du bon ou de la carte.</p>
+        <p><strong>3. Une séance annulée moins de 24 heures avant, ou un rendez-vous manqué, est considéré comme effectué</strong> et décompté.</p>
+        <p><strong>Exception :</strong> en cas d'hospitalisation ou de problème médical justifié par un certificat, la séance est reportée sans être décomptée. Si c'est la praticienne qui doit déplacer le rendez-vous, cela ne compte évidemment pas comme votre report.</p>
+        <p>Pourquoi cette règle ? Chaque rendez-vous bloque une praticienne, souvent avec un déplacement prévu. Cette règle nous permet de garder des créneaux disponibles pour tous nos patients.</p>
+      </div>
+
       <h2>Conditions</h2>
-      <p>Bon cadeau : valable 2 ans à partir de la date d'achat, pour 1 séance de soin de 45 minutes maximum. Carte de 3 ou 5 soins : valable 1 an à partir de la date d'achat ; le premier rendez-vous est fixé dans les 30 jours qui suivent l'achat et les séances suivantes sont planifiées à l'avance, en principe toutes les 4 à 8 semaines, selon l'avis de la praticienne. Un rendez-vous peut être déplacé sans frais jusqu'à 24 h à l'avance. Bons émis par Ô Cœur du Pied. Frais de stationnement éventuels en plus pour les soins à domicile. Non échangeable contre de l'argent. Non remboursable, sauf droit de rétractation légal de 14 jours après un achat en ligne si le bon n'a pas été utilisé.</p>
+      <p>Bon cadeau : valable 2 ans à partir de la date d'achat, pour 1 séance de soin de 45 minutes maximum. Carte de 3 ou 5 soins : valable 1 an à partir de la date d'achat ; le premier rendez-vous est fixé dans les 30 jours qui suivent l'achat et les séances suivantes sont planifiées à l'avance, en principe toutes les 4 à 8 semaines, selon l'avis de la praticienne. Reports et annulations : voir la règle ci-dessus (un seul report par bon ou par carte ; au-delà, ou à moins de 24 h, la séance est décomptée). Bons émis par Ô Cœur du Pied. Un bon de 1 soin suit la même règle de report. Frais de stationnement éventuels en plus pour les soins à domicile. Non échangeable contre de l'argent. Non remboursable, sauf droit de rétractation légal de 14 jours après un achat en ligne si le bon n'a pas été utilisé.</p>
       <div className="help-actions"><Button asChild variant="medicalOutline" size="medical"><Link to="/rendez-vous"><CalendarDays />Vous avez un bon ? Prendre rendez-vous</Link></Button></div>
     </section>
   </main>;
