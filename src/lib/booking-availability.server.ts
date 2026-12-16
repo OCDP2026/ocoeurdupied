@@ -36,7 +36,12 @@ function calendarBusyBlocks(events: CalEvent[], practitioner: PractitionerId, ex
       if (e.start.date && e.end.date) {
         return { start: brusselsToUtc(e.start.date, 0), end: brusselsToUtc(e.end.date, 0) };
       }
-      if (!e.start.dateTime || !e.end.dateTime) {
+      // A date-only entry without end (TimeTree feeds publish holidays like this) covers that one day.
+      if (e.start.date && !e.end?.dateTime) {
+        const startMs = brusselsToUtc(e.start.date, 0);
+        return { start: startMs, end: startMs + 24 * 3600000 };
+      }
+      if (!e.start.dateTime || !e.end?.dateTime) {
         throw new Error("Événement incomplet dans l’agenda");
       }
       const start = Date.parse(e.start.dateTime);
