@@ -27,13 +27,13 @@ const offers = [
 const EMAIL = "info.ocdp@gmail.com";
 
 function BonsCadeaux() {
-  const [offer, setOffer] = useState(offers[0].id);
+  const [offer, setOffer] = useState("cab-1");
   const [buyer, setBuyer] = useState("");
   const [contact, setContact] = useState("");
   const [beneficiary, setBeneficiary] = useState("");
   const [commune, setCommune] = useState("");
   const [message, setMessage] = useState("");
-  const chosen = offers.find((o) => o.id === offer) ?? offers[0];
+  const chosen = offers.find((o) => o.id === offer) ?? offers[0]!;
   const body = [
     "Bonjour,",
     "",
