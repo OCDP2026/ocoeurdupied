@@ -8,6 +8,7 @@ import { isCalendarHolidayLabel } from './accounting-review';
 import { availabilityCalendarPeriod, availabilityEventId, availabilityOccurrenceDates } from './availability-calendar';
 import { careOriginLabel, isRawDoctoranytimeText } from './care-duplicates';
 import { extractBelgianPostalCode } from './appointment-title';
+import { dropCoveredUnavailabilities } from './unavailability-duplicates';
 
 const names: Record<string, string> = { peggy: 'Peggy', lucie: 'Lucie', sophie: 'Sophie' };
 
@@ -72,7 +73,7 @@ export const getTeamCalendarEvents = createServerFn({ method: 'POST' }).middlewa
         result.push({id:`window-${w.id}-${date}`,localWindowId:w.id,title:`Indisponibilité ${practitioner}`,practitioner,start:period.start.dateTime??period.start.date??'',end:period.end.dateTime??period.end.date??'',allDay:Boolean(period.start.date),description:w.sectors.length?'Indisponibilité limitée aux zones sélectionnées.':'Tous les lieux',location:'',unavailability:true});
       }
     }
-    return { events: result, error: calendar.error };
+    return { events: dropCoveredUnavailabilities(result), error: calendar.error };
   });
 
 export const searchTeamCalendarEvents = createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
