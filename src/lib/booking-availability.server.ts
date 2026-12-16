@@ -212,8 +212,8 @@ export async function sameTimeReassignmentConflict(
   end: number,
   exclude: { bookingId: string; eventId?: string | null },
 ): Promise<boolean> {
-  const { listEvents } = await import("./google-calendar.server");
-  const events = await listEvents(new Date(start - 86400000).toISOString(), new Date(end + 86400000).toISOString());
+  const { listEventsFresh } = await import("./google-calendar.server");
+  const events = await listEventsFresh(new Date(start - 86400000).toISOString(), new Date(end + 86400000).toISOString());
   const calendarBusy = events
     .filter((e) => calendarEventBlocks(e, practitioner))
     .filter((e) => !exclude.eventId || ![e.id, e.id.replace(/ocdp$/, '')].includes(exclude.eventId))
