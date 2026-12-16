@@ -3,7 +3,7 @@ import { CABINET, pageMeta } from "@/lib/site-content";
 
 export const Route = createFileRoute("/mentions-legales")({
   staticData: { sitemap: true },
-  head: () => pageMeta("Mentions légales — Ô Cœur du Pied", "Informations légales sur le site Ô Cœur du Pied, pédicure médicale à Meise.", undefined, "/mentions-legales"),
+  head: () => pageMeta("Mentions légales — Ô Cœur du Pied", "Informations légales sur le site Ô Cœur du Pied, pédicure médicale spécialisée à Meise.", undefined, "/mentions-legales"),
   component: Page,
 });
 

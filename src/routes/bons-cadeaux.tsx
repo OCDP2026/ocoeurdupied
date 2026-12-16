@@ -1,14 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { Gift, Phone, CalendarDays, MessageCircle } from "lucide-react";
+import { Gift, Phone, CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { pageMeta, SHARE_IMAGE } from "@/lib/site-content";
 
 export const Route = createFileRoute("/bons-cadeaux")({
   staticData: { sitemap: true },
   head: () => pageMeta(
-    "Bon cadeau pédicure médicale à Meise et à domicile | Ô Cœur du Pied",
-    "Offrez un soin de pédicure médicale spécialisée : bon cadeau 50 € (cabinet de Meise) ou 60 € (à domicile), valable 2 ans. Packs de 3 ou 5 soins à prix réduit.",
+    "Bon cadeau pédicure médicale spécialisée à Meise et à domicile | Ô Cœur du Pied",
+    "Bon ou carte de soins de pédicure médicale spécialisée, à offrir ou à s'offrir : bon 50 € (cabinet de Meise) ou 60 € (à domicile), valable 2 ans. Packs de 3 ou 5 soins à prix réduit.",
     SHARE_IMAGE,
     "/bons-cadeaux",
   ),
@@ -52,7 +52,7 @@ function BonsCadeaux() {
   const ready = buyer.trim() && contact.trim() && beneficiary.trim();
 
   return <main>
-    <section className="page-intro"><div className="site-width"><p className="eyebrow">Bons cadeaux</p><h1>Bon cadeau : offrez un soin de pédicure médicale</h1><p className="section-description">Envie de faire plaisir à un proche ? Prenez soin de ceux que vous aimez : offrez-leur un soin de pédicure médicale spécialisée, au cabinet à Meise ou à domicile. Un parent dont les ongles sont devenus difficiles à couper, une personne qui ne peut plus se pencher, un proche diabétique qui a besoin d'un suivi attentif : c'est un cadeau utile, qui se ressent à chaque pas.</p></div></section>
+    <section className="page-intro"><div className="site-width"><p className="eyebrow">Bons cadeaux</p><h1>Bons cadeaux et cartes de soins de pédicure médicale spécialisée</h1><p className="section-description">À offrir ou à vous offrir : un soin réalisé par une pédicure médicale spécialisée, au cabinet à Meise (50 €) ou à domicile (60 €). Pour un suivi régulier, les cartes de 3 ou 5 soins vous font économiser jusqu'à 30 € et vos séances sont planifiées dès l'achat. Pour vous-même, pour un parent âgé, pour un proche diabétique ou qui ne peut plus se pencher : un soin utile, réalisé avec des instruments stérilisés, qui se ressent à chaque pas.</p><div className="help-actions"><Button asChild variant="medical" size="medical"><a href="#commander"><Gift />Commander un bon ou une carte</a></Button><Button asChild variant="medicalOutline" size="medical"><a href="tel:+32476794309"><Phone />0476 79 43 09</a></Button></div></div></section>
     <section className="site-width section-space help-width care-article">
       <h2>Nos bons et cartes de soins</h2>
       <table className="w-full text-left"><tbody>
@@ -64,7 +64,7 @@ function BonsCadeaux() {
 
       <h2>Comment ça marche ?</h2>
       <p>1. Vous choisissez votre bon et remplissez le formulaire ci-dessous.</p>
-      <p>2. Nous vous envoyons les informations de paiement par virement, par SMS ou par e-mail.</p>
+      <p>2. Nous vous envoyons les informations de paiement par e-mail ou par téléphone.</p>
       <p>3. Dès réception du paiement, vous recevez le bon en PDF, prêt à imprimer ou à transférer.</p>
       <p>Carte de 3 ou 5 soins : dès le paiement reçu, nous vous appelons pour fixer ensemble toutes vos séances.</p>
       <p>4. Le bénéficiaire prend rendez-vous <Link to="/rendez-vous">en ligne</Link> ou au <a href="tel:+32476794309">0476 79 43 09</a>, en citant le numéro du bon.</p>
@@ -74,16 +74,15 @@ function BonsCadeaux() {
         <label className="grid gap-1"><span>Bon ou carte de soins</span><select className="border border-border rounded-md p-3 bg-background" value={offer} onChange={(e) => setOffer(e.target.value)}>{offers.map((o) => <option key={o.id} value={o.id}>{o.label} – {o.price} €</option>)}</select></label>
         <label className="grid gap-1"><span>Votre nom *</span><input className="border border-border rounded-md p-3 bg-background" value={buyer} onChange={(e) => setBuyer(e.target.value)} /></label>
         <label className="grid gap-1"><span>Votre téléphone ou e-mail *</span><input className="border border-border rounded-md p-3 bg-background" value={contact} onChange={(e) => setContact(e.target.value)} /></label>
-        <label className="grid gap-1"><span>Nom du bénéficiaire *</span><input className="border border-border rounded-md p-3 bg-background" value={beneficiary} onChange={(e) => setBeneficiary(e.target.value)} /></label>
+        <label className="grid gap-1"><span>Nom du bénéficiaire (vous-même ou un proche) *</span><input className="border border-border rounded-md p-3 bg-background" value={beneficiary} onChange={(e) => setBeneficiary(e.target.value)} /></label>
         <label className="grid gap-1"><span>Commune du bénéficiaire</span><input className="border border-border rounded-md p-3 bg-background" value={commune} onChange={(e) => setCommune(e.target.value)} /></label>
         <label className="grid gap-1"><span>Petit message à imprimer sur le bon (facultatif)</span><input className="border border-border rounded-md p-3 bg-background" value={message} onChange={(e) => setMessage(e.target.value)} /></label>
       </div>
       <div className="help-actions">
         <Button asChild variant="medical" size="medical"><a href={ready ? mailto : "#commander"} aria-disabled={!ready} onClick={(e) => { if (!ready) { e.preventDefault(); alert("Merci de remplir votre nom, votre téléphone ou e-mail et le nom du bénéficiaire."); } }}><Gift />Envoyer ma commande</a></Button>
-        <Button asChild variant="medicalOutline" size="medical"><a href={ready ? `https://wa.me/32476794309?text=${encodeURIComponent(body)}` : "#commander"} target="_blank" rel="noopener noreferrer" onClick={(e) => { if (!ready) { e.preventDefault(); alert("Merci de remplir votre nom, votre téléphone ou e-mail et le nom du bénéficiaire."); } }}><MessageCircle />Envoyer par WhatsApp</a></Button>
         <Button asChild variant="medicalOutline" size="medical"><a href="tel:+32476794309"><Phone />Commander par téléphone</a></Button>
       </div>
-      <p className="text-sm opacity-80">« Envoyer ma commande » ouvre votre messagerie avec la commande déjà rédigée : il suffit de cliquer sur Envoyer. Votre messagerie ne s'ouvre pas ? Utilisez WhatsApp, appelez le 0476 79 43 09 ou écrivez à info.ocdp@gmail.com. Nous confirmons chaque commande par téléphone ou par message.</p>
+      <p className="text-sm opacity-80">« Envoyer ma commande » ouvre votre messagerie avec la commande déjà rédigée : il suffit de cliquer sur Envoyer. Votre messagerie ne s'ouvre pas ? Appelez le 0476 79 43 09 ou écrivez à info.ocdp@gmail.com. Nous confirmons chaque commande par téléphone ou par message.</p>
 
       <h2>Offre réservée aux détenteurs d'un bon : le Baume Daroua</h2>
       <div className="rounded-lg border border-border p-4">
