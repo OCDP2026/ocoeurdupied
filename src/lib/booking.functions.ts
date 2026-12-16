@@ -65,6 +65,7 @@ export const createBooking = createServerFn({ method: "POST" })
     const { freeSlots } = await import("./booking-availability.server");
     const { sectorForCode } = await import('./home-sectors');
     const sector = data.location === 'domicile' ? sectorForCode(data.postalCode)?.slug : undefined;
+    (await import('./google-calendar.server')).clearBookingEventsCache();
     const slots = await freeSlots(data.date, data.practitioner, duration, data.location, sector ? { sector } : undefined);
     if (!slots.includes(data.start))
       return { ok: false as const, error: "Ce créneau vient d’être pris. Choisissez-en un autre." };

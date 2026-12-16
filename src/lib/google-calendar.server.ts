@@ -88,10 +88,12 @@ async function list(calendarId: string, timeMin: string, timeMax: string, query?
     if (query) q.set("q", query);
     if (includeCancelled) q.set("showDeleted", "true");
     if (pageToken) q.set("pageToken", pageToken);
-    const res = await fetch(
-      `${GATEWAY_URL}/calendars/${encodeURIComponent(calendarId)}/events?${q}`,
-      { headers: headers() },
-    );
+    // Retry briefly on rate limits and transient errors: the booking page reads several days in parallel.
+    let res = await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(calendarId)}/events?${q}`, { headers: headers() });
+    for (let attempt = 1; attempt <= 3 && (res.status === 429 || res.status >= 500); attempt++) {
+      await new Promise((r) => setTimeout(r, 400 * attempt + Math.floor(Math.random() * 300)));
+      res = await fetch(`${GATEWAY_URL}/calendars/${encodeURIComponent(calendarId)}/events?${q}`, { headers: headers() });
+    }
     if (!res.ok) {
       const body = await res.text();
       console.error(`Calendar list failed [${res.status}]: ${body}`);
@@ -153,8 +155,41 @@ async function readCalendarSources(timeMin: string, timeMax: string, allowPartia
   return { events: deduplicateCalendarOccurrences(events), error: failures.length ? 'Affichage partiel : une source d’agenda ne peut pas être lue. Les rendez-vous des agendas accessibles restent affichés.' : '' };
 }
 
-export async function listEvents(timeMin: string, timeMax: string) {
+/** Uncached fail-closed read, for checks made right before a write. */
+export async function listEventsFresh(timeMin: string, timeMax: string) {
   return (await readCalendarSources(timeMin, timeMax, false)).events;
+}
+const BOOKING_EVENTS_CACHE_TTL_MS = 30_000;
+const bookingEventsCache = new Map<string, { expiresAt: number; value: CalEvent[] }>();
+const bookingEventsInFlight = new Map<string, Promise<CalEvent[]>>();
+/** Confirmation re-reads live calendars rather than the 30 s search cache. */
+export function clearBookingEventsCache() {
+  bookingEventsCache.clear();
+}
+/** Fail-closed read for scheduling, shared between the parallel requests of one search (same window, 30 s). */
+export async function listEvents(timeMin: string, timeMax: string) {
+  const key = `${timeMin}|${timeMax}`;
+  const cached = bookingEventsCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
+  const pending = bookingEventsInFlight.get(key);
+  if (pending) return pending;
+  const request = (async () => {
+    try {
+      return (await readCalendarSources(timeMin, timeMax, false)).events;
+    } catch {
+      // One calm retry before failing closed: a single slow source should not hide the whole agenda.
+      await new Promise((r) => setTimeout(r, 800));
+      return (await readCalendarSources(timeMin, timeMax, false)).events;
+    }
+  })()
+    .then((value) => {
+      if (bookingEventsCache.size >= 48) bookingEventsCache.clear();
+      bookingEventsCache.set(key, { expiresAt: Date.now() + BOOKING_EVENTS_CACHE_TTL_MS, value });
+      return value;
+    })
+    .finally(() => bookingEventsInFlight.delete(key));
+  bookingEventsInFlight.set(key, request);
+  return request;
 }
 
 const TEAM_EVENTS_CACHE_TTL_MS = 20_000;
@@ -162,6 +197,7 @@ const teamEventsCache = new Map<string, { expiresAt: number; value: { events: Ca
 const teamEventsInFlight = new Map<string, Promise<{ events: CalEvent[]; error: string }>>();
 function clearTeamEventsCache() {
   teamEventsCache.clear();
+  bookingEventsCache.clear();
 }
 export async function listTeamEvents(timeMin: string, timeMax: string) {
   const key = `${timeMin}|${timeMax}`;
