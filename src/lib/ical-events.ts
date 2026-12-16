@@ -23,7 +23,9 @@ export function parseIcalEvents(text: string, timeMin: string, timeMax: string):
       const startMs = toMs(start), endMs = toMs(end);
       // Historical malformed entries outside the requested period cannot affect this period.
       if (Number.isFinite(startMs) && (startMs >= upper || (Number.isFinite(endMs) && endMs <= lower))) return;
-      if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) throw new Error("Dates iCal invalides");
+      if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) throw new Error("Dates iCal invalides");
+      // Zero-length markers (TimeTree holiday labels such as "NOËL" at 01:00–01:00) occupy no time: ignore them instead of rejecting the whole feed.
+      if (endMs <= startMs) return;
       if (startMs >= upper || endMs <= lower) return;
       result.push({
         id: `${event.uid}/${start.toString()}`, iCalUID: event.uid,

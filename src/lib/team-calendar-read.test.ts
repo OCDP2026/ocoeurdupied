@@ -30,7 +30,11 @@ describe('historical iCal validation', () => {
   it('does not block November 23 with a zero-duration entry on November 21', () => {
     expect(parseIcalEvents(historicalFeed, '2026-11-23T00:00:00Z', '2026-11-24T00:00:00Z')).toEqual([]);
   });
-  it('refuses ambiguous durations inside the booking period', () => {
-    expect(() => parseIcalEvents(historicalFeed, '2026-11-21T00:00:00Z', '2026-11-22T00:00:00Z')).toThrow('Dates iCal invalides');
+  it('ignores a zero-length marker inside the booking period instead of blocking the whole day (TimeTree holidays, 16/12/2026)', () => {
+    expect(parseIcalEvents(historicalFeed, '2026-11-21T00:00:00Z', '2026-11-22T00:00:00Z')).toEqual([]);
+    const holiday = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:noel\r\nSUMMARY:NOËL\r\nDTSTART:20261225T000000Z\r\nDTEND:20261225T000000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:rdv\r\nSUMMARY:RDV\r\nDTSTART:20261225T090000Z\r\nDTEND:20261225T100000Z\r\nEND:VEVENT\r\nEND:VCALENDAR';
+    const events = parseIcalEvents(holiday, '2026-12-24T00:00:00Z', '2026-12-27T00:00:00Z');
+    expect(events).toHaveLength(1);
+    expect(events[0]?.summary).toBe('RDV');
   });
 });
