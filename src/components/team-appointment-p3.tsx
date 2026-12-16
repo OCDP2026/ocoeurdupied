@@ -44,6 +44,7 @@ import { formatUserErrorMessage, normalizeIsoDatetime } from '@/lib/user-error-m
 import type { Patient } from '@/lib/anamnesis/model';
 import type { ExternalCalendarEvent } from '@/lib/patient-calendar';
 import { careOriginTitle, type CareOriginLabel } from '@/lib/care-duplicates';
+import { GiftVoucherBox, parseGiftVoucher } from './gift-voucher-box';
 
 export type P3CardData = {
   kind: 'booking' | 'patient' | 'external';
@@ -345,6 +346,7 @@ export function TeamAppointmentP3({
         {data.ficheACompleter && <button type="button" className="p3-tag-accent p3-tag-button" onClick={handlePatientAction}>Fiche à compléter</button>}
       </div>
 
+      {(() => { const gv = parseGiftVoucher(data.externalEvent?.title, data.externalEvent?.description, data.comment); return gv ? <GiftVoucherBox info={gv} /> : null; })()}
       <div className="p3-schedule">
         {dateLine ? (
           <>
