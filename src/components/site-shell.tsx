@@ -33,6 +33,9 @@ export function SiteHeader() {
       <Link to="/equipe" className="nav-link" onClick={() => setOpen(false)}>
         Équipe
       </Link>
+      <Link to="/bons-cadeaux" className="nav-link" onClick={() => setOpen(false)}>
+        Bons cadeaux
+      </Link>
       <Link to="/tarifs" className="nav-link" onClick={() => setOpen(false)}>
         Tarifs et FAQ
       </Link>
@@ -120,6 +123,7 @@ export function SiteFooter() {
           <Link to="/pedicure-a-domicile/wemmel">Pédicure à domicile à Wemmel</Link>
           <a href="/nl/pedicure-aan-huis/wemmel" hrefLang="nl" lang="nl">Nederlands</a>
           <Link to="/conseils">Conseils</Link>
+          <Link to="/bons-cadeaux">Bons cadeaux</Link>
           <Link to="/tarifs">Tarifs</Link>
           <Link to="/faq">FAQ</Link>
           {carePages.map((c) => (

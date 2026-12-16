@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ApprocheRouteImport } from './routes/approche'
+import { Route as BonsCadeauxRouteImport } from './routes/bons-cadeaux'
 import { Route as ConfidentialiteRouteImport } from './routes/confidentialite'
 import { Route as ConseilsRouteImport } from './routes/conseils'
 import { Route as ContactRouteImport } from './routes/contact'
@@ -57,6 +58,11 @@ const AdminRoute = AdminRouteImport.update({
 const ApprocheRoute = ApprocheRouteImport.update({
   id: '/approche',
   path: '/approche',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BonsCadeauxRoute = BonsCadeauxRouteImport.update({
+  id: '/bons-cadeaux',
+  path: '/bons-cadeaux',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ConfidentialiteRoute = ConfidentialiteRouteImport.update({
@@ -225,6 +231,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/approche': typeof ApprocheRoute
+  '/bons-cadeaux': typeof BonsCadeauxRoute
   '/confidentialite': typeof ConfidentialiteRoute
   '/conseils': typeof ConseilsRoute
   '/contact': typeof ContactRoute
@@ -261,6 +268,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/approche': typeof ApprocheRoute
+  '/bons-cadeaux': typeof BonsCadeauxRoute
   '/confidentialite': typeof ConfidentialiteRoute
   '/conseils': typeof ConseilsRoute
   '/contact': typeof ContactRoute
@@ -298,6 +306,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/approche': typeof ApprocheRoute
+  '/bons-cadeaux': typeof BonsCadeauxRoute
   '/confidentialite': typeof ConfidentialiteRoute
   '/conseils': typeof ConseilsRoute
   '/contact': typeof ContactRoute
@@ -336,6 +345,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/approche'
+    | '/bons-cadeaux'
     | '/confidentialite'
     | '/conseils'
     | '/contact'
@@ -372,6 +382,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/approche'
+    | '/bons-cadeaux'
     | '/confidentialite'
     | '/conseils'
     | '/contact'
@@ -408,6 +419,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/approche'
+    | '/bons-cadeaux'
     | '/confidentialite'
     | '/conseils'
     | '/contact'
@@ -445,6 +457,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
   ApprocheRoute: typeof ApprocheRoute
+  BonsCadeauxRoute: typeof BonsCadeauxRoute
   ConfidentialiteRoute: typeof ConfidentialiteRoute
   ConseilsRoute: typeof ConseilsRoute
   ContactRoute: typeof ContactRoute
@@ -499,6 +512,13 @@ declare module '@tanstack/react-router' {
       path: '/approche'
       fullPath: '/approche'
       preLoaderRoute: typeof ApprocheRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bons-cadeaux': {
+      id: '/bons-cadeaux'
+      path: '/bons-cadeaux'
+      fullPath: '/bons-cadeaux'
+      preLoaderRoute: typeof BonsCadeauxRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/confidentialite': {
@@ -725,6 +745,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
   ApprocheRoute: ApprocheRoute,
+  BonsCadeauxRoute: BonsCadeauxRoute,
   ConfidentialiteRoute: ConfidentialiteRoute,
   ConseilsRoute: ConseilsRoute,
   ContactRoute: ContactRoute,
