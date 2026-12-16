@@ -59,6 +59,7 @@ function BonsCadeaux() {
         <tr className="border-b border-border"><th className="py-3 pr-4">Formule</th><th className="py-3 pr-4">Prix</th><th className="py-3">Validité</th></tr>
         {offers.map((o) => <tr key={o.id} className="border-b border-border"><td className="py-3 pr-4">{o.label}</td><td className="py-3 pr-4 font-semibold">{o.price} €{o.was ? <span className="ml-2 font-normal line-through opacity-60">{o.was} €</span> : null}</td><td className="py-3">{o.validity}</td></tr>)}
       </tbody></table>
+      <p><strong>Un bon ou une carte peut servir à plusieurs personnes</strong> (un couple, une famille) : chaque séance est pour une personne, qui donne son nom à la prise de rendez-vous. Le report unique et le décompte des séances s'appliquent au bon ou à la carte, pas à chaque personne.</p>
       <p>Les cartes de 3 ou 5 soins sont idéales pour un suivi régulier : vous payez en une fois, à prix réduit, et <strong>nous planifions vos séances avec vous dès l'achat</strong>, pour vous garantir vos créneaux.</p>
 
       <h2>Comment ça marche ?</h2>
@@ -95,7 +96,8 @@ function BonsCadeaux() {
         <p><strong>1. Un seul report ou une seule annulation par bon ou par carte de soins</strong>, à condition de prévenir au moins 24 heures avant le rendez-vous (au 0476 79 43 09 ou en ligne).</p>
         <p><strong>2. Au-delà de ce report unique, la séance est considérée comme effectuée</strong> et elle est décomptée du bon ou de la carte.</p>
         <p><strong>3. Une séance annulée moins de 24 heures avant, ou un rendez-vous manqué, est considéré comme effectué</strong> et décompté.</p>
-        <p><strong>Exception :</strong> en cas d'hospitalisation ou de problème médical justifié par un certificat, la séance est reportée sans être décomptée. Si c'est la praticienne qui doit déplacer le rendez-vous, cela ne compte évidemment pas comme votre report.</p>
+        <p><strong>Exception médicale :</strong> en cas d'hospitalisation ou de problème médical justifié par un certificat, la séance est reportée sans être décomptée, à chaque fois. Si la maladie empêche d'utiliser le bon ou la carte avant sa date de fin, la validité est prolongée une fois de 6 mois, sur présentation du certificat. Si c'est la praticienne qui doit déplacer le rendez-vous, cela ne compte évidemment pas comme votre report.</p>
+        <p><strong>En cas de décès :</strong> les séances restantes peuvent être utilisées par un proche désigné par la famille, jusqu'à la date de fin du bon ou de la carte.</p>
         <p>Pourquoi cette règle ? Chaque rendez-vous bloque une praticienne, souvent avec un déplacement prévu. Cette règle nous permet de garder des créneaux disponibles pour tous nos patients.</p>
       </div>
 
