@@ -8,7 +8,7 @@ export const Route = createFileRoute("/bons-cadeaux")({
   staticData: { sitemap: true },
   head: () => pageMeta(
     "Bon cadeau pédicure médicale spécialisée à Meise et à domicile | Ô Cœur du Pied",
-    "Bon ou carte de soins de pédicure médicale spécialisée, à offrir ou à s'offrir : bon 50 € (cabinet de Meise) ou 60 € (à domicile), valable 2 ans. Packs de 3 ou 5 soins à prix réduit.",
+    "Bon ou carte de soins de pédicure médicale spécialisée, à offrir ou à s'offrir, pour un suivi dans la durée : bon 50 € (cabinet de Meise) ou 60 € (à domicile), valable 2 ans. Packs de 3 ou 5 soins à prix réduit.",
     SHARE_IMAGE,
     "/bons-cadeaux",
   ),
@@ -16,12 +16,12 @@ export const Route = createFileRoute("/bons-cadeaux")({
 });
 
 const offers = [
-  { id: "cab-1", label: "Bon cadeau – 1 soin au cabinet (Meise)", price: 50, validity: "2 ans" },
-  { id: "dom-1", label: "Bon cadeau – 1 soin à domicile", price: 60, validity: "2 ans" },
-  { id: "cab-3", label: "Carte de 3 soins au cabinet", price: 140, was: 150, validity: "1 an" },
-  { id: "dom-3", label: "Carte de 3 soins à domicile", price: 170, was: 180, validity: "1 an" },
-  { id: "cab-5", label: "Carte de 5 soins au cabinet", price: 225, was: 250, validity: "1 an" },
-  { id: "dom-5", label: "Carte de 5 soins à domicile", price: 270, was: 300, validity: "1 an" },
+  { id: "cab-1", label: "Bon cadeau – 1 soin au cabinet (Meise)", price: 50, advantage: "Idéal pour découvrir ou offrir", validity: "2 ans" },
+  { id: "dom-1", label: "Bon cadeau – 1 soin à domicile", price: 60, advantage: "Aucun déplacement pour le bénéficiaire", validity: "2 ans" },
+  { id: "cab-3", label: "Carte de 3 soins au cabinet", price: 140, was: 150, advantage: "10 € offerts + séances planifiées", validity: "1 an" },
+  { id: "dom-3", label: "Carte de 3 soins à domicile", price: 170, was: 180, advantage: "10 € offerts + séances planifiées", validity: "1 an" },
+  { id: "cab-5", label: "Carte de 5 soins au cabinet", price: 225, was: 250, advantage: "25 € offerts + séances planifiées", validity: "1 an" },
+  { id: "dom-5", label: "Carte de 5 soins à domicile", price: 270, was: 300, advantage: "30 € offerts + séances planifiées", validity: "1 an" },
 ];
 
 const EMAIL = "info.ocdp@gmail.com";
@@ -29,10 +29,10 @@ const EMAIL = "info.ocdp@gmail.com";
 function BonsCadeaux() {
   const [offer, setOffer] = useState("cab-1");
   const [buyer, setBuyer] = useState("");
-  const [contact, setContact] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [beneficiary, setBeneficiary] = useState("");
-  const [commune, setCommune] = useState("");
-  const [message, setMessage] = useState("");
+  const [sent, setSent] = useState(false);
   const chosen = offers.find((o) => o.id === offer) ?? offers[0]!;
   const body = [
     "Bonjour,",
@@ -40,49 +40,56 @@ function BonsCadeaux() {
     "Je souhaite commander :",
     `- ${chosen.label} : ${chosen.price} €`,
     "",
-    `Mon nom : ${buyer}`,
-    `Mon téléphone / e-mail : ${contact}`,
-    `Bénéficiaire : ${beneficiary}`,
-    `Commune du bénéficiaire : ${commune}`,
-    `Message à imprimer sur le bon : ${message}`,
+    `Nom et prénom : ${buyer}`,
+    `E-mail : ${email}`,
+    `Téléphone : ${phone}`,
+    `Bénéficiaire : ${beneficiary.trim() || "moi-même"}`,
     "",
     "Merci de m'envoyer les informations de paiement.",
   ].join("\n");
-  const mailto = `mailto:${EMAIL}?subject=${encodeURIComponent(`Commande bon cadeau – ${chosen.label}`)}&body=${encodeURIComponent(body)}`;
-  const ready = buyer.trim() && contact.trim() && beneficiary.trim();
+  const mailto = `mailto:${EMAIL}?subject=${encodeURIComponent(`Commande – ${chosen.label}`)}&body=${encodeURIComponent(body)}`;
+  const ready = buyer.trim() && /.+@.+\..+/.test(email.trim()) && phone.replace(/\D/g, "").length >= 9;
 
   return <main>
-    <section className="page-intro"><div className="site-width"><p className="eyebrow">Bons cadeaux</p><h1>Bons cadeaux et cartes de soins de pédicure médicale spécialisée</h1><p className="section-description">À offrir ou à vous offrir : un soin réalisé par une pédicure médicale spécialisée, au cabinet à Meise (50 €) ou à domicile (60 €). Pour un suivi régulier, les cartes de 3 ou 5 soins vous font économiser jusqu'à 30 € et vos séances sont planifiées dès l'achat. Pour vous-même, pour un parent âgé, pour un proche diabétique ou qui ne peut plus se pencher : un soin utile, réalisé avec des instruments stérilisés, qui se ressent à chaque pas.</p><div className="help-actions"><Button asChild variant="medical" size="medical"><a href="#commander"><Gift />Commander un bon ou une carte</a></Button><Button asChild variant="medicalOutline" size="medical"><a href="tel:+32476794309"><Phone />0476 79 43 09</a></Button></div></div></section>
+    <section className="page-intro"><div className="site-width"><p className="eyebrow">Bons cadeaux et cartes de soins</p><h1>Offrez (ou offrez-vous) le confort à chaque pas</h1><p className="section-description">Prendre soin de ses pieds, c'est prendre soin de son équilibre, de son autonomie et de son bien-être au quotidien. Pour vous-même ou pour un proche, nos bons et cartes de soins donnent accès à une pédicure médicale spécialisée, au cabinet à Meise ou à domicile, et à un suivi régulier dans la durée.</p><div className="help-actions"><Button asChild variant="medical" size="medical"><a href="#commander"><Gift />Commander mon bon / ma carte</a></Button><Button asChild variant="medicalOutline" size="medical"><a href="tel:+32476794309"><Phone />0476 79 43 09</a></Button></div></div></section>
     <section className="site-width section-space help-width care-article">
-      <h2>Nos bons et cartes de soins</h2>
-      <table className="w-full text-left"><tbody>
-        <tr className="border-b border-border"><th className="py-3 pr-4">Formule</th><th className="py-3 pr-4">Prix</th><th className="py-3">Validité</th></tr>
-        {offers.map((o) => <tr key={o.id} className="border-b border-border"><td className="py-3 pr-4">{o.label}</td><td className="py-3 pr-4 font-semibold">{o.price} €{o.was ? <span className="ml-2 font-normal line-through opacity-60">{o.was} €</span> : null}</td><td className="py-3">{o.validity}</td></tr>)}
-      </tbody></table>
-      <p><strong>Un bon ou une carte peut servir à plusieurs personnes</strong> (un couple, une famille) : chaque séance est pour une personne, qui donne son nom à la prise de rendez-vous. Le report unique et le décompte des séances s'appliquent au bon ou à la carte, pas à chaque personne.</p>
-      <p>Les cartes de 3 ou 5 soins sont idéales pour un suivi régulier : vous payez en une fois, à prix réduit, et <strong>nous planifions vos séances avec vous dès l'achat</strong>, pour vous garantir vos créneaux.</p>
+      <h2>Un cadeau vraiment utile</h2>
+      <ul>
+        <li><strong>Pour un parent âgé, un proche diabétique ou toute personne qui a des difficultés à se déplacer</strong> et qui ne parvient plus à soigner ses pieds en toute sécurité.</li>
+        <li><strong>Pour vous-même</strong>, pour prévenir les douleurs et garder des pieds sains toute l'année, avec un suivi par la même équipe.</li>
+        <li><strong>Hygiène et douceur :</strong> instruments stérilisés, prise en charge attentive et adaptée à chaque personne.</li>
+      </ul>
 
-      <h2>Comment ça marche ?</h2>
-      <p>1. Vous choisissez votre bon et remplissez le formulaire ci-dessous.</p>
-      <p>2. Nous vous envoyons les informations de paiement par e-mail ou par téléphone.</p>
-      <p>3. Dès réception du paiement, vous recevez le bon en PDF, prêt à imprimer ou à transférer.</p>
-      <p>Carte de 3 ou 5 soins : dès le paiement reçu, nous vous appelons pour fixer ensemble toutes vos séances.</p>
-      <p>4. Le bénéficiaire prend rendez-vous <Link to="/rendez-vous">en ligne</Link> ou au <a href="tel:+32476794309">0476 79 43 09</a>, en citant le numéro du bon.</p>
+      <h2>Nos bons cadeaux et cartes de soins</h2>
+      <div className="overflow-x-auto"><table className="w-full text-left"><tbody>
+        <tr className="border-b border-border"><th className="py-3 pr-4">Formule</th><th className="py-3 pr-4">Tarif</th><th className="py-3 pr-4">Votre avantage</th><th className="py-3">Validité</th></tr>
+        {offers.map((o) => <tr key={o.id} className="border-b border-border"><td className="py-3 pr-4">{o.label}</td><td className="py-3 pr-4 font-semibold whitespace-nowrap">{o.price} €{o.was ? <span className="ml-2 font-normal line-through opacity-60">{o.was} €</span> : null}</td><td className="py-3 pr-4">{o.advantage}</td><td className="py-3">{o.validity}</td></tr>)}
+      </tbody></table></div>
+      <p className="rounded-lg border border-border p-4"><strong>Bon à savoir :</strong> un bon ou une carte peut être partagé (en couple ou en famille). Chaque séance est pour une personne : il suffit de donner son nom à la prise de rendez-vous.</p>
 
-      <h2 id="commander">Commander un bon</h2>
-      <div className="grid gap-4">
-        <label className="grid gap-1"><span>Bon ou carte de soins</span><select className="border border-border rounded-md p-3 bg-background" value={offer} onChange={(e) => setOffer(e.target.value)}>{offers.map((o) => <option key={o.id} value={o.id}>{o.label} – {o.price} €</option>)}</select></label>
-        <label className="grid gap-1"><span>Votre nom *</span><input className="border border-border rounded-md p-3 bg-background" value={buyer} onChange={(e) => setBuyer(e.target.value)} /></label>
-        <label className="grid gap-1"><span>Votre téléphone ou e-mail *</span><input className="border border-border rounded-md p-3 bg-background" value={contact} onChange={(e) => setContact(e.target.value)} /></label>
-        <label className="grid gap-1"><span>Nom du bénéficiaire (vous-même ou un proche) *</span><input className="border border-border rounded-md p-3 bg-background" value={beneficiary} onChange={(e) => setBeneficiary(e.target.value)} /></label>
-        <label className="grid gap-1"><span>Commune du bénéficiaire</span><input className="border border-border rounded-md p-3 bg-background" value={commune} onChange={(e) => setCommune(e.target.value)} /></label>
-        <label className="grid gap-1"><span>Petit message à imprimer sur le bon (facultatif)</span><input className="border border-border rounded-md p-3 bg-background" value={message} onChange={(e) => setMessage(e.target.value)} /></label>
+      <h2>Comment commander ?</h2>
+      <p>1. <strong>Choisissez votre formule</strong> dans le formulaire ci-dessous.</p>
+      <p>2. <strong>Réglez par virement :</strong> vous recevez nos coordonnées de paiement par e-mail.</p>
+      <p>3. <strong>Recevez votre bon :</strong></p>
+      <ul>
+        <li><strong>Bon cadeau (1 soin) :</strong> envoyé en PDF dès réception du paiement, prêt à imprimer ou à offrir par e-mail.</li>
+        <li><strong>Carte de 3 ou 5 soins :</strong> nous vous appelons dans les 24 heures (jours ouvrables) après le paiement pour planifier ensemble vos séances : la première dans les 30 jours, les suivantes toutes les 4 à 8 semaines.</li>
+      </ul>
+      <p>4. <strong>Profitez du soin :</strong> le bénéficiaire réserve <Link to="/rendez-vous">en ligne</Link> ou au <a href="tel:+32476794309">0476 79 43 09</a> (du lundi au samedi de 9 h à 18 h) en citant le numéro du bon.</p>
+
+      <h2 id="commander">Commander mon bon ou ma carte</h2>
+      <div className="grid gap-4 rounded-lg border border-border p-4">
+        <label className="grid gap-1"><span>Votre choix *</span><select className="border border-border rounded-md p-3 bg-background" value={offer} onChange={(e) => setOffer(e.target.value)}>{offers.map((o) => <option key={o.id} value={o.id}>{o.label} ({o.price} €)</option>)}</select></label>
+        <label className="grid gap-1"><span>Votre nom et prénom *</span><input className="border border-border rounded-md p-3 bg-background" autoComplete="name" value={buyer} onChange={(e) => setBuyer(e.target.value)} /></label>
+        <label className="grid gap-1"><span>Votre e-mail *</span><input type="email" className="border border-border rounded-md p-3 bg-background" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+        <label className="grid gap-1"><span>Votre téléphone *</span><input type="tel" className="border border-border rounded-md p-3 bg-background" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
+        <label className="grid gap-1"><span>Nom du bénéficiaire</span><input className="border border-border rounded-md p-3 bg-background" placeholder="Laissez vide si c'est pour vous" value={beneficiary} onChange={(e) => setBeneficiary(e.target.value)} /></label>
+        <div className="help-actions">
+          <Button asChild variant="medical" size="medical"><a href={ready ? mailto : "#commander"} onClick={(e) => { if (!ready) { e.preventDefault(); alert("Merci d'indiquer votre nom et prénom, une adresse e-mail valide et votre numéro de téléphone."); return; } setSent(true); }}><Gift />Commander mon bon / ma carte</a></Button>
+        </div>
+        {sent ? <p role="status" className="rounded-md bg-muted p-3"><strong>Merci pour votre commande !</strong> Votre messagerie s'est ouverte avec la commande déjà rédigée : cliquez sur « Envoyer ». Vous recevrez rapidement les informations de paiement par e-mail. Rien ne s'est ouvert ? Appelez le 0476 79 43 09 (du lundi au samedi de 9 h à 18 h) ou écrivez à {EMAIL}.</p> : <p className="text-sm opacity-80">Le bouton ouvre votre messagerie avec la commande déjà rédigée. Nous confirmons chaque commande par e-mail ou par téléphone.</p>}
       </div>
-      <div className="help-actions">
-        <Button asChild variant="medical" size="medical"><a href={ready ? mailto : "#commander"} aria-disabled={!ready} onClick={(e) => { if (!ready) { e.preventDefault(); alert("Merci de remplir votre nom, votre téléphone ou e-mail et le nom du bénéficiaire."); } }}><Gift />Envoyer ma commande</a></Button>
-        <Button asChild variant="medicalOutline" size="medical"><a href="tel:+32476794309"><Phone />Commander par téléphone</a></Button>
-      </div>
-      <p className="text-sm opacity-80">« Envoyer ma commande » ouvre votre messagerie avec la commande déjà rédigée : il suffit de cliquer sur Envoyer. Votre messagerie ne s'ouvre pas ? Appelez le 0476 79 43 09 ou écrivez à info.ocdp@gmail.com. Nous confirmons chaque commande par téléphone ou par message.</p>
+      <p className="text-sm opacity-80">En cas d'imprévu, un report de rendez-vous est possible par bon ou par carte : voir les règles ci-dessous.</p>
 
       <h2>Offre réservée aux détenteurs d'un bon : le Baume Daroua</h2>
       <div className="rounded-lg border border-border p-4">

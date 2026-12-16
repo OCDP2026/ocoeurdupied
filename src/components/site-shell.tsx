@@ -95,7 +95,7 @@ export function ContactBand() {
       <div className="site-width">
         <div>
           <h2>Prenons soin de vos pieds.</h2>
-          <p>Au cabinet à Meise ou chez vous. Réservation en ligne à tout moment, ou par téléphone au 0476 79 43 09 pendant les heures d’ouverture : {CABINET_HOURS_TEXT}.</p>
+          <p>Au cabinet à Meise ou chez vous. Réservation en ligne à tout moment, ou par téléphone au 0476 79 43 09 {CABINET_HOURS_TEXT}.</p>
         </div>
         <Button variant="medical" size="medical" asChild>
           <Link to="/rendez-vous">
@@ -142,7 +142,7 @@ export function SiteFooter() {
         <strong className="text-foreground">{CABINET.name}</strong> — {CABINET.street}, {CABINET.postalCode} {CABINET.city}
         {" · "}Tél. : <a href={CABINET.phoneHref} className="underline">{CABINET.phone}</a>
         {" · "}E-mail : <a href={`mailto:${CABINET.email}`} className="underline">{CABINET.email}</a>
-        {" · "}Uniquement sur rendez-vous · Heures d’ouverture et appels : {CABINET_HOURS_TEXT}
+        {" · "}Uniquement sur rendez-vous · Ouvert et joignable {CABINET_HOURS_TEXT}
       </address>
       <div className="footer-bottom">
         <span>© {new Date().getFullYear()} Ô Cœur du Pied. Tous droits réservés.</span>
