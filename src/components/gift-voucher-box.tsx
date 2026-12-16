@@ -18,7 +18,7 @@ export function parseGiftVoucher(...texts: Array<string | null | undefined>): Gi
   const sess = text.match(/s[ée]ance\s+(\d+)\s*\/\s*(\d+)/i);
   const balm = text.match(/baume\s+daroua\s+[àa]\s+apporter\s*:\s*(\d+)/i);
   return {
-    number: num[1].toUpperCase(),
+    number: (num[1] ?? '').toUpperCase(),
     session: sess ? Number(sess[1]) : null,
     total: sess ? Number(sess[2]) : null,
     reportUsed: /REPORT\s+UTILIS[ÉE]/i.test(text),

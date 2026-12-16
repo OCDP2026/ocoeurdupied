@@ -72,8 +72,11 @@ export function eventBlocks(colorId: string | undefined | null, practitionerId: 
 export type Interval = { start: number; end: number };
 
 /** Dedicated calendars identify the owner; team off/meeting colors remain global. */
-export function calendarEventBlocks(event: { colorId?: string; practitioner?: PractitionerId }, practitioner: PractitionerId) {
+export function calendarEventBlocks(event: { colorId?: string; practitioner?: PractitionerId; summary?: string | null }, practitioner: PractitionerId) {
   if (event.colorId === "8") return false;
+  // A personal "<Name> Off" entry in the shared agenda only blocks that person, whatever its colour.
+  const offOwner = /^\s*(sophie|lucie|peggy)\s+off\b/i.exec(event.summary ?? "")?.[1]?.toLowerCase();
+  if (offOwner && !event.practitioner) return offOwner === practitioner;
   if (event.colorId && ["2", "10", "11"].includes(event.colorId)) return true;
   return event.practitioner ? event.practitioner === practitioner : eventBlocks(event.colorId, practitioner);
 }
