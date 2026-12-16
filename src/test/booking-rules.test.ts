@@ -76,11 +76,11 @@ describe("Conditions de réservation", () => {
       720 * m,
     ]);
   });
-  it("reserves at least 75 minutes (1h15) at home without overlapping starts", () => {
+  it("reserves 90 minutes (1h30) between two home visits without overlapping starts", () => {
     const m = 60000;
-    expect(appointmentDuration("domicile")).toBe(75);
+    expect(appointmentDuration("domicile")).toBe(90);
     const slots = computeSlots(540 * m, 1080 * m, appointmentDuration("domicile"), [], 0);
-    expect(slots).toEqual([540, 615, 690, 765, 840, 915, 990].map((t) => t * m));
+    expect(slots).toEqual([540, 630, 720, 810, 900, 990].map((t) => t * m));
   });
   it("enables online confirmation on the verified professional calendar", () => {
     expect(ONLINE_CONFIRMATION_READY).toBe(true);

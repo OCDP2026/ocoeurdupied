@@ -561,7 +561,7 @@ function Booking() {
             <p className="booking-hint">
               {BASE_CARE.label} —{" "}
               <strong>
-                {location === "cabinet" ? "1 h 00" : "1 h 15"} réservée
+                {location === "cabinet" ? "1 h 00" : "1 h 30"} réservée
                 {location === "domicile" ? " (déplacement compris)" : ""}
               </strong>
               . « Consultation générale » est cochée par défaut ; vous pouvez cocher d’autres motifs ci-dessous.
