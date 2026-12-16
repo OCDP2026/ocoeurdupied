@@ -4,7 +4,7 @@ import { pageMeta, SHARE_IMAGE } from "@/lib/site-content";
 
 export const Route = createFileRoute("/conseils")({
   staticData: { sitemap: true },
-  head: () => pageMeta("Conseils pour la santé des pieds | Ô Cœur du Pied", "Conseils simples d’une pédicure médicale : ongle incarné, hygiène, hydratation, pieds des seniors et pieds sensibles.", SHARE_IMAGE, "/conseils"),
+  head: () => pageMeta("Conseils pour la santé des pieds | Ô Cœur du Pied", "Conseils simples d’une pédicure médicale spécialisée : ongle incarné, hygiène, hydratation, pieds des seniors et pieds sensibles.", SHARE_IMAGE, "/conseils"),
   component: Page,
 });
 

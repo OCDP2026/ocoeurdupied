@@ -5,11 +5,11 @@ import { pageMeta, SHARE_IMAGE } from "@/lib/site-content";
 
 export const Route = createFileRoute("/tarifs")({
   staticData: { sitemap: true },
-  head: () => pageMeta("Tarifs pédicure médicale à Meise | Ô Cœur du Pied", "Tarifs des soins de pédicure médicale Ô Cœur du Pied, au cabinet à Meise et à domicile, acompte et conditions d’annulation.", SHARE_IMAGE, "/tarifs"),
+  head: () => pageMeta("Tarifs pédicure médicale spécialisée à Meise | Ô Cœur du Pied", "Tarifs des soins de pédicure médicale spécialisée Ô Cœur du Pied, au cabinet à Meise et à domicile, acompte et conditions d’annulation.", SHARE_IMAGE, "/tarifs"),
   component: Tarifs,
 });
 
-const rows = [["Soin de pédicure médicale au cabinet (45 min)", "50 €"], ["Soin de pédicure médicale à domicile (1 h)", "60 €"], ["Acompte pour une réservation à moins de 24 h", "20 €"], ["Annulation à moins de 24 h", "25 €"]];
+const rows = [["Soin de pédicure médicale spécialisée au cabinet (45 min)", "50 €"], ["Soin de pédicure médicale spécialisée à domicile (1 h)", "60 €"], ["Acompte pour une réservation à moins de 24 h", "20 €"], ["Annulation à moins de 24 h", "25 €"]];
 
 function Tarifs() {
   return <main>
