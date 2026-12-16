@@ -1,5 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { GIFT_OFFERS, GIFT_ORDER_EMAIL } from "@/lib/gift-offers";
+import { sendGiftOrder } from "@/lib/gift-order.functions";
 import { Gift, Phone, CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { pageMeta, SHARE_IMAGE } from "@/lib/site-content";
@@ -15,16 +18,9 @@ export const Route = createFileRoute("/bons-cadeaux")({
   component: BonsCadeaux,
 });
 
-const offers = [
-  { id: "cab-1", label: "Bon cadeau – 1 soin au cabinet (Meise)", price: 50, advantage: "Idéal pour découvrir ou offrir", validity: "2 ans" },
-  { id: "dom-1", label: "Bon cadeau – 1 soin à domicile", price: 60, advantage: "Aucun déplacement pour le bénéficiaire", validity: "2 ans" },
-  { id: "cab-3", label: "Carte de 3 soins au cabinet", price: 140, was: 150, advantage: "10 € offerts + séances planifiées", validity: "1 an" },
-  { id: "dom-3", label: "Carte de 3 soins à domicile", price: 170, was: 180, advantage: "10 € offerts + séances planifiées", validity: "1 an" },
-  { id: "cab-5", label: "Carte de 5 soins au cabinet", price: 225, was: 250, advantage: "25 € offerts + séances planifiées", validity: "1 an" },
-  { id: "dom-5", label: "Carte de 5 soins à domicile", price: 270, was: 300, advantage: "30 € offerts + séances planifiées", validity: "1 an" },
-];
+const offers = GIFT_OFFERS;
 
-const EMAIL = "info.ocdp@gmail.com";
+const EMAIL = GIFT_ORDER_EMAIL;
 
 function BonsCadeaux() {
   const [offer, setOffer] = useState("cab-1");
@@ -32,7 +28,18 @@ function BonsCadeaux() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [beneficiary, setBeneficiary] = useState("");
-  const [sent, setSent] = useState(false);
+  const [website, setWebsite] = useState("");
+  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [reference, setReference] = useState("");
+  const submitOrder = useServerFn(sendGiftOrder);
+  const submit = async () => {
+    if (!ready) { alert("Merci d'indiquer votre nom et prénom, une adresse e-mail valide et votre numéro de téléphone."); return; }
+    setStatus("sending");
+    try {
+      const r = await submitOrder({ data: { offer, buyer, email, phone, beneficiary, website } });
+      setReference(r.reference); setStatus("sent");
+    } catch { setStatus("error"); }
+  };
   const chosen = offers.find((o) => o.id === offer) ?? offers[0]!;
   const body = [
     "Bonjour,",
@@ -69,7 +76,7 @@ function BonsCadeaux() {
 
       <h2>Comment commander ?</h2>
       <p>1. <strong>Choisissez votre formule</strong> dans le formulaire ci-dessous.</p>
-      <p>2. <strong>Réglez par virement :</strong> vous recevez nos coordonnées de paiement par e-mail.</p>
+      <p>2. <strong>Réglez facilement :</strong> vous recevez nos coordonnées de paiement par e-mail (virement ou Payconiq).</p>
       <p>3. <strong>Recevez votre bon :</strong></p>
       <ul>
         <li><strong>Bon cadeau (1 soin) :</strong> envoyé en PDF dès réception du paiement, prêt à imprimer ou à offrir par e-mail.</li>
@@ -84,38 +91,13 @@ function BonsCadeaux() {
         <label className="grid gap-1"><span>Votre e-mail *</span><input type="email" className="border border-border rounded-md p-3 bg-background" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
         <label className="grid gap-1"><span>Votre téléphone *</span><input type="tel" className="border border-border rounded-md p-3 bg-background" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
         <label className="grid gap-1"><span>Nom du bénéficiaire</span><input className="border border-border rounded-md p-3 bg-background" placeholder="Laissez vide si c'est pour vous" value={beneficiary} onChange={(e) => setBeneficiary(e.target.value)} /></label>
-        <div className="help-actions">
-          <Button asChild variant="medical" size="medical"><a href={ready ? mailto : "#commander"} onClick={(e) => { if (!ready) { e.preventDefault(); alert("Merci d'indiquer votre nom et prénom, une adresse e-mail valide et votre numéro de téléphone."); return; } setSent(true); }}><Gift />Commander mon bon / ma carte</a></Button>
-        </div>
-        {sent ? <p role="status" className="rounded-md bg-muted p-3"><strong>Merci pour votre commande !</strong> Votre messagerie s'est ouverte avec la commande déjà rédigée : cliquez sur « Envoyer ». Vous recevrez rapidement les informations de paiement par e-mail. Rien ne s'est ouvert ? Appelez le 0476 79 43 09 (du lundi au samedi de 9 h à 18 h) ou écrivez à {EMAIL}.</p> : <p className="text-sm opacity-80">Le bouton ouvre votre messagerie avec la commande déjà rédigée. Nous confirmons chaque commande par e-mail ou par téléphone.</p>}
+        <input type="text" name="website" value={website} onChange={(e) => setWebsite(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: "absolute", left: "-9999px", width: 1, height: 1 }} />
+        {status !== "sent" && <div className="help-actions"><Button type="button" variant="medical" size="medical" disabled={status === "sending"} onClick={submit}><Gift />{status === "sending" ? "Envoi en cours…" : "Commander mon bon / ma carte"}</Button></div>}
+        {status === "sent" && <p role="status" className="rounded-md bg-muted p-3"><strong>Merci pour votre commande !</strong> Elle nous est bien parvenue (référence {reference}). Vous allez recevoir rapidement par e-mail les informations de paiement (virement ou Payconiq). Une question ? Appelez le 0476 79 43 09 du lundi au samedi de 9 h à 18 h.</p>}
+        {status === "error" && <p role="alert" className="rounded-md border border-border p-3">L'envoi n'a pas fonctionné. Vous pouvez <a href={mailto} className="underline">envoyer la commande depuis votre messagerie</a>, ou appeler le 0476 79 43 09 du lundi au samedi de 9 h à 18 h.</p>}
+        {status === "idle" && <p className="text-sm opacity-80">Vous recevez un e-mail de confirmation, puis les informations de paiement.</p>}
       </div>
       <p className="text-sm opacity-80">En cas d'imprévu, un report de rendez-vous est possible par bon ou par carte : voir les règles ci-dessous.</p>
-
-      <h2>Offre réservée aux détenteurs d'un bon : le Baume Daroua</h2>
-      <div className="rounded-lg border border-border p-4">
-        <p><strong>Le Baume Daroua</strong> est un baume de massage riche, à base de graisse de bosse de dromadaire (la « Daroua »), d'huile d'olive, de cire d'abeille et d'une synergie de six huiles essentielles. Utilisé depuis des siècles par les peuples nomades du Sahara pour protéger la peau des climats extrêmes, il nourrit en profondeur les peaux très sèches et apporte un vrai confort aux zones tendues. Pas seulement pour les pieds : mains gercées, talons crevassés, nuque, dos, genoux…</p>
-        <p>Sur présentation du numéro de votre bon ou de votre carte de soins, il est à <strong>40 € au lieu de 50 €</strong>, jusqu'au 31 janvier 2027, dans la limite des stocks. Il n'est pas vendu en ligne : demandez-le à votre praticienne pendant le soin. <strong>Soin à domicile ?</strong> Signalez-le en prenant rendez-vous, avec la quantité souhaitée, pour qu'elle puisse vous l'apporter.</p>
-        <details className="mt-3">
-          <summary className="cursor-pointer font-semibold underline">Lire tous ses bienfaits, sa composition et les précautions</summary>
-          <div className="mt-3 grid gap-3">
-            <h3>D'où vient la Daroua ?</h3>
-            <p>Dans la tradition nomade du Sahara, notamment dans le sud du Maroc, « Daroua » signifie « sommet » en arabe. Le mot désigne la graisse noble extraite uniquement de la bosse du dromadaire : la réserve qui permet à l'animal de survivre dans le désert. Les populations sahraouies l'utilisent depuis des siècles pour nourrir et protéger la peau.</p>
-            <h3>Pour la peau</h3>
-            <p>La Daroua est naturellement riche en acides gras (oméga 9) et en vitamines A, E, K et B12. Elle nourrit intensément les peaux très sèches, les talons crevassés, les mains gercées et les peaux qui tiraillent. Elle est considérée comme non comédogène. L'huile d'olive apporte souplesse et antioxydants ; la cire d'abeille forme un film protecteur qui limite le dessèchement.</p>
-            <h3>Pour le confort des muscles et des articulations</h3>
-            <p>En massage, la synergie d'huiles essentielles procure une sensation de fraîcheur (menthe poivrée) puis de chaleur (cannelle, gingembre) qui aide à détendre les zones tendues : nuque, dos, genoux, mollets après l'effort. Le romarin et la lavande complètent la formule.</p>
-            <h3>Pour respirer plus librement</h3>
-            <p>Massé sur le thorax, l'eucalyptus et la menthe poivrée apportent une agréable sensation de dégagement pendant les rhumes de l'hiver.</p>
-            <h3>Comment l'utiliser ?</h3>
-            <p>Chauffez une noisette de baume entre vos mains, puis massez la zone concernée une à trois fois par jour. Lavez-vous les mains après usage.</p>
-            <h3>Composition (INCI)</h3>
-            <p>Camelus Dromedarius Fat, Olea Europaea Fruit Oil, Cera Alba, Eucalyptus Globulus Leaf Oil, Rosmarinus Officinalis Leaf Oil, Lavandula Angustifolia Oil, Cinnamomum Zeylanicum Bark Oil, Mentha Piperita Oil, Zingiber Officinale Root Oil.</p>
-            <h3>Précautions importantes</h3>
-            <p>Usage externe uniquement. Ne pas utiliser chez la femme enceinte ou allaitante, chez l'enfant de moins de 6 ans, ni chez les personnes épileptiques ou asthmatiques. Ne pas appliquer sur une plaie, une peau irritée ou les muqueuses ; éviter le contour des yeux. Contient des allergènes naturels des huiles essentielles (limonène, linalol, cinnamal…) : en cas de peau sensible, faites un test dans le pli du coude 24 heures avant. En cas de contact avec les yeux, rincez avec une huile végétale. À éviter en cas d'allergie aux produits de la ruche. Une sensation de chaleur est normale ; en cas de rougeur ou d'irritation, arrêtez l'utilisation.</p>
-            <p className="text-sm opacity-80">Le Baume Daroua est un produit de soin et de confort. Il ne remplace pas un traitement médical : en cas de douleur persistante ou de maladie de peau, demandez l'avis de votre médecin.</p>
-          </div>
-        </details>
-      </div>
 
       <h2>Ce que comprend un bon</h2>
       <p>Un bon correspond à <strong>une séance de soin de 45 minutes maximum</strong>, au cabinet comme à domicile. Si des pieds n'ont pas été soignés depuis longtemps, tout ne peut pas être réglé en une seule séance : c'est la praticienne qui évalue l'état des pieds et qui juge si un ou plusieurs autres rendez-vous sont nécessaires. Ces séances supplémentaires sont payées au tarif habituel (ou avec un autre bon).</p>
