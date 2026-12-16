@@ -27,6 +27,7 @@ function Page() {
       <aside className="care-alert"><p><strong>Rappel médical :</strong> ces conseils sont généraux et ne remplacent pas l’avis de votre médecin. En cas de plaie, de rougeur, de chaleur ou de fièvre, consultez-le. Le soir et le week-end : médecin de garde <a href="tel:1733">1733</a>. Urgence grave : <a href="tel:112">112</a>.</p></aside>
       {a.care && <p>En savoir plus : <Link to="/soins/$slug" params={{ slug: a.care }}>notre soin associé</Link>.</p>}
       <div className="help-actions"><Button asChild variant="medical" size="medical"><Link to="/rendez-vous"><CalendarDays />Prendre rendez-vous</Link></Button></div>
+      <p className="rounded-lg border border-border p-4">🎁 <strong>Une idée cadeau ?</strong> Offrez un soin des pieds à un proche : <Link to="/bons-cadeaux">bons cadeaux dès 50 €</Link>, valables 2 ans.</p>
       <h2>Autres conseils</h2><ul>{articles.filter((o) => o.slug !== a.slug).map((o) => <li key={o.slug}><Link to="/conseils/$slug" params={{ slug: o.slug }}>{o.h1}</Link></li>)}</ul>
     </article>
   </main>;
