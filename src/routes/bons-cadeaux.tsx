@@ -59,12 +59,13 @@ function BonsCadeaux() {
         <tr className="border-b border-border"><th className="py-3 pr-4">Formule</th><th className="py-3 pr-4">Prix</th><th className="py-3">Validité</th></tr>
         {offers.map((o) => <tr key={o.id} className="border-b border-border"><td className="py-3 pr-4">{o.label}</td><td className="py-3 pr-4 font-semibold">{o.price} €{o.was ? <span className="ml-2 font-normal line-through opacity-60">{o.was} €</span> : null}</td><td className="py-3">{o.validity}</td></tr>)}
       </tbody></table>
-      <p>Les cartes de 3 ou 5 soins sont idéales pour un suivi régulier : vous payez en une fois, à prix réduit, et vous prenez vos rendez-vous au fil des mois.</p>
+      <p>Les cartes de 3 ou 5 soins sont idéales pour un suivi régulier : vous payez en une fois, à prix réduit, et <strong>nous planifions vos séances avec vous dès l'achat</strong>, pour vous garantir vos créneaux.</p>
 
       <h2>Comment ça marche ?</h2>
       <p>1. Vous choisissez votre bon et remplissez le formulaire ci-dessous.</p>
       <p>2. Nous vous envoyons les informations de paiement par virement, par SMS ou par e-mail.</p>
       <p>3. Dès réception du paiement, vous recevez le bon en PDF, prêt à imprimer ou à transférer.</p>
+      <p>Carte de 3 ou 5 soins : dès le paiement reçu, nous vous appelons pour fixer ensemble toutes vos séances.</p>
       <p>4. Le bénéficiaire prend rendez-vous <Link to="/rendez-vous">en ligne</Link> ou au <a href="tel:+32476794309">0476 79 43 09</a>, en citant le numéro du bon.</p>
 
       <h2 id="commander">Commander un bon</h2>
@@ -83,14 +84,14 @@ function BonsCadeaux() {
       <p className="text-sm opacity-80">Le bouton ouvre votre messagerie avec la commande déjà rédigée : il suffit de l'envoyer. Vous préférez ? Appelez ou envoyez un SMS au 0476 79 43 09.</p>
 
       <h2>Offre exceptionnelle : le Baume Daroua</h2>
-      <p>Lors du soin, sur présentation du numéro de votre bon ou de votre carte de soins, le Baume Daroua est à <strong>40 € au lieu de 50 €</strong>. Offre valable jusqu'au 31 janvier 2027, dans la limite des stocks.</p>
+      <p>Lors du soin, sur présentation du numéro de votre bon ou de votre carte de soins, le Baume Daroua est à <strong>40 € au lieu de 50 €</strong>. Offre valable jusqu'au 31 janvier 2027, dans la limite des stocks. Le baume n'est pas vendu en ligne : demandez-le à votre praticienne pendant le soin.</p>
 
       <h2>Ce que comprend un bon</h2>
       <p>Un bon correspond à <strong>une séance de soin de 45 minutes maximum</strong>, au cabinet comme à domicile. Si des pieds n'ont pas été soignés depuis longtemps, tout ne peut pas être réglé en une seule séance : c'est la praticienne qui évalue l'état des pieds et qui juge si un ou plusieurs autres rendez-vous sont nécessaires. Ces séances supplémentaires sont payées au tarif habituel (ou avec un autre bon).</p>
       <p>Nos praticiennes sont des pédicures médicales spécialisées, pas des médecins. Elles ne posent pas de diagnostic et ne prescrivent pas de traitement : si votre situation le demande, elles vous orientent vers votre médecin.</p>
 
       <h2>Conditions</h2>
-      <p>Bon cadeau : valable 2 ans à partir de la date d'achat, pour 1 séance de soin de 45 minutes maximum. Carte de 3 ou 5 soins : valable 1 an à partir de la date d'achat. Bons émis par Ô Cœur du Pied. Frais de stationnement éventuels en plus pour les soins à domicile. Non échangeable contre de l'argent. Non remboursable, sauf droit de rétractation légal de 14 jours après un achat en ligne si le bon n'a pas été utilisé.</p>
+      <p>Bon cadeau : valable 2 ans à partir de la date d'achat, pour 1 séance de soin de 45 minutes maximum. Carte de 3 ou 5 soins : valable 1 an à partir de la date d'achat ; le premier rendez-vous est fixé dans les 30 jours qui suivent l'achat et les séances suivantes sont planifiées à l'avance, en principe toutes les 4 à 8 semaines, selon l'avis de la praticienne. Un rendez-vous peut être déplacé sans frais jusqu'à 24 h à l'avance. Bons émis par Ô Cœur du Pied. Frais de stationnement éventuels en plus pour les soins à domicile. Non échangeable contre de l'argent. Non remboursable, sauf droit de rétractation légal de 14 jours après un achat en ligne si le bon n'a pas été utilisé.</p>
       <div className="help-actions"><Button asChild variant="medicalOutline" size="medical"><Link to="/rendez-vous"><CalendarDays />Vous avez un bon ? Prendre rendez-vous</Link></Button></div>
     </section>
   </main>;
