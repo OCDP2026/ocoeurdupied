@@ -48,7 +48,7 @@ export function referralChoice(value: string | null | undefined): (typeof referr
 }
 
 export const CABINET_BLOCK_MINUTES = 60;
-export const DOMICILE_BLOCK_MINUTES = 75;
+export const DOMICILE_BLOCK_MINUTES = 90;
 export const SLOT_STEP_MIN = CABINET_BLOCK_MINUTES;
 export const MIN_LEAD_MIN = 120;
 export const BOOKING_WINDOW_DAYS = 42;

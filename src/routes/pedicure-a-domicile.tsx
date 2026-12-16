@@ -66,7 +66,7 @@ function Page() {
     <section className="page-intro"><div className="site-width"><p className="eyebrow">Soins à domicile</p><h1>Pédicure médicale spécialisée à domicile</h1><p className="section-description">Quand se déplacer est difficile, la praticienne vient chez vous, à Bruxelles et dans le Brabant flamand.</p></div></section>
     <section className="site-width section-space help-width care-article">
       <h2>Comment ça se passe ?</h2>
-      <p>Le soin de base dure 45 minutes. Nous réservons 1 h 15 pour l’intervention et l’organisation du déplacement. Nous apportons le matériel et appliquons les mêmes règles d’hygiène qu’au cabinet. Tarif : 60 €. Frais de parking éventuels à la charge du patient. Paiement à la fin du soin, en espèces ou par application mobile (Bancontact, Payconiq ou QR code).</p>
+      <p>Le soin de base dure 45 minutes. Nous réservons 1 h 30 pour l’intervention et l’organisation du déplacement. Nous apportons le matériel et appliquons les mêmes règles d’hygiène qu’au cabinet. Tarif : 60 €. Frais de parking éventuels à la charge du patient. Paiement à la fin du soin, en espèces ou par application mobile (Bancontact, Payconiq ou QR code).</p>
       <div className="help-actions"><Button asChild variant="medical" size="medical"><Link to="/rendez-vous"><CalendarDays />Prendre rendez-vous</Link></Button><Button asChild variant="medicalOutline" size="medical"><a href="tel:+32476794309"><Phone />0476 79 43 09</a></Button></div>
       <section className="grid gap-3 rounded-lg border border-border bg-secondary/20 p-4" aria-label="Disponibilités par commune">
         <h2 className="m-0">Disponibilités par commune</h2>

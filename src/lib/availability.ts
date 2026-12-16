@@ -19,7 +19,7 @@ export function minBlockMinutes(location: string) {
   return location === 'domicile' ? DOMICILE_BLOCK_MINUTES : CABINET_BLOCK_MINUTES;
 }
 
-/** Strict minimum blocking interval for an existing booking (1h00 cabinet, 1h15 domicile). */
+/** Strict minimum blocking interval for an existing booking (1h00 cabinet, 1h30 domicile). */
 export function paddedBooking(b: Occupancy): Interval {
   const start = Date.parse(b.starts_at);
   const end = Math.max(Date.parse(b.ends_at), start + minBlockMinutes(b.location) * 60000);
@@ -94,14 +94,11 @@ export function availabilitySlots({ date, memberId, name, location, windows, boo
       if (cabinetOpen === null || cabinetClose === null) continue;
       open = Math.max(open, cabinetOpen); close = Math.min(close, cabinetClose);
     }
-    if (w.kind === 'flexible' && ownBookings.some(b => Date.parse(b.starts_at) < brusselsToUtc(date, timeToMinutes(w.ends)) && Date.parse(b.ends_at) > brusselsToUtc(date, timeToMinutes(w.starts)) && b.location !== location)) continue;
+    // Rule set by Sophie (16/12/2026): a home visit only blocks its own 1h30; the rest of a "Cabinet + tournée" day stays bookable at the cabinet.
     for (const start of computeSlots(open, close, effectiveDuration, blocked, now)) {
       const end = start + effectiveDuration * 60000;
       if (off.some(o => start < brusselsToUtc(date, timeToMinutes(o.ends)) && end > brusselsToUtc(date, timeToMinutes(o.starts)))) continue;
-      if (location === 'domicile' && sector) {
-        const half = halfDayOf(start, date);
-        if (half && [...halfDaySectors[half]].some((engaged) => engaged !== sector)) continue;
-      }
+      // No half-day zone lock: spacing comes only from the 1h00 cabinet / 1h30 home blocks (Sophie, 16/12/2026).
       if (location === 'cabinet') {
         const cabinet = bookings
           .filter(b => b.id !== excludeId && b.location === 'cabinet')
