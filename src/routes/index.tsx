@@ -3,18 +3,19 @@ import { ArrowRight, ArrowUpRight, CalendarDays, ShieldCheck, HeartHandshake, Fo
 import { Button } from "@/components/ui/button";
 import { ContactBand } from "@/components/site-shell";
 import { carePages } from "@/lib/care-pages";
-import { CABINET, SITE_URL, careCoverage, careItems, pageMeta, practiceIntro, SHARE_IMAGE, specializations } from "@/lib/site-content";
+import { CABINET_HOURS, CABINET_HOURS_TEXT, CABINET, SITE_URL, careCoverage, careItems, pageMeta, practiceIntro, SHARE_IMAGE, specializations } from "@/lib/site-content";
 import carePhoto from "@/assets/pedicure-care.webp";
 import logoAsset from "@/assets/logo.png.asset.json";
 
-// Horaires : uniquement sur rendez-vous, du lundi au samedi (heures exactes non publiées).
+// Horaires : ceux de la fiche Google (CABINET_HOURS).
 const localBusinessJsonLd = {
   "@context": "https://schema.org", "@type": "HealthAndBeautyBusiness", "@id": `${SITE_URL}/#cabinet`,
   name: CABINET.name, url: `${SITE_URL}/`, telephone: "+32476794309", email: CABINET.email, logo: logoAsset.url, image: SHARE_IMAGE,
   address: { "@type": "PostalAddress", streetAddress: CABINET.street, postalCode: CABINET.postalCode, addressLocality: CABINET.city, addressCountry: "BE" },
   areaServed: [{ "@type": "AdministrativeArea", name: "Région de Bruxelles-Capitale" }, { "@type": "AdministrativeArea", name: "Brabant flamand" }],
   priceRange: "50 € – 60 €",
-  description: "Uniquement sur rendez-vous, du lundi au samedi.",
+  description: "Uniquement sur rendez-vous.",
+  openingHoursSpecification: CABINET_HOURS.filter((h) => h.opens).map((h) => ({ "@type": "OpeningHoursSpecification", dayOfWeek: h.schema, opens: h.opens, closes: h.closes })),
   sameAs: [CABINET.googleUrl],
 };
 
@@ -33,7 +34,7 @@ export const Route = createFileRoute("/")({
 function Index() {
   const icons = [Footprints, Heart, Sparkles];
   return <main>
-    <section className="medical-hero"><img src={carePhoto} className="hero-photo" alt="Examen attentif d’un pied par une praticienne portant des gants médicaux" width={1920} height={1152} fetchPriority="high" /><div className="hero-shade" /><div className="site-width hero-content"><p className="eyebrow">Cabinet à Meise · Soins à domicile</p><p className="hero-title" aria-hidden="true">Ô Cœur<br />du Pied<span className="text-primary">.</span></p><h1 className="hero-subtitle">Pédicure médicale spécialisée à Meise et environs, au cabinet ou à domicile</h1><p className="hero-description">Des soins précis et personnalisés, une écoute attentive.<br />Pour retrouver le confort, pas après pas.</p><div className="hero-actions"><Button variant="medical" size="medical" asChild><a href="/rendez-vous?location=cabinet"><CalendarDays />Soin au cabinet à Meise · 50 €<ArrowUpRight /></a></Button><Button variant="medical" size="medical" asChild><a href="/rendez-vous?location=domicile"><MapPin />Soin à domicile · 60 €<ArrowUpRight /></a></Button></div><p className="hero-note"><CalendarDays size={15} />Réservation en ligne 24 h/24 ou par téléphone au <a href="tel:+32476794309" className="underline">0476 79 43 09</a></p><p className="hero-note"><Footprints size={15} />Cartes de 3 ou 5 soins à prix réduit : <Link to="/bons-cadeaux" className="underline">pour vous ou à offrir</Link></p><p className="hero-note"><ShieldCheck size={15} />Une approche professionnelle, humaine et attentive</p><p className="hero-note"><MapPin size={15} />{careCoverage}</p></div></section>
+    <section className="medical-hero"><img src={carePhoto} className="hero-photo" alt="Examen attentif d’un pied par une praticienne portant des gants médicaux" width={1920} height={1152} fetchPriority="high" /><div className="hero-shade" /><div className="site-width hero-content"><p className="eyebrow">Cabinet à Meise · Soins à domicile</p><p className="hero-title" aria-hidden="true">Ô Cœur<br />du Pied<span className="text-primary">.</span></p><h1 className="hero-subtitle">Pédicure médicale spécialisée à Meise et environs, au cabinet ou à domicile</h1><p className="hero-description">Des soins précis et personnalisés, une écoute attentive.<br />Pour retrouver le confort, pas après pas.</p><div className="hero-actions"><Button variant="medical" size="medical" asChild><a href="/rendez-vous?location=cabinet"><CalendarDays />Soin au cabinet à Meise · 50 €<ArrowUpRight /></a></Button><Button variant="medical" size="medical" asChild><a href="/rendez-vous?location=domicile"><MapPin />Soin à domicile · 60 €<ArrowUpRight /></a></Button></div><p className="hero-note"><CalendarDays size={15} />Réservation en ligne à tout moment. Par téléphone au <a href="tel:+32476794309" className="underline">0476 79 43 09</a> pendant les heures d’ouverture : {CABINET_HOURS_TEXT}</p><p className="hero-note"><Footprints size={15} />Cartes de 3 ou 5 soins à prix réduit : <Link to="/bons-cadeaux" className="underline">pour vous ou à offrir</Link></p><p className="hero-note"><ShieldCheck size={15} />Une approche professionnelle, humaine et attentive</p><p className="hero-note"><MapPin size={15} />{careCoverage}</p></div></section>
     <section className="site-width section-space help-width care-article" aria-labelledby="avis-title">
       <h2 id="avis-title">Ce que disent nos patients</h2>
       {testimonials.map((t) => <blockquote key={t.author} className="border-l-4 border-primary pl-4 my-4"><p>« {t.text} »</p><footer className="text-sm text-muted-foreground">— {t.author}</footer></blockquote>)}

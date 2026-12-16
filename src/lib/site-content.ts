@@ -96,6 +96,14 @@ export const homeVisitNote = "À domicile, le paiement s’effectue à la fin du
 export const SHARE_IMAGE = "https://ocoeurdupied.be/og-image.jpg";
 
 export const SITE_URL = "https://ocoeurdupied.be";
+/** Horaires du cabinet, identiques à la fiche Google (vérifiés le 16/12/2026). */
+export const CABINET_HOURS = [
+  { days: "Lundi, mardi, mercredi, vendredi, samedi", hours: "9 h – 18 h", schema: ["Monday", "Tuesday", "Wednesday", "Friday", "Saturday"], opens: "09:00", closes: "18:00" },
+  { days: "Jeudi", hours: "10 h – 20 h", schema: ["Thursday"], opens: "10:00", closes: "20:00" },
+  { days: "Dimanche", hours: "fermé", schema: [] as string[], opens: "", closes: "" },
+] as const;
+export const CABINET_HOURS_TEXT = "lun., mar., mer., ven. et sam. 9 h – 18 h · jeu. 10 h – 20 h · dim. fermé";
+
 export const CABINET = { name: "Ô Cœur du Pied", street: "Eeuwfeestlaan 6", postalCode: "1860", city: "Meise", phone: "0476 79 43 09", phoneHref: "tel:+32476794309", email: "info.ocdp@gmail.com", vat: "BE0761576494", editor: "S. Lincz", googleUrl: "https://share.google/wqZiQa7VoYQXDxTXB", googleReviewUrl: "https://search.google.com/local/writereview?placeid=ChIJvwLRWqTpw0cR2A0Ag6fvjb8&hl=fr" };
 
 export function pageMeta(title: string, description: string, image?: string, path?: string, noindex = false) {
