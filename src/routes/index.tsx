@@ -28,7 +28,7 @@ const testimonials = [
 ];
 /** Extraits courts affichés juste sous les deux boutons de l’accueil (avis Google réels). */
 const heroReviews = [
-  { text: "Vous pouvez faire vos soins au cabinet ou elles se déplacent à domicile. Elles sont hyper professionnelles.", author: "Rachida" },
+  { text: "Vous pouvez faire vos soins au cabinet ou elles se déplacent à domicile à votre convenance. Elles sont hyper professionnelles.", author: "Rachida" },
   { text: "Excellents soins. Grande professionnalité. Et… avec le sourire.", author: "Monik D." },
   { text: "Zeer professioneel! (Très professionnel)", author: "Kat" },
 ];
