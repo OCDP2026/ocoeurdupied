@@ -24,23 +24,20 @@ export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const links = (
     <>
-      <Link to="/soins" className="nav-link" onClick={() => setOpen(false)}>
-        Soins
+      <Link to="/" className="nav-link" activeOptions={{ exact: true }} onClick={() => setOpen(false)}>
+        Accueil
+      </Link>
+      <Link to="/tarifs" className="nav-link" onClick={() => setOpen(false)}>
+        Soins &amp; Tarifs
       </Link>
       <Link to="/pedicure-a-domicile" className="nav-link" onClick={() => setOpen(false)}>
         À domicile
       </Link>
-      <Link to="/equipe" className="nav-link" onClick={() => setOpen(false)}>
-        Équipe
-      </Link>
       <Link to="/bons-cadeaux" className="nav-link" onClick={() => setOpen(false)}>
         Bons cadeaux
       </Link>
-      <Link to="/tarifs" className="nav-link" onClick={() => setOpen(false)}>
-        Tarifs et FAQ
-      </Link>
       <Link to="/contact" className="nav-link" onClick={() => setOpen(false)}>
-        Contact
+        Équipe &amp; Contact
       </Link>
     </>
   );
@@ -50,6 +47,7 @@ export function SiteHeader() {
         <Brand />
         <nav className="desktop-nav" aria-label="Navigation principale">
           {links}
+          <a href={CABINET.phoneHref} className="nav-link whitespace-nowrap" aria-label={`Appeler le ${CABINET.phone}`}><Phone size={16} className="inline" /> {CABINET.phone}</a>
           <Button variant="medical" size="medical" asChild>
             <Link to="/rendez-vous">
               <CalendarDays />
@@ -80,8 +78,14 @@ export function SiteHeader() {
           <Button variant="medical" size="medical" asChild>
             <Link to="/rendez-vous" onClick={() => setOpen(false)}>
               <CalendarDays />
-              Prendre rendez-vous
+              Prendre rendez-vous en ligne
             </Link>
+          </Button>
+          <Button variant="medicalOutline" size="medical" asChild>
+            <a href={CABINET.phoneHref}>
+              <Phone />
+              Appeler le {CABINET.phone}
+            </a>
           </Button>
         </nav>
       )}
@@ -124,7 +128,7 @@ export function SiteFooter() {
           <a href="/nl/pedicure-aan-huis/wemmel" hrefLang="nl" lang="nl">Nederlands</a>
           <Link to="/conseils">Conseils</Link>
           <Link to="/bons-cadeaux">Bons cadeaux</Link>
-          <Link to="/tarifs">Tarifs</Link>
+          <Link to="/tarifs">Soins &amp; Tarifs</Link>
           <Link to="/faq">FAQ</Link>
           {carePages.map((c) => (
             <Link key={c.slug} to="/soins/$slug" params={{ slug: c.slug }}>

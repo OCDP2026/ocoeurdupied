@@ -66,8 +66,8 @@ function Page() {
     <section className="site-width section-space help-width care-article">
       <h2>Comment ça se passe ?</h2>
       <p>Le soin de base dure 45 minutes. Nous réservons 1 h 30 pour l’intervention et l’organisation du déplacement. Nous apportons le matériel et appliquons les mêmes règles d’hygiène qu’au cabinet. Tarif : 60 €. Paiement à la fin du soin, en espèces ou par application mobile (Bancontact, Payconiq ou QR code).</p>
-      <HomeVisitChecklist />
       <div className="help-actions"><Button asChild variant="medical" size="medical"><Link to="/rendez-vous"><CalendarDays />Prendre rendez-vous</Link></Button><Button asChild variant="medicalOutline" size="medical"><a href="tel:+32476794309"><Phone />0476 79 43 09</a></Button></div>
+      <HomeVisitChecklist />
       <section className="grid gap-3 rounded-lg border border-border bg-secondary/20 p-4" aria-label="Disponibilités par commune">
         <h2 className="m-0">Disponibilités par commune</h2>
         <div className="flex flex-wrap items-center gap-2">

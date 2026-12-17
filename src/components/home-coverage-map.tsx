@@ -55,15 +55,17 @@ export function HomeCoverageMap() {
   );
 }
 
-/** Consigne courte pour les soins à domicile : accès et stationnement, en 2 points. */
+/** Consigne domicile, texte de Sophie (17/12/2026), à placer juste sous les boutons de prise de rendez-vous. */
 export function HomeVisitChecklist({ compact = false }: { compact?: boolean }) {
   return (
     <div className={compact ? "booking-hint wide" : "rounded-lg border border-border p-4"}>
-      <strong>Soin à domicile : 60 €. Avant la visite, indiquez-nous {compact ? "dans les commentaires" : "à la réservation ou par téléphone"} :</strong>
-      <ol className="mt-2 mb-0 grid gap-1 pl-5">
-        <li><strong>Accès :</strong> code d’entrée, étage, ascenseur, nom sur la sonnette.</li>
-        <li><strong>Stationnement :</strong> où se garer près de chez vous. Les frais de stationnement éventuels sont à votre charge.</li>
-      </ol>
+      <strong>Nous préparons votre visite à domicile en toute simplicité</strong>
+      <p className="mt-2 mb-2">Nous intervenons à Meise et dans les communes voisines (Grimbergen, Wemmel, Wolvertem, Strombeek-Bever, Jette, Laeken, Vilvoorde, Asse, Dilbeek, Merchtem, Ganshoren, Koekelberg, Berchem-Sainte-Agathe) avec tout le matériel nécessaire.</p>
+      <p className="mb-2">Pour que notre passage se déroule dans les meilleures conditions dès notre arrivée, merci de nous préciser lors de votre réservation en ligne ou par téléphone (<a href="tel:+32476794309">0476 79 43 09</a>) :</p>
+      <ul className="m-0 grid gap-1 pl-5">
+        <li><strong>L'accès :</strong> étage, code d'entrée ou nom sur la sonnette.</li>
+        <li><strong>Le stationnement :</strong> possibilité de se garer à proximité (les éventuels frais de stationnement payant restent à charge du client).</li>
+      </ul>
     </div>
   );
 }

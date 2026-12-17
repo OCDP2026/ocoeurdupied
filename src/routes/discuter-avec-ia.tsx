@@ -140,7 +140,7 @@ function Assistant() {
                   </MessageContent>
                 </Message>
               ))}
-              {status === "submitted" && <Shimmer>Je prépare votre réponse…</Shimmer>}
+              {status === "submitted" && <Shimmer>Nous préparons votre réponse…</Shimmer>}
             </ConversationContent>
             <ConversationScrollButton aria-label="Voir les derniers messages" />
           </Conversation>
