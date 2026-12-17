@@ -38,7 +38,6 @@ export const noticeTemplate = {
   component: Notice,
   subject: (d: Record<string, any>) => `🎁 Commande bon/carnet : ${d?.['offer'] ?? ''} – ${d?.['buyer'] ?? ''}`,
   displayName: 'Commande de bon (équipe)',
-  to: 'info.ocdp@gmail.com',
 } satisfies TemplateEntry;
 
 export const confirmationTemplate = {

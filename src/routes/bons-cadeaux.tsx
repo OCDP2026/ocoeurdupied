@@ -86,7 +86,7 @@ function BonsCadeaux() {
       <p>3. <strong>Recevez votre bon :</strong></p>
       <ul>
         <li><strong>Bon cadeau (1 soin) :</strong> envoyé en PDF dès réception du paiement, prêt à imprimer ou à offrir par e-mail.</li>
-        <li><strong>Carnet de 3 ou 5 soins :</strong> nous vous appelons dans les 24 heures (jours ouvrables) après le paiement pour fixer ensemble votre premier rendez-vous ; les séances suivantes s'utilisent à votre rythme pendant 2 ans.</li>
+        <li><strong>Carnet de 3 ou 5 soins :</strong> nous vous appelons dans les 24 heures (jours ouvrables) après le paiement pour fixer ensemble votre premier rendez-vous (dans les 30 jours suivant l'achat) ; les séances suivantes s'utilisent à votre rythme pendant 2 ans.</li>
       </ul>
       <p className="rounded-lg border border-border p-3"><strong>Pour réserver :</strong> rendez-vous en ligne sur <Link to="/rendez-vous">ocoeurdupied.be/rendez-vous</Link> ou par téléphone au <a href="tel:+32476794309">0476 79 43 09</a> en indiquant le numéro du bon.</p>
       <p>4. <strong>Profitez du soin :</strong> le bénéficiaire réserve <Link to="/rendez-vous">en ligne</Link> ou au <a href="tel:+32476794309">0476 79 43 09</a> (du lundi au samedi de 9 h à 18 h) en citant le numéro du bon.</p>
@@ -121,7 +121,7 @@ function BonsCadeaux() {
       </div>
 
       <h2>Conditions</h2>
-      <p>Bon cadeau : valable 2 ans à partir de la date d'achat, pour 1 séance de soin de 45 minutes maximum. Carnet de 3 ou 5 soins : valable 2 ans à partir de la date d'achat, séances à utiliser à votre rythme ; la praticienne vous conseille sur le bon intervalle entre deux soins. Reports et annulations : voir la règle ci-dessus (un seul report par bon ou par carnet ; au-delà, ou à moins de 24 h, la séance est décomptée). Bons émis par Ô Cœur du Pied. Un bon de 1 soin suit la même règle de report. Frais de stationnement éventuels en plus pour les soins à domicile. Non échangeable contre de l'argent. Non remboursable, sauf droit de rétractation légal de 14 jours après un achat en ligne si le bon n'a pas été utilisé.</p>
+      <p>Bon cadeau : valable 2 ans à partir de la date d'achat, pour 1 séance de soin de 45 minutes maximum. Carnet de 3 ou 5 soins : valable 2 ans à partir de la date d'achat ; le 1er rendez-vous est à prendre dans les 30 jours suivant l'achat, les séances suivantes à votre rythme ; la praticienne vous conseille sur le bon intervalle entre deux soins. Reports et annulations : voir la règle ci-dessus (un seul report par bon ou par carnet ; au-delà, ou à moins de 24 h, la séance est décomptée). Bons émis par Ô Cœur du Pied. Un bon de 1 soin suit la même règle de report. Frais de stationnement éventuels en plus pour les soins à domicile. Non échangeable contre de l'argent. Non remboursable, sauf droit de rétractation légal de 14 jours après un achat en ligne si le bon n'a pas été utilisé.</p>
       <div className="help-actions"><Button asChild variant="medicalOutline" size="medical"><Link to="/rendez-vous"><CalendarDays />Vous avez un bon ? Prendre rendez-vous</Link></Button></div>
     </section>
   </main>;
