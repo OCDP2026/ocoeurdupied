@@ -27,7 +27,7 @@ function Confirmation({ offer, price, buyer, beneficiary, reference }: Order) {
         <Heading>Merci pour votre commande</Heading>
         <Text>Bonjour {buyer ?? ''},</Text>
         <Text>Nous avons bien reçu votre commande : <strong>{offer ?? ''} – {price ?? ''} €</strong>{beneficiary ? ` (pour ${beneficiary})` : ''}. Référence : {reference ?? ''}.</Text>
-        <Text>Vous recevez très prochainement, par e-mail, les informations de paiement (virement ou Payconiq). Dès réception du paiement, nous vous envoyons votre bon en PDF. Pour une carte de 3 ou 5 soins, nous vous appelons pour planifier ensemble vos séances.</Text>
+        <Text>Vous recevez très prochainement, par e-mail, les informations de paiement (virement ou Payconiq). Dès réception du paiement, nous vous envoyons votre bon en PDF. Pour une carnet de 3 ou 5 soins, nous vous appelons pour planifier ensemble vos séances.</Text>
         <Text>Une question ? Appelez le 0476 79 43 09 du lundi au samedi de 9 h à 18 h.</Text>
         <Text>Ô Cœur du Pied · Pédicure médicale spécialisée · Eeuwfeestlaan 6, 1860 Meise</Text>
       </Container></Body></Html>
@@ -36,7 +36,7 @@ function Confirmation({ offer, price, buyer, beneficiary, reference }: Order) {
 
 export const noticeTemplate = {
   component: Notice,
-  subject: (d: Record<string, any>) => `🎁 Commande bon/carte : ${d?.['offer'] ?? ''} – ${d?.['buyer'] ?? ''}`,
+  subject: (d: Record<string, any>) => `🎁 Commande bon/carnet : ${d?.['offer'] ?? ''} – ${d?.['buyer'] ?? ''}`,
   displayName: 'Commande de bon (équipe)',
   to: 'info.ocdp@gmail.com',
 } satisfies TemplateEntry;
