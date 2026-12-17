@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarCheck, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { HomeVisitChecklist } from "@/components/home-coverage-map";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { PRIVACY_NOTICE, pageMeta } from "@/lib/site-content";
 import { createBooking, getOpenWeekdays, getSlots } from "@/lib/booking.functions";
@@ -372,10 +373,7 @@ function Booking() {
           </div>
 <div className="booking-fields">            {location === 'domicile' && (
               <>
-                {location === "domicile" && <p className="booking-hint wide">
-                  <strong>Soin à domicile : 60 €. Les frais de parking éventuels sont à votre charge.</strong>{" "}
-                  Indiquez dans les commentaires s’il est difficile de se garer dans votre rue.
-                </p>}
+                <HomeVisitChecklist compact />
                 <label className="wide">
                   Adresse du patient (rue et numéro) *
                   <AddressSuggest value={form.street} onChange={(v) => setForm((p) => ({ ...p, street: v }))} onPick={(a) => setForm((p) => ({ ...p, street: a.street, postalCode: a.postalCode, city: a.city }))} />
@@ -552,7 +550,7 @@ function Booking() {
                 rows={3}
                 value={form.notes}
                 onChange={set("notes")}
-                placeholder="Parking devant la maison, 2e étage sans ascenseur…"
+                placeholder="Code d’entrée, étage, ascenseur, où se garer…"
               />
             </label>
           </div>
