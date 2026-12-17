@@ -9,6 +9,8 @@ export const GIFT_OFFERS: readonly GiftOffer[] = [
   { id: "dom-5", label: "Carnet de 5 soins à domicile", price: 270, was: 300, advantage: "30 € offerts + séances planifiées", validity: "2 ans" },
 ];
 export const GIFT_ORDER_EMAIL = "info.ocdp@gmail.com";
+/** Boîtes qui reçoivent chaque commande (info.ocdp + Sophie, dont la boîte reçoit déjà les e-mails du site). */
+export const GIFT_ORDER_RECIPIENTS = ["info.ocdp@gmail.com", "sophielincz.ocdp@gmail.com"] as const;
 export function giftOffer(id: string) {
   return GIFT_OFFERS.find((o) => o.id === id);
 }

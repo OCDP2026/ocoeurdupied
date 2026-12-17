@@ -118,28 +118,45 @@ export function SiteFooter() {
     <footer className="site-footer site-width">
       <div className="footer-top">
         <Brand />
-        <nav className="footer-nav" aria-label="Navigation de pied de page">
-          <Link to="/soins">Les soins</Link>
-          <Link to="/approche">Notre approche</Link>
-          <Link to="/equipe">L’équipe</Link>
-          <Link to="/contact">Contact</Link>
-          <Link to="/pedicure-a-domicile">Soins à domicile</Link>
-          <Link to="/pedicure-a-domicile/wemmel">Pédicure à domicile à Wemmel</Link>
-          <a href="/nl/pedicure-aan-huis/wemmel" hrefLang="nl" lang="nl">Nederlands</a>
-          <Link to="/conseils">Conseils</Link>
-          <Link to="/bons-cadeaux">Bons cadeaux</Link>
-          <Link to="/tarifs">Soins &amp; Tarifs</Link>
-          <Link to="/faq">FAQ</Link>
-          {carePages.map((c) => (
-            <Link key={c.slug} to="/soins/$slug" params={{ slug: c.slug }}>
-              {c.h1.split(/[,:]/)[0] ?? c.h1}
-            </Link>
-          ))}
-          <Link to="/mes-rendez-vous">Mes rendez-vous</Link>
-          <Link to="/gerer-rendez-vous">Gérer mon rendez-vous</Link>
-          <Link to="/reglement">Règlement du cabinet & CGV</Link>
-          <Link to="/mentions-legales">Mentions légales</Link>
-          <Link to="/confidentialite">Confidentialité</Link>
+        <nav className="grid gap-6 text-sm sm:grid-cols-2 lg:grid-cols-4" aria-label="Navigation de pied de page">
+          <div className="grid content-start gap-1.5">
+            <p className="m-0 text-xs font-semibold uppercase tracking-wide text-foreground">Le cabinet</p>
+            <Link to="/">Accueil</Link>
+            <Link to="/approche">Notre approche</Link>
+            <Link to="/equipe">L’équipe</Link>
+            <Link to="/contact">Contact</Link>
+            <Link to="/faq">FAQ</Link>
+
+          </div>
+          <div className="grid content-start gap-1.5">
+            <p className="m-0 text-xs font-semibold uppercase tracking-wide text-foreground">Nos soins</p>
+            <Link to="/tarifs">Soins &amp; Tarifs</Link>
+            {carePages.map((c) => (
+              <Link key={c.slug} to="/soins/$slug" params={{ slug: c.slug }}>
+                {c.h1.split(/[,:]/)[0] ?? c.h1}
+              </Link>
+            ))}
+            <Link to="/conseils">Conseils</Link>
+
+          </div>
+          <div className="grid content-start gap-1.5">
+            <p className="m-0 text-xs font-semibold uppercase tracking-wide text-foreground">À domicile & cadeaux</p>
+            <Link to="/pedicure-a-domicile">Soins à domicile</Link>
+            <Link to="/pedicure-a-domicile/wemmel">Pédicure à domicile à Wemmel</Link>
+            <a href="/nl/pedicure-aan-huis/wemmel" hrefLang="nl" lang="nl">Nederlands</a>
+            <Link to="/bons-cadeaux">Bons cadeaux et carnets</Link>
+
+          </div>
+          <div className="grid content-start gap-1.5">
+            <p className="m-0 text-xs font-semibold uppercase tracking-wide text-foreground">Vos rendez-vous</p>
+            <Link to="/rendez-vous">Prendre rendez-vous</Link>
+            <Link to="/mes-rendez-vous">Mes rendez-vous</Link>
+            <Link to="/gerer-rendez-vous">Gérer mon rendez-vous</Link>
+            <Link to="/reglement">Règlement du cabinet &amp; CGV</Link>
+            <Link to="/mentions-legales">Mentions légales</Link>
+            <Link to="/confidentialite">Confidentialité</Link>
+
+          </div>
         </nav>
       </div>
       <address className="not-italic text-sm leading-7 text-muted-foreground">
