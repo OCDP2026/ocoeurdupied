@@ -51,7 +51,8 @@ export const CABINET_BLOCK_MINUTES = 60;
 export const DOMICILE_BLOCK_MINUTES = 90;
 export const SLOT_STEP_MIN = CABINET_BLOCK_MINUTES;
 export const MIN_LEAD_MIN = 120;
-export const BOOKING_WINDOW_DAYS = 42;
+// One year ahead, so gift vouchers can be booked for any date within 12 months.
+export const BOOKING_WINDOW_DAYS = 365;
 
 export function careDuration(_reasonIds: readonly string[] = []) {
   return BASE_CARE.minutes;

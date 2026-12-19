@@ -481,6 +481,7 @@ export const getManagedSlots = createServerFn({ method: "POST" })
         ),
         b.location === "domicile" ? "domicile" : "cabinet",
         { bookingId: b.id, eventId: b.calendar_event_id, ...(b.sector ? { sector: b.sector } : {}) },
+        'lookup',
       );
       return { slots: slots.filter((s) => s !== Date.parse(b.starts_at)) };
     } catch {

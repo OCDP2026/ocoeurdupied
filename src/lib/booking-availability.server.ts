@@ -28,34 +28,60 @@ function isHomeCalendarEvent(e: CalEvent): boolean {
   return false;
 }
 
-function calendarBusyBlocks(events: CalEvent[], practitioner: PractitionerId, excludeEventId?: string | null): BusyBlock[] {
-  return events
-    .filter((e) => calendarEventBlocks(e, practitioner))
-    .filter((e) => !excludeEventId || e.id !== excludeEventId)
-    .map((e) => {
-      if (e.start.date && e.end.date) {
-        return { start: brusselsToUtc(e.start.date, 0), end: brusselsToUtc(e.end.date, 0) };
-      }
-      // A date-only entry without end (TimeTree feeds publish holidays like this) covers that one day.
-      if (e.start.date && !e.end?.dateTime) {
-        const startMs = brusselsToUtc(e.start.date, 0);
-        return { start: startMs, end: startMs + 24 * 3600000 };
-      }
-      if (!e.start.dateTime || !e.end?.dateTime) {
-        throw new Error("Événement incomplet dans l’agenda");
-      }
-      const start = Date.parse(e.start.dateTime);
-      const rawEnd = Date.parse(e.end.dateTime);
-      if (isCalendarUnavailability(e.summary ?? "")) {
-        return { start, end: rawEnd };
-      }
-      const isHome = isHomeCalendarEvent(e);
-      const minBlock = (isHome ? DOMICILE_BLOCK_MINUTES : CABINET_BLOCK_MINUTES) * 60000;
-      const sector = isHome
-        ? (sectorFromAddress(e.location ?? "") ?? sectorFromAddress(e.description ?? "") ?? sectorFromAddress(e.summary ?? ""))?.slug ?? null
-        : null;
-      return { start, end: Math.max(rawEnd, start + minBlock), isHome, sector };
-    });
+/** Calendar and owner only: never a title, a place or anything about a patient. */
+function skipUnreadableEvent(e: CalEvent, motif: string) {
+  console.error("Calendar event ignored", { calendar: `${e.calendarId ? "Google" : "iCal"} ${e.holiday ? "jours fériés" : e.practitioner ?? "central"}`, eventId: e.id, motif });
+}
+
+export function calendarBusyBlocks(events: CalEvent[], practitioner: PractitionerId, excludeEventId?: string | null): BusyBlock[] {
+  const blocks: BusyBlock[] = [];
+  for (const e of events) {
+    if (!calendarEventBlocks(e, practitioner)) continue;
+    if (excludeEventId && e.id === excludeEventId) continue;
+    if (e.start?.date && e.end?.date) {
+      blocks.push({ start: brusselsToUtc(e.start.date, 0), end: brusselsToUtc(e.end.date, 0) });
+      continue;
+    }
+    // A date-only entry without end (TimeTree feeds publish holidays like this) covers that one day.
+    if (e.start?.date && !e.end?.dateTime) {
+      const startMs = brusselsToUtc(e.start.date, 0);
+      blocks.push({ start: startMs, end: startMs + 24 * 3600000 });
+      continue;
+    }
+    // One unreadable entry must not hide every date: skip it and leave a trace.
+    if (!e.start?.dateTime || !e.end?.dateTime) {
+      skipUnreadableEvent(e, !e.start?.dateTime ? "heure de début absente" : "heure de fin absente");
+      continue;
+    }
+    const start = Date.parse(e.start.dateTime);
+    const rawEnd = Date.parse(e.end.dateTime);
+    if (!Number.isFinite(start) || !Number.isFinite(rawEnd)) {
+      skipUnreadableEvent(e, !Number.isFinite(start) ? "heure de début illisible" : "heure de fin illisible");
+      continue;
+    }
+    if (isCalendarUnavailability(e.summary ?? "")) {
+      blocks.push({ start, end: rawEnd });
+      continue;
+    }
+    const isHome = isHomeCalendarEvent(e);
+    const minBlock = (isHome ? DOMICILE_BLOCK_MINUTES : CABINET_BLOCK_MINUTES) * 60000;
+    const sector = isHome
+      ? (sectorFromAddress(e.location ?? "") ?? sectorFromAddress(e.description ?? "") ?? sectorFromAddress(e.summary ?? ""))?.slug ?? null
+      : null;
+    blocks.push({ start, end: Math.max(rawEnd, start + minBlock), isHome, sector });
+  }
+  return blocks;
+}
+
+/**
+ * "lookup" shows slots to choose from and tolerates an unreadable secondary source;
+ * "confirm" is the check made before writing a reservation and refuses if any source cannot be read.
+ */
+export type SlotReadMode = "confirm" | "lookup";
+async function readEvents(timeMin: string, timeMax: string, mode: SlotReadMode) {
+  const calendar = await import("./google-calendar.server");
+  if (mode === "lookup") return calendar.listEventsForLookup(timeMin, timeMax);
+  return { events: await calendar.listEvents(timeMin, timeMax), unavailable: new Set<PractitionerId>() };
 }
 
 function publicClient() {
@@ -91,6 +117,7 @@ export async function freeSlots(
   duration: number,
   location: BookingLocation,
   exclude?: { bookingId?: string; eventId?: string | null; sector?: string },
+  mode: SlotReadMode = "confirm",
 ) {
   // Do not advertise an appointment that cannot be written to its connected calendar.
   if (!hasBookingCalendar(practitioner)) return [];
@@ -103,11 +130,12 @@ export async function freeSlots(
     dayEnd = brusselsToUtc(date, 24 * 60);
   const open = h?.is_open ? brusselsToUtc(date, timeToMinutes(h.open_time)) : null,
     close = h?.is_open ? brusselsToUtc(date, timeToMinutes(h.close_time)) : null;
-  const { listEvents } = await import("./google-calendar.server");
-  const events = await listEvents(
+  const { events, unavailable } = await readEvents(
     new Date(dayStart - 86400000).toISOString(),
     new Date(dayEnd + 86400000).toISOString(),
+    mode,
   );
+  if (unavailable.has(practitioner)) return [];
   const busy = calendarBusyBlocks(events, practitioner, exclude?.eventId);
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: reserved, error } = await supabaseAdmin
@@ -147,11 +175,11 @@ export async function freeSlotsBatch(
   const last = targetDates[targetDates.length - 1]!;
   const rangeStart = brusselsToUtc(first, 0) - 86400000;
   const rangeEnd = brusselsToUtc(last, 24 * 60) + 86400000;
-  const { listEvents } = await import("./google-calendar.server");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const [hours, events, reservedRes, membersRes, windowsRes, resourceRes] = await Promise.all([
+  const [hours, calendarRead, reservedRes, membersRes, windowsRes, resourceRes] = await Promise.all([
     openingHours(),
-    listEvents(new Date(rangeStart).toISOString(), new Date(rangeEnd).toISOString()),
+    // The team slot browser only displays choices; saving an appointment re-checks every source.
+    readEvents(new Date(rangeStart).toISOString(), new Date(rangeEnd).toISOString(), "lookup"),
     supabaseAdmin
       .from("bookings")
       .select("id,starts_at,ends_at,practitioner,location,sector,address")
@@ -168,8 +196,10 @@ export async function freeSlotsBatch(
   const capacity = resourceRes.data?.capacity ?? 1;
   const windows = windowsRes.data ?? [];
   const bookings = reservedRes.data ?? [];
+  const { events, unavailable } = calendarRead;
+  const readableIds = eligibleIds.filter((id) => !unavailable.has(id));
   const busyByPractitioner = new Map<PractitionerId, BusyBlock[]>();
-  for (const practitioner of eligibleIds) {
+  for (const practitioner of readableIds) {
     busyByPractitioner.set(practitioner, calendarBusyBlocks(events, practitioner));
   }
   for (const date of targetDates) {
@@ -179,7 +209,7 @@ export async function freeSlotsBatch(
     const open = h?.is_open ? brusselsToUtc(date, timeToMinutes(h.open_time)) : null;
     const close = h?.is_open ? brusselsToUtc(date, timeToMinutes(h.close_time)) : null;
     const dayChoices: { start: number; practitioner: PractitionerId }[] = [];
-    for (const practitioner of eligibleIds) {
+    for (const practitioner of readableIds) {
       const member = membersRes.data?.find(
         (row) => row.display_name.toLowerCase() === practitioner && (row.is_public || practitioner === "sophie"),
       );

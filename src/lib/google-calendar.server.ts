@@ -106,10 +106,22 @@ async function list(calendarId: string, timeMin: string, timeMax: string, query?
   return events.filter((e) => (includeCancelled || e.status !== "cancelled") && (e.transparency !== "transparent" || (includeGreyTransparent && e.colorId === "8")));
 }
 
-async function readCalendarSources(timeMin: string, timeMax: string, allowPartial: boolean, includeGreyTransparent = false) {
-  const { listIcalEvents } = await import("./ical-calendar.server");
+type CalendarReadMode = 'strict' | 'partial' | 'lookup';
+type PractitionerKey = (typeof PRACTITIONER_CALENDARS)[number]['practitioner'];
+async function readCalendarSources(timeMin: string, timeMax: string, mode: CalendarReadMode, includeGreyTransparent = false) {
+  const icalSource = await import("./ical-calendar.server");
+  const { googleFailureReason, recordSourceFailures } = await import("./availability-source-log.server");
+  const failed: { source: string; reason: string }[] = [];
+  // Slot searches read each iCal feed on its own: an unreadable feed is skipped and journalled, never fatal.
+  const icalRead = mode === 'lookup'
+    ? icalSource.listIcalFeeds(timeMin, timeMax, 8000).then((feeds) => {
+        for (const feed of feeds) if (feed.reason) failed.push({ source: feed.source, reason: feed.reason });
+        return feeds.flatMap((feed) => feed.events);
+      })
+    : icalSource.listIcalEvents(timeMin, timeMax, mode === 'partial' ? 6000 : 15000);
+  const names = ['iCal', 'Google central', 'Google jours fériés', ...PRACTITIONER_CALENDARS.map((c) => `Google ${c.practitioner}`)];
   const sources = await Promise.allSettled([
-    listIcalEvents(timeMin, timeMax, allowPartial ? 6000 : 15000),
+    icalRead,
     list(TEAM_CALENDAR, timeMin, timeMax, undefined, false, includeGreyTransparent),
     list(HOLIDAYS, timeMin, timeMax),
     ...PRACTITIONER_CALENDARS.map(async (c) =>
@@ -117,8 +129,17 @@ async function readCalendarSources(timeMin: string, timeMax: string, allowPartia
     ),
   ]);
   const failures = sources.filter(source => source.status === 'rejected');
-  // Scheduling remains fail-closed; team display keeps the readable sources with an explicit warning.
-  if (failures.length && !allowPartial) throw new Error('Certains agendas ne peuvent pas être lus. Réservation interrompue.');
+  sources.forEach((source, index) => {
+    if (source.status === 'rejected') failed.push({ source: names[index] ?? 'agenda', reason: index === 0 ? 'lecture impossible' : googleFailureReason(source.reason) });
+  });
+  await recordSourceFailures(failed);
+  // Confirmations remain fail-closed; team display keeps the readable sources with an explicit warning.
+  if (failures.length && mode === 'strict') throw new Error('Certains agendas ne peuvent pas être lus. Réservation interrompue.');
+  // The central agenda carries days off and meetings for everyone: without it no slot can be advertised safely.
+  if (mode === 'lookup' && sources[1]?.status === 'rejected') throw new Error('Agenda central illisible. Disponibilités interrompues.');
+  // A practitioner whose own Google agenda is unreachable gets no slots; her colleagues keep theirs.
+  const unavailable = new Set<PractitionerKey>();
+  PRACTITIONER_CALENDARS.forEach((c, index) => { if (sources[index + 3]?.status === 'rejected') unavailable.add(c.practitioner); });
   const [ical = [], main = [], holidays = [], ...individual] = sources.map(source => source.status === 'fulfilled' ? source.value : []);
   // Sophie's calendar is personal: keep only bookings written by the site, and hide her mirrors in the team calendar.
   const flat = individual.flat();
@@ -152,12 +173,12 @@ async function readCalendarSources(timeMin: string, timeMax: string, allowPartia
       return { ...holiday, holiday: true };
     }),
   ];
-  return { events: deduplicateCalendarOccurrences(events), error: failures.length ? 'Affichage partiel : une source d’agenda ne peut pas être lue. Les rendez-vous des agendas accessibles restent affichés.' : '' };
+  return { events: deduplicateCalendarOccurrences(events), unavailable, error: failures.length ? 'Affichage partiel : une source d’agenda ne peut pas être lue. Les rendez-vous des agendas accessibles restent affichés.' : '' };
 }
 
 /** Uncached fail-closed read, for checks made right before a write. */
 export async function listEventsFresh(timeMin: string, timeMax: string) {
-  return (await readCalendarSources(timeMin, timeMax, false)).events;
+  return (await readCalendarSources(timeMin, timeMax, 'strict')).events;
 }
 const BOOKING_EVENTS_CACHE_TTL_MS = 30_000;
 const bookingEventsCache = new Map<string, { expiresAt: number; value: CalEvent[] }>();
@@ -165,6 +186,7 @@ const bookingEventsInFlight = new Map<string, Promise<CalEvent[]>>();
 /** Confirmation re-reads live calendars rather than the 30 s search cache. */
 export function clearBookingEventsCache() {
   bookingEventsCache.clear();
+  lookupEventsCache.clear();
 }
 /** Fail-closed read for scheduling, shared between the parallel requests of one search (same window, 30 s). */
 export async function listEvents(timeMin: string, timeMax: string) {
@@ -175,11 +197,11 @@ export async function listEvents(timeMin: string, timeMax: string) {
   if (pending) return pending;
   const request = (async () => {
     try {
-      return (await readCalendarSources(timeMin, timeMax, false)).events;
+      return (await readCalendarSources(timeMin, timeMax, 'strict')).events;
     } catch {
       // One calm retry before failing closed: a single slow source should not hide the whole agenda.
       await new Promise((r) => setTimeout(r, 800));
-      return (await readCalendarSources(timeMin, timeMax, false)).events;
+      return (await readCalendarSources(timeMin, timeMax, 'strict')).events;
     }
   })()
     .then((value) => {
@@ -192,12 +214,46 @@ export async function listEvents(timeMin: string, timeMax: string) {
   return request;
 }
 
+type LookupRead = { events: CalEvent[]; unavailable: Set<PractitionerKey> };
+const lookupEventsCache = new Map<string, { expiresAt: number; value: LookupRead }>();
+const lookupEventsInFlight = new Map<string, Promise<LookupRead>>();
+/**
+ * Read for showing available slots only, never for confirming one: an unreadable iCal feed or holiday
+ * calendar is skipped and journalled, and an unreachable practitioner agenda only removes her slots.
+ */
+export async function listEventsForLookup(timeMin: string, timeMax: string): Promise<LookupRead> {
+  const key = `${timeMin}|${timeMax}`;
+  const cached = lookupEventsCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
+  const pending = lookupEventsInFlight.get(key);
+  if (pending) return pending;
+  const read = async () => {
+    const { events, unavailable } = await readCalendarSources(timeMin, timeMax, 'lookup');
+    return { events, unavailable };
+  };
+  const request = read()
+    .catch(async () => {
+      await new Promise((r) => setTimeout(r, 800));
+      return read();
+    })
+    .then((value) => {
+      if (lookupEventsCache.size >= 48) lookupEventsCache.clear();
+      // A read with a missing practitioner agenda is kept only briefly so she reappears as soon as it answers.
+      lookupEventsCache.set(key, { expiresAt: Date.now() + (value.unavailable.size ? 5_000 : BOOKING_EVENTS_CACHE_TTL_MS), value });
+      return value;
+    })
+    .finally(() => lookupEventsInFlight.delete(key));
+  lookupEventsInFlight.set(key, request);
+  return request;
+}
+
 const TEAM_EVENTS_CACHE_TTL_MS = 20_000;
 const teamEventsCache = new Map<string, { expiresAt: number; value: { events: CalEvent[]; error: string } }>();
 const teamEventsInFlight = new Map<string, Promise<{ events: CalEvent[]; error: string }>>();
 function clearTeamEventsCache() {
   teamEventsCache.clear();
   bookingEventsCache.clear();
+  lookupEventsCache.clear();
 }
 export async function listTeamEvents(timeMin: string, timeMax: string) {
   const key = `${timeMin}|${timeMax}`;
@@ -206,7 +262,7 @@ export async function listTeamEvents(timeMin: string, timeMax: string) {
   if (cached && cached.expiresAt > now) return cached.value;
   const pending = teamEventsInFlight.get(key);
   if (pending) return pending;
-  const request = readCalendarSources(timeMin, timeMax, true, true)
+  const request = readCalendarSources(timeMin, timeMax, 'partial', true)
     .then(value => {
       if (teamEventsCache.size >= 24) teamEventsCache.clear();
       teamEventsCache.set(key, { expiresAt: Date.now() + TEAM_EVENTS_CACHE_TTL_MS, value });

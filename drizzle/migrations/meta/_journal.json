@@ -484,6 +484,13 @@
       "when": 1796478163840,
       "tag": "0068_timetree_inherit_protected_contacts",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1797683769892,
+      "tag": "0069_availability_source_errors",
+      "breakpoints": true
     }
   ]
 }

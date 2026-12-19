@@ -36,7 +36,7 @@ export const getSlots = createServerFn({ method: "POST" })
       const { sectorForCode } = await import('./home-sectors');
       const sector = data.postalCode ? sectorForCode(data.postalCode)?.slug : undefined;
       const ids = data.practitioner ? [data.practitioner] : patientPractitionerIds;
-      const choices = practitionerSlots(data.date, await Promise.all(ids.map(async practitioner => ({ practitioner, slots: await freeSlots(data.date, practitioner, appointmentDuration(data.location), data.location, sector ? { sector } : undefined) }))));
+      const choices = practitionerSlots(data.date, await Promise.all(ids.map(async practitioner => ({ practitioner, slots: await freeSlots(data.date, practitioner, appointmentDuration(data.location), data.location, sector ? { sector } : undefined, 'lookup') }))));
       return {
         slots: [...new Set(choices.map(c => c.start))].sort((a,b) => a-b),
         choices,

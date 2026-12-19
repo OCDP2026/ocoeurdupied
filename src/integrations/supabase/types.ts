@@ -39,6 +39,28 @@ export type Database = {
         }
         Relationships: []
       }
+      availability_source_errors: {
+        Row: {
+          created_at: string
+          id: string
+          motif: string
+          source: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          motif: string
+          source: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          motif?: string
+          source?: string
+        }
+        Relationships: []
+      }
       availability_windows: {
         Row: {
           active: boolean
